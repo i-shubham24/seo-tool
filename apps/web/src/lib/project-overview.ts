@@ -8,6 +8,7 @@ import {
   geoPromptRuns,
   globalDomainCache,
   gscDailyMetrics,
+  projectAnnotations,
   projectCompetitors,
   projectIntegrations,
   projects,
@@ -102,6 +103,14 @@ export interface ProjectOverviewData {
     recentAvgPosition: number | null;
     prevAvgPosition: number | null;
     positionDelta: number | null;
+  }>;
+  annotations: Array<{
+    id: string;
+    annotationDate: string;
+    title: string;
+    description: string | null;
+    category: string;
+    clientVisible: boolean;
   }>;
   integrations?: Array<{
     provider: string;
@@ -300,7 +309,10 @@ export async function loadProjectOverview(
         return {
           domain,
           isClient: idx === 0,
-          openPageRank: match?.openPageRank ? Number(match.openPageRank) : null,
+          openPageRank:
+            match?.openPageRank !== null && match?.openPageRank !== undefined
+              ? Number(match.openPageRank)
+              : null,
           rank: match?.oprRankInteger ?? null,
           history: Array.isArray(match?.oprHistoryJson)
             ? (match.oprHistoryJson as Array<{
@@ -325,6 +337,20 @@ export async function loadProjectOverview(
         .where(eq(vGscDecliningPages.projectId, projectId))
         .orderBy(asc(vGscDecliningPages.clickDelta))
         .limit(25);
+
+      const annotationRows = await tx
+        .select({
+          id: projectAnnotations.id,
+          annotationDate: projectAnnotations.annotationDate,
+          title: projectAnnotations.title,
+          description: projectAnnotations.description,
+          category: projectAnnotations.category,
+          clientVisible: projectAnnotations.clientVisible,
+        })
+        .from(projectAnnotations)
+        .where(eq(projectAnnotations.projectId, projectId))
+        .orderBy(desc(projectAnnotations.annotationDate), desc(projectAnnotations.createdAt))
+        .limit(40);
 
       let integrations: ProjectOverviewData['integrations'];
       let sharedAgencyIntegrations: ProjectOverviewData['sharedAgencyIntegrations'];
@@ -437,6 +463,14 @@ export async function loadProjectOverview(
             : null,
           prevAvgPosition: r.prevAvgPosition ? Number(r.prevAvgPosition) : null,
           positionDelta: r.positionDelta ? Number(r.positionDelta) : null,
+        })),
+        annotations: annotationRows.map((a) => ({
+          id: a.id,
+          annotationDate: String(a.annotationDate),
+          title: a.title,
+          description: a.description,
+          category: a.category,
+          clientVisible: a.clientVisible,
         })),
         ...(integrations ? { integrations } : {}),
         ...(sharedAgencyIntegrations ? { sharedAgencyIntegrations } : {}),

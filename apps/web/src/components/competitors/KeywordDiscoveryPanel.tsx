@@ -9,7 +9,6 @@ import {
   Loader2,
   Plus,
   Search,
-  Sparkles,
 } from 'lucide-react';
 
 export interface DiscoveredKeywordIdea {
@@ -209,19 +208,16 @@ export function KeywordDiscoveryPanel({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#E85D3F]" />
+            <Search className="w-4 h-4 text-[#E85D3F]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                Free Keyword Explorer ($0 Discovery Engine)
+                Keyword Explorer
               </h2>
               <p className="text-[11px] text-[#6B7280]">
-                Google Suggest A–Z + Question/Comparison fan-out + GSC match + Zone B 30-day cache
+                Google Suggest A–Z + question/comparison fan-out matched against Search Console
               </p>
             </div>
           </div>
-          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669] font-medium whitespace-nowrap">
-            $0.00 Paid Credits
-          </span>
         </div>
 
         {/* Seed Form */}
@@ -239,7 +235,7 @@ export function KeywordDiscoveryPanel({
               required
               value={seed}
               onChange={(e) => setSeed(e.target.value)}
-              placeholder="Enter any seed keyword (e.g., dental implants, cosmetic dentistry)"
+              placeholder="Enter a seed keyword or product category..."
               className="w-full pl-9 pr-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
             />
           </div>
@@ -349,7 +345,7 @@ export function KeywordDiscoveryPanel({
 
               {meta && (
                 <span className="text-[11px] text-[#6B7280] tabular-nums">
-                  {meta.cacheHit ? 'Cache Hit ($0)' : `Source: ${meta.provider}`} · Cost: $
+                  {meta.cacheHit ? 'Cached' : `Source: ${meta.provider}`} · Cost: $
                   {meta.costUsd.toFixed(2)}
                 </span>
               )}

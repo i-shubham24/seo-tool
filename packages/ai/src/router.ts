@@ -566,6 +566,55 @@ function createMockModelForEndpoint(endpoint: string): LanguageModel {
                           },
                         ],
                       }
+                    : endpoint.includes("competitor-battlecard")
+                      ? {
+                          headlineDiagnosis:
+                            "Competitor leads on domain authority and structured schema, while your site holds a clear Core Web Vitals speed advantage.",
+                          whyTheyOutrankUs: [
+                            {
+                              dimension: "authority",
+                              competitorAdvantage:
+                                "Higher referring domain footprint and established OpenPageRank score.",
+                              ourGap:
+                                "Fewer authoritative industry backlinks pointing to core commercial pages.",
+                              severity: "critical",
+                              evidence: "OpenPageRank authority comparison from cached domain snapshots.",
+                            },
+                            {
+                              dimension: "schema_geo",
+                              competitorAdvantage:
+                                "Broader JSON-LD entity markup across product and FAQ templates.",
+                              ourGap: "Missing Product/BreadcrumbList/FAQPage schema coverage.",
+                              severity: "high",
+                              evidence: "Live homepage JSON-LD inspection.",
+                            },
+                          ],
+                          weeklyActionTasks: [
+                            {
+                              title: "Add BreadcrumbList and FAQPage JSON-LD to core category pages",
+                              category: "geo",
+                              priority: "high",
+                              impact: "high",
+                              effort: "low",
+                              targetUrl: "/",
+                              targetKeyword: "",
+                              rationale:
+                                "Closes structured entity gap and improves rich result eligibility.",
+                            },
+                            {
+                              title: "Pitch 3 industry directory and supplier partner links this week",
+                              category: "backlinks",
+                              priority: "high",
+                              impact: "high",
+                              effort: "medium",
+                              targetUrl: "/",
+                              targetKeyword: "",
+                              rationale: "Builds referring domains toward competitor authority benchmark.",
+                            },
+                          ],
+                          nextWeekFocus:
+                            "Expand category H2 content depth and refresh meta titles on striking-distance GSC queries.",
+                        }
                     : endpoint.includes("programmatic-seo-blueprint")
                       ? {
                           patternTitle: "Local Service + Cost Programmatic Matrix",

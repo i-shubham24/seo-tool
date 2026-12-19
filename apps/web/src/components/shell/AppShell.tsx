@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -15,10 +15,13 @@ import {
   Globe,
   KeyRound,
   LogOut,
+  Menu,
+  Moon,
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
+  Sun,
+  X,
 } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import type { AppRole } from '@seo/db/schema';
@@ -72,8 +75,25 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [sourcesOpen, setSourcesOpen] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [switchingOrg, setSwitchingOrg] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    setIsDark(document.documentElement.classList.contains('dark'));
+  }, []);
+
+  function toggleTheme() {
+    const nextDark = !isDark;
+    setIsDark(nextDark);
+    document.documentElement.classList.toggle('dark', nextDark);
+    try {
+      localStorage.setItem('seo-theme', nextDark ? 'dark' : 'light');
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   const projectIdMatch = pathname.match(/\/(?:agency|portal)\/projects\/([^/]+)/);
   const currentProjectId = projectIdMatch?.[1] ?? null;
@@ -83,6 +103,7 @@ export function AppShell({
     mode === 'agency'
       ? [
           { label: 'Agency Overview', href: '/agency', icon: 'overview' },
+          { label: 'Executive Rollup', href: '/agency/executive', icon: 'rankings' },
           {
             label: 'Site Health & GEO',
             href: effectiveProjectId
@@ -96,6 +117,13 @@ export function AppShell({
               ? `/agency/projects/${effectiveProjectId}/competitors`
               : '/agency?tab=research',
             icon: 'rankings',
+          },
+          {
+            label: 'Action Plan & Weekly',
+            href: effectiveProjectId
+              ? `/agency/projects/${effectiveProjectId}/action-plan`
+              : '/agency?tab=projects',
+            icon: 'reports',
           },
           {
             label: 'Backlinks & Outreach',
@@ -133,9 +161,9 @@ export function AppShell({
           { label: 'Client Portal Preview', href: '/portal', icon: 'overview' },
         ]
       : [
-          { label: 'Overview', href: '/portal', icon: 'overview' },
+          { label: 'All Projects', href: '/portal', icon: 'overview' },
           {
-            label: 'Rankings & Traffic',
+            label: 'Overview',
             href: effectiveProjectId
               ? `/portal/projects/${effectiveProjectId}`
               : '/portal',
@@ -191,34 +219,57 @@ export function AppShell({
       className="min-h-screen flex bg-[#F6F7F9] text-[#111827]"
       style={{ '--accent-primary': primaryColor } as React.CSSProperties}
     >
-      {/* Left Navigation Sidebar */}
-      <aside className="w-[236px] shrink-0 border-r border-[#E6E8EC] bg-[#F6F7F9] flex flex-col justify-between px-3.5 py-5">
+      {/* Mobile Slide-Over Backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 bg-black/40 z-40 lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Left Navigation Sidebar (drawer on mobile, fixed rail on desktop) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-[248px] border-r border-[#E6E8EC] bg-[#F6F7F9] flex flex-col justify-between px-3.5 py-5 transition-transform duration-200 lg:static lg:translate-x-0 lg:w-[236px] lg:shrink-0 ${
+          mobileNavOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'
+        }`}
+      >
         <div>
           {/* Brand Emblem */}
-          <div className="flex items-center gap-2.5 px-2 mb-6">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={logoUrl}
-                alt={brandName}
-                className="w-8 h-8 rounded-full object-cover border border-[#E6E8EC] bg-white"
-              />
-            ) : (
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-semibold shrink-0"
-                style={{ backgroundColor: mode === 'portal' ? primaryColor : '#111827' }}
-              >
-                <Compass className="w-4 h-4" />
-              </div>
-            )}
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-[#111827] truncate">
-                {brandName}
-              </div>
-              <div className="text-[11px] text-[#6B7280] uppercase tracking-wider">
-                {mode === 'agency' ? 'Agency Hub' : 'Client Portal'}
+          <div className="flex items-center justify-between gap-2 px-2 mb-6">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={logoUrl}
+                  alt={brandName}
+                  className="w-8 h-8 rounded-full object-cover border border-[#E6E8EC] bg-white shrink-0"
+                />
+              ) : (
+                <div
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-semibold shrink-0"
+                  style={{ backgroundColor: mode === 'portal' ? primaryColor : '#111827' }}
+                >
+                  <Compass className="w-4 h-4" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[#111827] truncate">
+                  {brandName}
+                </div>
+                <div className="text-[11px] text-[#6B7280] uppercase tracking-wider">
+                  {mode === 'agency' ? 'AssignXperts Hub' : 'Client Portal'}
+                </div>
               </div>
             </div>
+            <button
+              type="button"
+              aria-label="Close navigation"
+              onClick={() => setMobileNavOpen(false)}
+              className="lg:hidden p-1.5 rounded-lg text-[#6B7280] hover:text-[#111827] hover:bg-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* Primary Navigation */}
@@ -272,33 +323,21 @@ export function AppShell({
                     className="py-1 flex items-center justify-between hover:text-[#111827]"
                   >
                     <span>Search Console</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669]">
-                      $0
-                    </span>
                   </Link>
                   <Link
                     href="/agency/settings/integrations"
                     className="py-1 flex items-center justify-between hover:text-[#111827]"
                   >
                     <span>Google Analytics 4</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669]">
-                      $0
-                    </span>
                   </Link>
                   <Link
                     href="/agency/settings/integrations"
                     className="py-1 flex items-center justify-between hover:text-[#111827]"
                   >
                     <span>Bing Webmaster</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669]">
-                      $0
-                    </span>
                   </Link>
                   <div className="py-1 flex items-center justify-between">
                     <span>OpenPageRank</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669]">
-                      $0
-                    </span>
                   </div>
                 </div>
               )}
@@ -311,12 +350,16 @@ export function AppShell({
           <div className="px-3 py-1.5 flex items-center gap-2 text-[11px] text-[#6B7280]">
             {mode === 'agency' ? (
               <>
-                <KeyRound className="w-3.5 h-3.5 text-[#E85D3F]" />
-                <span className="truncate">{user.role}</span>
+                <KeyRound className="w-3.5 h-3.5 text-[#E85D3F] shrink-0" />
+                <span className="truncate">
+                  {user.role === 'agency_super_admin'
+                    ? 'Agency Super Admin'
+                    : 'Agency Analyst'}
+                </span>
               </>
             ) : (
               <>
-                <Globe className="w-3.5 h-3.5" style={{ color: primaryColor }} />
+                <Globe className="w-3.5 h-3.5 shrink-0" style={{ color: primaryColor }} />
                 <span>Read-Only Portal</span>
               </>
             )}
@@ -336,38 +379,37 @@ export function AppShell({
             <LogOut className="w-4 h-4" />
             <span>Sign out</span>
           </button>
+          <div className="px-3 pt-1 text-[11px] text-[#9CA3AF]">
+            Built by AssignXperts
+          </div>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Utility Header */}
-        <header className="h-16 px-6 flex items-center justify-between gap-4 border-b border-[#E6E8EC]/80 bg-[#F6F7F9]">
-          <div className="flex items-center gap-3 flex-1 min-w-[200px] max-w-md">
-            <div className="relative w-full">
-              <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  if (onSearchChange) {
-                    onSearchChange(e.target.value);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !onSearchChange) {
-                    router.push(mode === 'agency' ? '/agency' : '/portal');
-                  }
-                }}
-                placeholder={
-                  onSearchChange
-                    ? 'Search projects, domains, keywords...'
-                    : 'Press Enter to return to property directory...'
-                }
-                readOnly={!onSearchChange}
-                className="w-full pl-9 pr-4 py-1.5 text-sm bg-white border border-[#E6E8EC] rounded-full placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#D1D5DB]"
-              />
-            </div>
+        <header className="h-16 px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 border-b border-[#E6E8EC]/80 bg-[#F6F7F9]">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 max-w-md">
+            <button
+              type="button"
+              aria-label="Open navigation"
+              onClick={() => setMobileNavOpen(true)}
+              className="lg:hidden w-9 h-9 shrink-0 rounded-xl bg-white border border-[#E6E8EC] flex items-center justify-center text-[#374151] hover:bg-[#F9FAFB] cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            {onSearchChange && (
+              <div className="relative w-full min-w-0 hidden sm:block">
+                <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder="Search projects, domains, keywords..."
+                  className="w-full pl-9 pr-4 py-1.5 text-sm bg-white border border-[#E6E8EC] rounded-full placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#D1D5DB]"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 relative">
@@ -391,10 +433,20 @@ export function AppShell({
 
             {mode === 'agency' && (
               <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#FFF4ED] text-[#C2410C] border border-[#FED7AA] whitespace-nowrap">
-                <Sparkles className="w-3 h-3" />
-                Sandbox Waterfall
+                <ShieldCheck className="w-3 h-3" />
+                Sandbox Mode
               </span>
             )}
+
+            <button
+              type="button"
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={isDark ? 'Light mode' : 'Dark mode'}
+              onClick={toggleTheme}
+              className="w-9 h-9 rounded-full bg-white border border-[#E6E8EC] flex items-center justify-center text-[#6B7280] hover:text-[#111827] cursor-pointer"
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
 
             <button
               type="button"
@@ -448,7 +500,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-6">{children}</main>
+        <main className="flex-1 min-w-0 p-4 lg:p-6 overflow-x-hidden">{children}</main>
       </div>
     </div>
   );

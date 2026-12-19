@@ -122,6 +122,9 @@ export function AgencyDashboardClient({
 
   const [newCompetitor, setNewCompetitor] = useState('');
   const [newKeyword, setNewKeyword] = useState('');
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [bulkKeywordText, setBulkKeywordText] = useState('');
+  const [bulkStatus, setBulkStatus] = useState<string | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState(
     projects[0]?.id ?? ''
   );
@@ -249,6 +252,36 @@ export function AgencyDashboardClient({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     });
+    router.refresh();
+  }
+
+  async function handleBulkImportKeywords(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedProjectId || !bulkKeywordText.trim()) return;
+    setErrorMsg(null);
+    setBulkStatus(null);
+    const res = await fetch(
+      `/api/agency/projects/${selectedProjectId}/keywords/import`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rawText: bulkKeywordText }),
+      }
+    );
+    const data = (await res.json()) as {
+      insertedCount?: number;
+      skippedDuplicates?: number;
+      error?: string;
+    };
+    if (!res.ok) {
+      setErrorMsg(data.error ?? 'Bulk keyword import failed');
+      return;
+    }
+    setBulkStatus(
+      `Imported ${data.insertedCount ?? 0} keyword(s) (${data.skippedDuplicates ?? 0} duplicates skipped).`
+    );
+    setBulkKeywordText('');
+    setShowBulkImport(false);
     router.refresh();
   }
 
@@ -575,9 +608,50 @@ export function AgencyDashboardClient({
 
                   {/* Tracked Keywords */}
                   <div className="border border-[#E6E8EC] rounded-xl p-4">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-3">
-                      Tracked Keywords (Depth 20)
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
+                        Tracked Keywords (Depth 20)
+                      </h3>
+                      {selectedProjectId && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setShowBulkImport((s) => !s)}
+                            className="px-2 py-1 rounded-lg border border-[#E6E8EC] bg-white hover:bg-[#F9FAFB] text-[11px] font-medium text-[#374151] cursor-pointer"
+                          >
+                            {showBulkImport ? 'Close Import' : 'Bulk Import'}
+                          </button>
+                          <a
+                            href={`/api/agency/projects/${selectedProjectId}/export?type=keywords`}
+                            className="px-2 py-1 rounded-lg border border-[#E6E8EC] bg-white hover:bg-[#F9FAFB] text-[11px] font-medium text-[#374151]"
+                          >
+                            Export CSV
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                    {bulkStatus && (
+                      <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[11px] text-[#065F46]">
+                        {bulkStatus}
+                      </div>
+                    )}
+                    {showBulkImport && (
+                      <form onSubmit={handleBulkImportKeywords} className="mb-3 space-y-2">
+                        <textarea
+                          rows={4}
+                          value={bulkKeywordText}
+                          onChange={(e) => setBulkKeywordText(e.target.value)}
+                          placeholder="Paste one keyword per line or CSV column (max 500)..."
+                          className="w-full px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
+                        />
+                        <button
+                          type="submit"
+                          className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#E85D3F] text-white cursor-pointer"
+                        >
+                          Import Keywords
+                        </button>
+                      </form>
+                    )}
                     <form onSubmit={handleAddKeyword} className="flex gap-2 mb-3">
                       <input
                         type="text"
@@ -713,7 +787,7 @@ export function AgencyDashboardClient({
 
             <div className="space-y-2 pt-3 border-t border-[#F3F4F6] text-xs tabular-nums">
               <div className="flex items-center justify-between">
-                <span className="text-[#6B7280]">Global Cache Hits ($0)</span>
+                <span className="text-[#6B7280]">Global Cache Hits</span>
                 <span className="font-medium">{budget.cacheHitsCount}</span>
               </div>
               <div className="flex items-center justify-between">
@@ -734,14 +808,12 @@ export function AgencyDashboardClient({
             <div className="flex items-center gap-2 mb-2">
               <ShieldAlert className="w-4 h-4 text-[#E85D3F]" />
               <h2 className="text-sm font-semibold text-[#111827]">
-                RBAC & Waterfall Guardrails
+                Access &amp; Spend Guardrails
               </h2>
             </div>
             <p className="text-xs text-[#6B7280] leading-relaxed">
-              Every tenant query executes inside PostgreSQL 16{' '}
-              <code className="text-[#111827]">SET LOCAL</code> RLS as{' '}
-              <code className="text-[#111827]">seo_app_user</code>. Client
-              roles are hard-capped at $0 paid API spend.
+              Every organization is strictly isolated via database row-level
+              security. Client roles are read-only with $0 paid API allowance.
             </p>
           </div>
         </div>

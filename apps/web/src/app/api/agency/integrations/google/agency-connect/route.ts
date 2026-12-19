@@ -45,6 +45,12 @@ export async function GET(req: Request) {
       'https://www.googleapis.com/auth/webmasters.readonly',
       'https://www.googleapis.com/auth/analytics.readonly',
       'https://www.googleapis.com/auth/userinfo.email',
+      ...(process.env.GOOGLE_ADS_DEVELOPER_TOKEN?.trim()
+        ? ['https://www.googleapis.com/auth/adwords']
+        : []),
+      ...(process.env.GOOGLE_ENABLE_GBP_SCOPE === 'true'
+        ? ['https://www.googleapis.com/auth/business.manage']
+        : []),
     ];
 
     const params = new URLSearchParams({

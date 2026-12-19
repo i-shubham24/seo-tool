@@ -129,3 +129,92 @@ export async function fetchGscSearchAnalytics(params: {
 
   return allRows;
 }
+
+export const GscDimensionBreakdownRowSchema = z.object({
+  key: z.string(),
+  clicks: z.number().nonnegative(),
+  impressions: z.number().nonnegative(),
+  ctr: z.number().nonnegative(),
+  position: z.number().nonnegative(),
+});
+
+export type GscDimensionBreakdownRow = z.infer<typeof GscDimensionBreakdownRowSchema>;
+
+const GscBreakdownResponseSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        keys: z.array(z.string()).min(1),
+        clicks: z.number(),
+        impressions: z.number(),
+        ctr: z.number(),
+        position: z.number(),
+      })
+    )
+    .default([]),
+});
+
+/**
+ * Fetches live GSC country & device breakdowns using the existing webmasters.readonly token ($0).
+ */
+export async function fetchGscBreakdowns(params: {
+  gscPropertyUri: string;
+  accessToken: string;
+  startDate: string;
+  endDate: string;
+}): Promise<{
+  countries: GscDimensionBreakdownRow[];
+  devices: GscDimensionBreakdownRow[];
+}> {
+  if (process.env.MOCK_FREE_PROVIDERS === 'true') {
+    return {
+      countries: [
+        { key: 'aus', clicks: 420, impressions: 12400, ctr: 0.034, position: 14.2 },
+        { key: 'nzl', clicks: 55, impressions: 1900, ctr: 0.029, position: 18.6 },
+        { key: 'usa', clicks: 38, impressions: 1400, ctr: 0.027, position: 24.1 },
+      ],
+      devices: [
+        { key: 'MOBILE', clicks: 310, impressions: 9200, ctr: 0.034, position: 13.8 },
+        { key: 'DESKTOP', clicks: 190, impressions: 6100, ctr: 0.031, position: 15.1 },
+        { key: 'TABLET', clicks: 13, impressions: 400, ctr: 0.032, position: 16.4 },
+      ],
+    };
+  }
+
+  const endpoint = `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(
+    params.gscPropertyUri
+  )}/searchAnalytics/query`;
+
+  async function queryDim(dimension: 'country' | 'device', rowLimit: number) {
+    const res = await fetchWithRetry(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        startDate: params.startDate,
+        endDate: params.endDate,
+        dimensions: [dimension],
+        rowLimit,
+        dataState: 'all',
+      }),
+    });
+    const parsed = GscBreakdownResponseSchema.parse(await res.json());
+    return parsed.rows.map((r) =>
+      GscDimensionBreakdownRowSchema.parse({
+        key: r.keys[0] ?? 'unknown',
+        clicks: Math.round(r.clicks),
+        impressions: Math.round(r.impressions),
+        ctr: Number(r.ctr.toFixed(4)),
+        position: Number(r.position.toFixed(2)),
+      })
+    );
+  }
+
+  const [countries, devices] = await Promise.all([
+    queryDim('country', 25),
+    queryDim('device', 5),
+  ]);
+  return { countries, devices };
+}

@@ -9,7 +9,6 @@ import {
   Copy,
   FileText,
   Loader2,
-  Sparkles,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import {
@@ -307,7 +306,7 @@ export function BriefsClient({
             {submitting || polling ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Sparkles className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5" />
             )}
             <span>{polling ? 'Generating Brief...' : 'Generate Brief'}</span>
           </button>

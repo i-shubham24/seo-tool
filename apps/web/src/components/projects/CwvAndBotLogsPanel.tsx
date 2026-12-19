@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bot, Gauge, Loader2, Sparkles, Upload } from 'lucide-react';
+import { Activity, Gauge, Loader2, Upload, Wrench } from 'lucide-react';
 
 export interface BulkCwvSnapshotItem {
   id: string;
@@ -98,7 +98,7 @@ export function CwvAndBotLogsPanel({
       }
       await refreshData();
       setMsg(
-        `Scanned ${(json.cwvSnapshots ?? []).length} sitemap templates via PageSpeed Insights ($0).`
+        `Scanned ${(json.cwvSnapshots ?? []).length} templates via PageSpeed Insights.`
       );
     } finally {
       setScanningCwv(false);
@@ -174,7 +174,7 @@ export function CwvAndBotLogsPanel({
               ) : (
                 <Gauge className="w-3.5 h-3.5" />
               )}
-              <span>Scan Sitemap Templates ($0)</span>
+              <span>Scan Templates</span>
             </button>
           )}
         </div>
@@ -199,7 +199,7 @@ export function CwvAndBotLogsPanel({
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-[#E6E8EC] text-[#6B7280]">
-                  <th className="py-2 font-medium">Template</th>
+                  <th className="py-2 font-medium">Page</th>
                   <th className="py-2 font-medium">Score</th>
                   <th className="py-2 font-medium">LCP</th>
                   <th className="py-2 font-medium">INP</th>
@@ -207,17 +207,24 @@ export function CwvAndBotLogsPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F3F4F6] tabular-nums">
-                {cwvRows.slice(0, 8).map((row) => (
-                  <tr key={row.id}>
-                    <td className="py-2 font-medium text-[#111827] truncate max-w-[160px]" title={row.url}>
-                      {row.templateGroup}
-                    </td>
-                    <td className="py-2 font-semibold">{row.performanceScore ?? '—'}</td>
-                    <td className="py-2">{row.lcpMs ? `${(row.lcpMs / 1000).toFixed(2)}s` : '—'}</td>
-                    <td className="py-2">{row.inpMs ? `${row.inpMs}ms` : '—'}</td>
-                    <td className="py-2">{row.cls !== null ? row.cls.toFixed(2) : '—'}</td>
-                  </tr>
-                ))}
+                {cwvRows.slice(0, 8).map((row) => {
+                  let label = row.templateGroup;
+                  try {
+                    const u = new URL(row.url);
+                    label = `${u.hostname.replace(/^www\./, '')}${row.templateGroup}`;
+                  } catch {}
+                  return (
+                    <tr key={row.id}>
+                      <td className="py-2 font-medium text-[#111827] truncate max-w-[200px]" title={row.url}>
+                        {label}
+                      </td>
+                      <td className="py-2 font-semibold">{row.performanceScore ?? '—'}</td>
+                      <td className="py-2">{row.lcpMs ? `${(row.lcpMs / 1000).toFixed(2)}s` : '—'}</td>
+                      <td className="py-2">{row.inpMs ? `${row.inpMs}ms` : '—'}</td>
+                      <td className="py-2">{row.cls !== null ? row.cls.toFixed(2) : '—'}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -228,9 +235,9 @@ export function CwvAndBotLogsPanel({
       <div className="xl:col-span-6 bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
-            <Bot className="w-4 h-4 text-[#4F7CAC]" />
+            <Activity className="w-4 h-4 text-[#4F7CAC]" />
             <h2 className="text-sm font-semibold text-[#111827]">
-              Search &amp; AI Bot Crawl-Budget Activity
+              Crawler Log Activity
             </h2>
           </div>
           {mode === 'agency' && (
@@ -243,9 +250,9 @@ export function CwvAndBotLogsPanel({
               {planningAi ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Sparkles className="w-3.5 h-3.5" />
+                <Wrench className="w-3.5 h-3.5" />
               )}
-              <span>AI Crawl Plan</span>
+              <span>Crawl Plan</span>
             </button>
           )}
         </div>
@@ -275,7 +282,7 @@ export function CwvAndBotLogsPanel({
                 onClick={() => void handleAnalyzeLogs(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E6E8EC] bg-white text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] cursor-pointer"
               >
-                <span>Load Sample Bot Log ($0)</span>
+                <span>Load Sample Log</span>
               </button>
             </div>
           </div>

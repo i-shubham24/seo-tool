@@ -12,6 +12,7 @@ export const SKILL_NAMES = [
   "schema-jsonld-architect",
   "internal-link-optimizer",
   "programmatic-seo-blueprint",
+  "competitor-battlecard",
 ] as const;
 
 export type SkillName = (typeof SKILL_NAMES)[number];
@@ -299,6 +300,59 @@ export type ProgrammaticSeoBlueprintOutput = z.infer<
 >;
 
 // ---------------------------------------------------------------------------
+// 12. competitor-battlecard.skill.md
+// ---------------------------------------------------------------------------
+export const CompetitorBattlecardOutputSchema = z.object({
+  headlineDiagnosis: z.string().min(1),
+  whyTheyOutrankUs: z
+    .array(
+      z.object({
+        dimension: z.enum([
+          "authority",
+          "content_depth",
+          "on_page_seo",
+          "schema_geo",
+          "speed_cwv",
+          "links_internal",
+        ]),
+        competitorAdvantage: z.string().min(1),
+        ourGap: z.string().min(1),
+        severity: z.enum(["critical", "high", "medium", "low"]),
+        evidence: z.string().min(1),
+      })
+    )
+    .min(1)
+    .max(8),
+  weeklyActionTasks: z
+    .array(
+      z.object({
+        title: z.string().min(1),
+        category: z.enum([
+          "technical",
+          "content",
+          "on_page",
+          "backlinks",
+          "cwv",
+          "geo",
+          "competitor_gap",
+        ]),
+        priority: z.enum(["critical", "high", "medium", "low"]),
+        impact: z.enum(["high", "medium", "low"]),
+        effort: z.enum(["low", "medium", "high"]),
+        targetUrl: z.string().default(""),
+        targetKeyword: z.string().default(""),
+        rationale: z.string().min(1),
+      })
+    )
+    .min(1)
+    .max(10),
+  nextWeekFocus: z.string().min(1),
+});
+export type CompetitorBattlecardOutput = z.infer<
+  typeof CompetitorBattlecardOutputSchema
+>;
+
+// ---------------------------------------------------------------------------
 // Canonical Skill Registry (Maps SkillName -> Schema)
 // ---------------------------------------------------------------------------
 export const SKILL_OUTPUT_SCHEMAS = {
@@ -313,6 +367,7 @@ export const SKILL_OUTPUT_SCHEMAS = {
   "schema-jsonld-architect": SchemaJsonLdArchitectOutputSchema,
   "internal-link-optimizer": InternalLinkOptimizerOutputSchema,
   "programmatic-seo-blueprint": ProgrammaticSeoBlueprintOutputSchema,
+  "competitor-battlecard": CompetitorBattlecardOutputSchema,
 } as const satisfies Record<SkillName, z.ZodTypeAny>;
 
 export type SkillOutputMap = {
@@ -327,4 +382,5 @@ export type SkillOutputMap = {
   "schema-jsonld-architect": SchemaJsonLdArchitectOutput;
   "internal-link-optimizer": InternalLinkOptimizerOutput;
   "programmatic-seo-blueprint": ProgrammaticSeoBlueprintOutput;
+  "competitor-battlecard": CompetitorBattlecardOutput;
 };

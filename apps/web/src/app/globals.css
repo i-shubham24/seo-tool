@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
 :root {
   --bg-canvas: #f6f7f9;
   --bg-surface: #ffffff;
@@ -8,15 +12,268 @@
   --text-secondary: #6b7280;
   --accent-primary: #e85d3f;
   --accent-secondary: #4f7cac;
+  color-scheme: light;
+}
+
+html {
+  font-size: 16px;
 }
 
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+/* Readability floor so dense SEO tables & badges never feel microscopic */
+.text-\[9px\] {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+.text-\[10px\] {
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+}
+.text-\[11px\] {
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+}
+.text-xs {
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+.text-sm {
+  font-size: 14.5px !important;
+  line-height: 1.55 !important;
+}
+
+table th,
+table td {
+  line-height: 1.45;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.015em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+ * Dark Mode Token Overrides (activated via html.dark)
+ * ============================================================================ */
+html.dark {
+  --bg-canvas: #0b0f17;
+  --bg-surface: #111827;
+  --border-hairline: #243044;
+  --text-primary: #f3f4f6;
+  --text-secondary: #94a3b8;
+  color-scheme: dark;
+}
+
+/* Canvas & Surfaces */
+html.dark body,
+html.dark .bg-\[\#F6F7F9\] {
+  background-color: #0b0f17 !important;
+  color: #f3f4f6;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90 {
+  background-color: #111827 !important;
+}
+
+html.dark .bg-white\/70,
+html.dark .bg-white\/60 {
+  background-color: rgba(17, 24, 39, 0.72) !important;
+}
+
+html.dark .bg-\[\#FFFDFC\] {
+  background-color: #151e2e !important;
+}
+
+html.dark .hover\:bg-white\/70:hover,
+html.dark .hover\:bg-white\/60:hover,
+html.dark .hover\:bg-white:hover,
+html.dark .hover\:bg-\[\#FAFAFB\]:hover {
+  background-color: #1b2434 !important;
+}
+
+html.dark .bg-\[\#FAFAFB\],
+html.dark .bg-\[\#F9FAFB\],
+html.dark .hover\:bg-\[\#F9FAFB\]:hover {
+  background-color: #0f1623 !important;
+}
+
+html.dark .bg-\[\#F3F4F6\],
+html.dark .hover\:bg-\[\#F3F4F6\]:hover,
+html.dark .hover\:bg-\[\#E5E7EB\]:hover {
+  background-color: #1f2937 !important;
+}
+
+/* Borders & Dividers (Tailwind v4 uses > :not(:last-child) for divide-y) */
+html.dark .border-\[\#E6E8EC\],
+html.dark .border-\[\#E6E8EC\]\/80,
+html.dark .border-\[\#F3F4F6\],
+html.dark .border-\[\#D1D5DB\],
+html.dark .divide-\[\#F3F4F6\] > *,
+html.dark .divide-\[\#E6E8EC\] > * {
+  border-color: #243044 !important;
+}
+
+html.dark .border-\[\#111827\] {
+  border-color: #cbd5e1 !important;
+}
+
+/* SVG Chart Grids, Gauge Tracks & Recharts Tooltips */
+html.dark [stroke="#F3F4F6"] {
+  stroke: #243044 !important;
+}
+html.dark [stroke="#D1D5DB"] {
+  stroke: #334155 !important;
+}
+html.dark [stroke="#FFFFFF"] {
+  stroke: #111827 !important;
+}
+html.dark .recharts-default-tooltip {
+  background-color: #111827 !important;
+  border-color: #2b374b !important;
+  color: #f3f4f6 !important;
+  border-radius: 12px !important;
+}
+html.dark .recharts-tooltip-label {
+  color: #f3f4f6 !important;
+}
+html.dark .recharts-cartesian-grid line {
+  stroke: #243044 !important;
+}
+html.dark .recharts-cartesian-axis-tick text {
+  fill: #94a3b8 !important;
+}
+html.dark .recharts-cartesian-axis-line,
+html.dark .recharts-cartesian-axis-tick-line {
+  stroke: #334155 !important;
+}
+
+/* Typography */
+html.dark .text-\[\#111827\],
+html.dark .text-\[\#1F2937\],
+html.dark .hover\:text-\[\#111827\]:hover {
+  color: #f3f4f6 !important;
+}
+
+html.dark .text-\[\#374151\],
+html.dark .text-\[\#4B5563\] {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-\[\#6B7280\] {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-\[\#9CA3AF\],
+html.dark .placeholder\:text-\[\#9CA3AF\]::placeholder {
+  color: #64748b !important;
+}
+
+/* Keep dark primary CTAs crisp & visible in Dark Mode */
+html.dark button.bg-\[\#111827\],
+html.dark a.bg-\[\#111827\] {
+  background-color: #e5e7eb !important;
+  color: #0b0f17 !important;
+}
+
+html.dark button.bg-\[\#111827\]:hover,
+html.dark a.bg-\[\#111827\]:hover {
+  background-color: #f9fafb !important;
+  color: #0b0f17 !important;
+}
+
+/* Form Controls */
+html.dark input,
+html.dark select,
+html.dark textarea,
+html.dark option {
+  background-color: #0f1623 !important;
+  border-color: #2b374b !important;
+  color: #f3f4f6 !important;
+}
+
+/* Status Tints & Alerts */
+html.dark .hover\:bg-\[\#FEF2F2\]:hover {
+  background-color: rgba(239, 68, 68, 0.2) !important;
+}
+
+html.dark .bg-\[\#F5F3FF\] {
+  background-color: rgba(139, 92, 246, 0.16) !important;
+}
+html.dark .text-\[\#6D28D9\] {
+  color: #c4b5fd !important;
+}
+
+html.dark .bg-\[\#ECFDF5\] {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+html.dark .border-\[\#A7F3D0\] {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+html.dark .text-\[\#059669\],
+html.dark .text-\[\#065F46\] {
+  color: #6ee7b7 !important;
+}
+
+html.dark .bg-\[\#FEF2F2\],
+html.dark .bg-\[\#FEF2F2\]\/40 {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+}
+html.dark .border-\[\#FECACA\],
+html.dark .border-\[\#FEE2E2\] {
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+html.dark .text-\[\#B91C1C\],
+html.dark .text-\[\#991B1B\] {
+  color: #fca5a5 !important;
+}
+
+html.dark .bg-\[\#FFF4ED\] {
+  background-color: rgba(232, 93, 63, 0.16) !important;
+}
+html.dark .border-\[\#FED7AA\] {
+  border-color: rgba(232, 93, 63, 0.38) !important;
+}
+html.dark .text-\[\#C2410C\] {
+  color: #fdba74 !important;
+}
+
+html.dark .bg-\[\#EFF6FF\] {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+}
+html.dark .border-\[\#DBEAFE\] {
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+html.dark .text-\[\#1D4ED8\],
+html.dark .text-\[\#1E40AF\],
+html.dark .text-\[\#2563EB\] {
+  color: #93c5fd !important;
+}
+
+html.dark .bg-\[\#FFFBEB\] {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+html.dark .border-\[\#FDE68A\] {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+html.dark .text-\[\#92400E\] {
+  color: #fcd34d !important;
+}
+
+/* White-text buttons stay readable on accent backgrounds */
+html.dark .bg-\[\#E85D3F\] {
+  color: #ffffff !important;
 }

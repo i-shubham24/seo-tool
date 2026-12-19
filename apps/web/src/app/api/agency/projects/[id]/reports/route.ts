@@ -11,6 +11,7 @@ import { uuidParamSchema } from '@/lib/schemas';
 
 const createReportSchema = z
   .object({
+    reportType: z.enum(['monthly', 'weekly']).default('weekly'),
     periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     analystNotes: z.string().max(2000).optional(),
@@ -102,12 +103,18 @@ export async function POST(
     const inserted = await withTenantContext(
       { orgId: project.organizationId, userId: ctx.user.id, role: ctx.role },
       async (tx) => {
+        const reportTitle =
+          body.reportType === 'weekly'
+            ? `Weekly SEO Progress Report (${body.periodStart} to ${body.periodEnd})`
+            : `Monthly SEO & AI Visibility Report (${body.periodStart} to ${body.periodEnd})`;
+
         const [row] = await tx
           .insert(clientReports)
           .values({
             organizationId: project.organizationId,
             projectId: project.id,
-            title: `Monthly SEO & AI Visibility Report (${body.periodStart} to ${body.periodEnd})`,
+            reportType: body.reportType,
+            title: reportTitle,
             periodStart: body.periodStart,
             periodEnd: body.periodEnd,
             aiExecutiveSummary: 'Generating executive narrative and PDF snapshot...',
@@ -129,6 +136,7 @@ export async function POST(
       projectId: project.id,
       organizationId: project.organizationId,
       userId: ctx.user.id,
+      reportType: body.reportType,
       periodStart: body.periodStart,
       periodEnd: body.periodEnd,
       analystNotes: body.analystNotes,

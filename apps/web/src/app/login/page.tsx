@@ -44,10 +44,10 @@ export default function LoginPage() {
           </div>
           <div>
             <h1 className="text-lg font-semibold text-[#111827]">
-              SEO & GEO Platform
+              AssignXperts SEO
             </h1>
             <p className="text-xs text-[#6B7280]">
-              Agency Workspace & White-Label Client Portal
+              Agency Workspace &amp; White-Label Client Portal
             </p>
           </div>
         </div>

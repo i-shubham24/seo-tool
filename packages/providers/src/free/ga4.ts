@@ -100,3 +100,97 @@ export async function fetchGa4OrganicMetrics(params: {
 
   return normalizeGa4Response(await res.json());
 }
+
+export const Ga4BreakdownRowSchema = z.object({
+  key: z.string(),
+  sessions: z.number().int().nonnegative(),
+  conversions: z.number().int().nonnegative(),
+});
+
+export type Ga4BreakdownRow = z.infer<typeof Ga4BreakdownRowSchema>;
+
+const Ga4BreakdownResponseSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        dimensionValues: z.array(z.object({ value: z.string() })).min(1),
+        metricValues: z.array(z.object({ value: z.string() })).min(2),
+      })
+    )
+    .default([]),
+});
+
+/**
+ * Fetches GA4 traffic channels (Organic Search, Paid Search, Direct, Social, Referral),
+ * country, and device breakdowns using the existing analytics.readonly token ($0).
+ */
+export async function fetchGa4Breakdowns(params: {
+  ga4PropertyId: string;
+  accessToken: string;
+  startDate: string;
+  endDate: string;
+}): Promise<{
+  channels: Ga4BreakdownRow[];
+  countries: Ga4BreakdownRow[];
+  devices: Ga4BreakdownRow[];
+}> {
+  if (process.env.MOCK_FREE_PROVIDERS === 'true') {
+    return {
+      channels: [
+        { key: 'Organic Search', sessions: 410, conversions: 18 },
+        { key: 'Direct', sessions: 165, conversions: 7 },
+        { key: 'Paid Search', sessions: 92, conversions: 5 },
+        { key: 'Referral', sessions: 44, conversions: 2 },
+      ],
+      countries: [
+        { key: 'Australia', sessions: 590, conversions: 28 },
+        { key: 'New Zealand', sessions: 64, conversions: 3 },
+        { key: 'United States', sessions: 57, conversions: 1 },
+      ],
+      devices: [
+        { key: 'mobile', sessions: 420, conversions: 15 },
+        { key: 'desktop', sessions: 270, conversions: 16 },
+        { key: 'tablet', sessions: 21, conversions: 1 },
+      ],
+    };
+  }
+
+  const propertyPath = params.ga4PropertyId.startsWith('properties/')
+    ? params.ga4PropertyId
+    : `properties/${params.ga4PropertyId}`;
+  const endpoint = `https://analyticsdata.googleapis.com/v1beta/${propertyPath}:runReport`;
+
+  async function queryDim(
+    dim: 'sessionDefaultChannelGroup' | 'country' | 'deviceCategory',
+    limit: number
+  ) {
+    const res = await fetchWithRetry(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        dateRanges: [{ startDate: params.startDate, endDate: params.endDate }],
+        dimensions: [{ name: dim }],
+        metrics: [{ name: 'sessions' }, { name: 'conversions' }],
+        limit,
+      }),
+    });
+    const parsed = Ga4BreakdownResponseSchema.parse(await res.json());
+    return parsed.rows.map((r) =>
+      Ga4BreakdownRowSchema.parse({
+        key: r.dimensionValues[0]?.value || '(not set)',
+        sessions: Math.round(Number(r.metricValues[0]?.value ?? 0)),
+        conversions: Math.round(Number(r.metricValues[1]?.value ?? 0)),
+      })
+    );
+  }
+
+  const [channels, countries, devices] = await Promise.all([
+    queryDim('sessionDefaultChannelGroup', 10),
+    queryDim('country', 25),
+    queryDim('deviceCategory', 5),
+  ]);
+  return { channels, countries, devices };
+}

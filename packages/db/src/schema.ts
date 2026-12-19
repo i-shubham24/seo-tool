@@ -802,6 +802,217 @@ export const organizationAlertSettings = pgTable('organization_alert_settings', 
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const seoTasks = pgTable(
+  'seo_tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description'),
+    category: text('category').notNull().default('on_page'),
+    priority: text('priority').notNull().default('medium'),
+    status: text('status').notNull().default('todo'),
+    effort: text('effort').notNull().default('medium'),
+    source: text('source').notNull().default('manual'),
+    targetUrl: text('target_url'),
+    targetKeyword: text('target_keyword'),
+    competitorDomain: text('competitor_domain'),
+    assigneeName: text('assignee_name'),
+    weekBucket: text('week_bucket').notNull().default('this_week'),
+    dueDate: date('due_date'),
+    clientVisible: boolean('client_visible').notNull().default(true),
+    approvalStatus: text('approval_status').notNull().default('pending'),
+    approvedByUserId: text('approved_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_seo_tasks_project_status').on(
+      table.projectId,
+      table.status,
+      table.weekBucket,
+      table.createdAt
+    ),
+  ]
+);
+
+export const taskComments = pgTable(
+  'task_comments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    taskId: uuid('task_id')
+      .notNull()
+      .references(() => seoTasks.id, { onDelete: 'cascade' }),
+    authorUserId: text('author_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    authorName: text('author_name').notNull(),
+    authorRole: text('author_role').notNull(),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_task_comments_task').on(table.taskId, table.createdAt)]
+);
+
+export const urlInspectionSnapshots = pgTable(
+  'url_inspection_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    inspectedUrl: text('inspected_url').notNull(),
+    verdict: text('verdict').notNull().default('VERDICT_UNSPECIFIED'),
+    coverageState: text('coverage_state'),
+    indexingState: text('indexing_state'),
+    pageFetchState: text('page_fetch_state'),
+    lastCrawlTime: timestamp('last_crawl_time', { withTimezone: true }),
+    googleCanonical: text('google_canonical'),
+    userCanonical: text('user_canonical'),
+    mobileUsabilityVerdict: text('mobile_usability_verdict'),
+    richResultsVerdict: text('rich_results_verdict'),
+    rawJson: jsonb('raw_json').notNull().default({}),
+    inspectedAt: timestamp('inspected_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_url_inspection_project').on(table.projectId, table.inspectedAt),
+  ]
+);
+
+export const seoDriftBaselines = pgTable(
+  'seo_drift_baselines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    targetUrl: text('target_url').notNull(),
+    baselineJson: jsonb('baseline_json').notNull().default({}),
+    latestJson: jsonb('latest_json').notNull().default({}),
+    driftDetected: boolean('drift_detected').notNull().default(false),
+    driftSummaryJson: jsonb('drift_summary_json').notNull().default([]),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_seo_drift_project').on(
+      table.projectId,
+      table.driftDetected,
+      table.lastCheckedAt
+    ),
+  ]
+);
+
+export const competitorBattlecards = pgTable(
+  'competitor_battlecards',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    competitorDomain: text('competitor_domain').notNull(),
+    comparisonJson: jsonb('comparison_json').notNull().default({}),
+    aiAnalysisJson: jsonb('ai_analysis_json').notNull().default({}),
+    modelUsed: text('model_used').notNull(),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_competitor_battlecards_project').on(
+      table.projectId,
+      table.competitorDomain,
+      table.createdAt
+    ),
+  ]
+);
+
+export const projectAnnotations = pgTable(
+  'project_annotations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    annotationDate: date('annotation_date').notNull(),
+    title: text('title').notNull(),
+    description: text('description'),
+    category: text('category').notNull().default('seo_fix'),
+    clientVisible: boolean('client_visible').notNull().default(true),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_project_annotations_project_date').on(
+      table.projectId,
+      table.annotationDate
+    ),
+  ]
+);
+
+export const reportShareLinks = pgTable(
+  'report_share_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    reportId: uuid('report_id').references(() => clientReports.id, {
+      onDelete: 'set null',
+    }),
+    tokenHash: char('token_hash', { length: 64 }).notNull().unique(),
+    label: text('label').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    viewCount: integer('view_count').notNull().default(0),
+    lastViewedAt: timestamp('last_viewed_at', { withTimezone: true }),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_report_share_links_project').on(table.projectId, table.createdAt),
+  ]
+);
+
 export const clientReports = pgTable(
   'client_reports',
   {
@@ -812,6 +1023,7 @@ export const clientReports = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
+    reportType: text('report_type').notNull().default('monthly'),
     title: text('title').notNull(),
     periodStart: date('period_start').notNull(),
     periodEnd: date('period_end').notNull(),

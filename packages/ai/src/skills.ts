@@ -15,6 +15,7 @@ import {
   SkillFrontmatterSchema,
   type AiTier,
   type BrokenLinkOutreachOutput,
+  type CompetitorBattlecardOutput,
   type CompetitorGapBriefOutput,
   type CrawlBudgetSurgeonOutput,
   type ExecutiveMonthlyReportOutput,
@@ -311,3 +312,11 @@ export const runProgrammaticSeoBlueprint = (
     output: ProgrammaticSeoBlueprintOutput;
   }
 > => runSkill({ ...params, skillName: "programmatic-seo-blueprint" });
+
+export const runCompetitorBattlecard = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"competitor-battlecard"> & {
+    output: CompetitorBattlecardOutput;
+  }
+> => runSkill({ ...params, skillName: "competitor-battlecard" });

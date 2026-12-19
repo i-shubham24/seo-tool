@@ -15,6 +15,7 @@ import {
   projectCompetitors,
   projects,
   rankHistory,
+  seoTasks,
   trackedKeywords,
   vGscDecliningPages,
   vGscKeywordCannibalization,
@@ -106,6 +107,7 @@ export function resolveSafeReportPdfPath(
 }
 
 export interface ReportMetricsSnapshot {
+  reportType?: 'monthly' | 'weekly';
   projectName: string;
   domain: string;
   periodStart: string;
@@ -113,6 +115,10 @@ export interface ReportMetricsSnapshot {
   headline?: string;
   keyWinsBullets?: string[];
   nextMonthPrioritiesBullets?: string[];
+  weeklySprint?: {
+    completedTasks: Array<{ title: string; category: string; targetUrl?: string | null }>;
+    plannedNextWeekTasks: Array<{ title: string; category: string; priority: string; targetUrl?: string | null }>;
+  };
   gscDeltas: {
     clicks: number;
     prevClicks: number;
@@ -211,6 +217,20 @@ export function buildReportHtml(params: {
     .map((b) => `<li>${escapeHtml(b)}</li>`)
     .join('');
 
+  const isWeekly = params.snapshot.reportType === 'weekly';
+  const doneTasksHtml = (params.snapshot.weeklySprint?.completedTasks ?? [])
+    .map(
+      (t) =>
+        `<li><strong>${escapeHtml(t.title)}</strong> <span style="color:#6b7280;font-size:11px;">(${escapeHtml(t.category.replace('_', ' '))})</span></li>`
+    )
+    .join('');
+  const nextTasksHtml = (params.snapshot.weeklySprint?.plannedNextWeekTasks ?? [])
+    .map(
+      (t) =>
+        `<li><strong>${escapeHtml(t.title)}</strong> <span style="color:#6b7280;font-size:11px;">(${escapeHtml(t.priority)} · ${escapeHtml(t.category.replace('_', ' '))})</span></li>`
+    )
+    .join('');
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -279,12 +299,12 @@ export function buildReportHtml(params: {
 
   <div class="two-col">
     <div class="card">
-      <h2 style="margin-top:0;">Key Wins</h2>
-      <ul>${winsHtml || '<li>Steady organic search visibility maintained.</li>'}</ul>
+      <h2 style="margin-top:0;">${isWeekly ? 'Done This Week' : 'Key Wins'}</h2>
+      <ul>${doneTasksHtml || winsHtml || '<li>Steady organic search visibility maintained.</li>'}</ul>
     </div>
     <div class="card">
-      <h2 style="margin-top:0;">Next Month Priorities</h2>
-      <ul>${prioritiesHtml || '<li>Continue technical hygiene and content optimization.</li>'}</ul>
+      <h2 style="margin-top:0;">${isWeekly ? 'Planned Next Week' : 'Next Month Priorities'}</h2>
+      <ul>${nextTasksHtml || prioritiesHtml || '<li>Continue technical hygiene and content optimization.</li>'}</ul>
     </div>
   </div>
 
@@ -546,16 +566,17 @@ export async function processReportJob(
       )
     );
 
-  // Authority & Bing Backlinks
+  // Authority & Bing Backlinks (prefer project country, fallback US)
   const [domainAuth] = await db
     .select()
     .from(globalDomainCache)
     .where(
-      eq(
-        globalDomainCache.domainHash,
-        domainCacheHash(project.normalizedDomain, 'US')
-      )
-    );
+      inArray(globalDomainCache.domainHash, [
+        domainCacheHash(project.normalizedDomain, project.targetCountry || 'US'),
+        domainCacheHash(project.normalizedDomain, 'US'),
+      ])
+    )
+    .limit(1);
   const [latestBing] = await db
     .select()
     .from(bingBacklinkSnapshots)
@@ -646,11 +667,48 @@ export async function processReportJob(
     }
   }
 
+  // Weekly Sprint Tasks (only client-visible tasks enter client reports!)
+  let completedTasks: Array<{ title: string; category: string; targetUrl?: string | null }> = [];
+  let plannedNextWeekTasks: Array<{ title: string; category: string; priority: string; targetUrl?: string | null }> = [];
+  try {
+    const taskRows = await db
+      .select({
+        title: seoTasks.title,
+        category: seoTasks.category,
+        priority: seoTasks.priority,
+        status: seoTasks.status,
+        weekBucket: seoTasks.weekBucket,
+        targetUrl: seoTasks.targetUrl,
+        clientVisible: seoTasks.clientVisible,
+      })
+      .from(seoTasks)
+      .where(
+        and(eq(seoTasks.projectId, project.id), eq(seoTasks.clientVisible, true))
+      )
+      .orderBy(desc(seoTasks.updatedAt));
+
+    completedTasks = taskRows
+      .filter((t) => t.status === 'done')
+      .slice(0, 12)
+      .map((t) => ({ title: t.title, category: t.category, targetUrl: t.targetUrl }));
+    plannedNextWeekTasks = taskRows
+      .filter((t) => t.status !== 'done' && t.status !== 'deferred' && t.weekBucket === 'next_week')
+      .slice(0, 12)
+      .map((t) => ({ title: t.title, category: t.category, priority: t.priority, targetUrl: t.targetUrl }));
+  } catch {
+    // Gracefully skip if mock test DB does not expose seoTasks rows
+  }
+
   const snapshot: ReportMetricsSnapshot = {
+    reportType: payload.reportType,
     projectName: project.name,
     domain: project.normalizedDomain,
     periodStart: payload.periodStart,
     periodEnd: payload.periodEnd,
+    weeklySprint: {
+      completedTasks,
+      plannedNextWeekTasks,
+    },
     gscDeltas: {
       clicks,
       prevClicks,
@@ -712,7 +770,10 @@ export async function processReportJob(
     generatedAt: new Date().toISOString(),
   };
 
-  const title = `Monthly SEO & AI Visibility Report (${payload.periodStart} to ${payload.periodEnd})`;
+  const title =
+    payload.reportType === 'weekly'
+      ? `Weekly SEO Progress Report (${payload.periodStart} to ${payload.periodEnd})`
+      : `Monthly SEO & AI Visibility Report (${payload.periodStart} to ${payload.periodEnd})`;
 
   const pdfStoragePath = deps.skipPdfRender
     ? resolveSafeReportPdfPath(

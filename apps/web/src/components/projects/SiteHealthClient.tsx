@@ -33,6 +33,8 @@ import {
   type BulkCwvSnapshotItem,
 } from '@/components/projects/CwvAndBotLogsPanel';
 import { SiteHealthAiPanels } from '@/components/projects/SiteHealthAiPanels';
+import { FreeSeoToolkitPanel } from '@/components/projects/FreeSeoToolkitPanel';
+import { IndexationAndDriftPanel } from '@/components/projects/IndexationAndDriftPanel';
 import type {
   SiteHealthIssuesResponse,
   SiteHealthSummaryResponse,
@@ -290,7 +292,7 @@ export function SiteHealthClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex flex-wrap sm:flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
+          <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
             <Link
               href={basePath}
               className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
@@ -309,7 +311,13 @@ export function SiteHealthClient({
                   href={`/agency/projects/${summary.project.id}/competitors`}
                   className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
                 >
-                  Competitors & Gap
+                  Competitors &amp; Gap
+                </Link>
+                <Link
+                  href={`/agency/projects/${summary.project.id}/action-plan`}
+                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
+                >
+                  Action Plan
                 </Link>
                 <Link
                   href={`/agency/projects/${summary.project.id}/backlinks`}
@@ -921,6 +929,20 @@ export function SiteHealthClient({
         initialLogAnalyses={initialLogAnalyses}
       />
 
+      {mode === 'agency' && (
+        <>
+          <IndexationAndDriftPanel
+            projectId={summary.project.id}
+            defaultDomain={summary.project.normalizedDomain}
+          />
+          <FreeSeoToolkitPanel
+            projectId={summary.project.id}
+            defaultDomain={summary.project.normalizedDomain}
+            projectName={summary.project.name}
+          />
+        </>
+      )}
+
       {/* Agency-Only Modal: Run Technical Audit */}
       {mode === 'agency' && showAuditModal && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
@@ -929,7 +951,7 @@ export function SiteHealthClient({
               Run Technical & GEO Audit
             </h3>
             <p className="text-xs text-[#6B7280] mb-4">
-              Executes local SquirrelScan CLI at $0 API cost on{' '}
+              Runs full technical &amp; GEO site crawl on{' '}
               <span className="font-medium text-[#111827]">
                 {summary.project.normalizedDomain}
               </span>

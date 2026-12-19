@@ -4,8 +4,9 @@ import { useState } from 'react';
 import {
   Check,
   Copy,
+  Globe,
+  ListChecks,
   Loader2,
-  Sparkles,
   Wrench,
 } from 'lucide-react';
 
@@ -117,7 +118,7 @@ export function SiteHealthAiPanels({
                 AI Technical Fix Prioritizer
               </h2>
               <p className="text-[11px] text-[#6B7280]">
-                Clusters SquirrelScan issues & CWV into engineering tickets
+                Clusters technical audit issues &amp; CWV into engineering tickets
               </p>
             </div>
           </div>
@@ -131,7 +132,7 @@ export function SiteHealthAiPanels({
             {fixLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Sparkles className="w-3.5 h-3.5" />
+              <ListChecks className="w-3.5 h-3.5" />
             )}
             <span>{fixLoading ? 'Analyzing...' : 'Prioritize Fixes'}</span>
           </button>
@@ -147,7 +148,7 @@ export function SiteHealthAiPanels({
           <p className="mt-4 text-xs text-[#6B7280]">
             {hasCompletedAudit
               ? 'Click Prioritize Fixes to generate grouped Critical Blockers and Quick Wins from the latest completed crawl.'
-              : 'Run a Technical Audit above first to unlock AI fix prioritization.'}
+              : 'Run a Technical Audit first to prioritize fixes.'}
           </p>
         ) : (
           <div className="mt-4 space-y-4">
@@ -218,10 +219,10 @@ export function SiteHealthAiPanels({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#4F7CAC]" />
+            <Globe className="w-4 h-4 text-[#4F7CAC]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                GEO & AI Citability Audit
+                GEO &amp; Answer-Engine Audit
               </h2>
               <p className="text-[11px] text-[#6B7280]">
                 Evaluates llms.txt, entity schema & LLM answer-engine readiness
@@ -238,7 +239,7 @@ export function SiteHealthAiPanels({
             {geoLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Sparkles className="w-3.5 h-3.5" />
+              <Globe className="w-3.5 h-3.5" />
             )}
             <span>{geoLoading ? 'Auditing GEO...' : 'Run GEO Audit'}</span>
           </button>
@@ -259,8 +260,7 @@ export function SiteHealthAiPanels({
               </>
             ) : (
               <>
-                Run a Technical Audit above first to unlock GEO citability
-                scoring and <code>llms.txt</code> drafting.
+                Run a Technical Audit first to score GEO citability and draft a <code>llms.txt</code> file.
               </>
             )}
           </p>

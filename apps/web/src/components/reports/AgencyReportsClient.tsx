@@ -15,6 +15,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
+import { ShareLinksPanel } from '@/components/reports/ShareLinksPanel';
 import type { AppRole } from '@seo/db/schema';
 
 export interface AgencyReportRow {
@@ -75,16 +76,14 @@ export function AgencyReportsClient({
 
   // Modal state
   const [showModal, setShowModal] = useState(false);
+  const [reportType, setReportType] = useState<'weekly' | 'monthly'>('weekly');
   const [periodStart, setPeriodStart] = useState(() => {
     const d = new Date();
-    d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() - 1);
+    d.setUTCDate(d.getUTCDate() - 7);
     return d.toISOString().slice(0, 10);
   });
   const [periodEnd, setPeriodEnd] = useState(() => {
-    const d = new Date();
-    d.setUTCDate(0);
-    return d.toISOString().slice(0, 10);
+    return new Date().toISOString().slice(0, 10);
   });
   const [analystNotes, setAnalystNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -139,6 +138,7 @@ export function AgencyReportsClient({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          reportType,
           periodStart,
           periodEnd,
           ...(analystNotes.trim() ? { analystNotes: analystNotes.trim() } : {}),
@@ -271,7 +271,7 @@ export function AgencyReportsClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex flex-wrap sm:flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
+          <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
             <Link
               href={`/agency/projects/${project.id}`}
               className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
@@ -288,7 +288,13 @@ export function AgencyReportsClient({
               href={`/agency/projects/${project.id}/competitors`}
               className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
             >
-              Competitors & Gap
+              Competitors &amp; Gap
+            </Link>
+            <Link
+              href={`/agency/projects/${project.id}/action-plan`}
+              className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
+            >
+              Action Plan
             </Link>
             <Link
               href={`/agency/projects/${project.id}/backlinks`}
@@ -509,18 +515,59 @@ export function AgencyReportsClient({
         </div>
       </div>
 
+      <ShareLinksPanel projectId={project.id} />
+
       {/* Generate Monthly Report Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-md p-6">
             <h3 className="text-base font-semibold text-[#111827] mb-1">
-              Generate Monthly Client Report
+              Generate Weekly or Monthly Client Report
             </h3>
             <p className="text-xs text-[#6B7280] mb-4">
-              Aggregates GSC, GA4, OpenPageRank, Bing, and SquirrelScan progress
-              into a white-label PDF draft.
+              Auto-includes live GSC, GA4, Authority, CWV metrics plus client-visible <strong>Done This Week</strong> &amp; <strong>Planned Next Week</strong> sprint tasks inside a white-label PDF.
             </p>
             <form onSubmit={handleGenerate} className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportType('weekly');
+                    const end = new Date();
+                    const start = new Date();
+                    start.setUTCDate(end.getUTCDate() - 7);
+                    setPeriodStart(start.toISOString().slice(0, 10));
+                    setPeriodEnd(end.toISOString().slice(0, 10));
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-medium border cursor-pointer ${
+                    reportType === 'weekly'
+                      ? 'bg-[#111827] text-white border-[#111827]'
+                      : 'bg-white text-[#374151] border-[#E6E8EC]'
+                  }`}
+                >
+                  Weekly Report (7d)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportType('monthly');
+                    const s = new Date();
+                    s.setUTCDate(1);
+                    s.setUTCMonth(s.getUTCMonth() - 1);
+                    const e = new Date();
+                    e.setUTCDate(0);
+                    setPeriodStart(s.toISOString().slice(0, 10));
+                    setPeriodEnd(e.toISOString().slice(0, 10));
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-medium border cursor-pointer ${
+                    reportType === 'monthly'
+                      ? 'bg-[#111827] text-white border-[#111827]'
+                      : 'bg-white text-[#374151] border-[#E6E8EC]'
+                  }`}
+                >
+                  Monthly Report (30d)
+                </button>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-[#374151] mb-1">

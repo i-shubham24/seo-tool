@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Code2, Layers, Link2, Loader2, Sparkles } from 'lucide-react';
+import { Code2, Layers, Link2, Loader2, Wrench } from 'lucide-react';
 
 export interface GrowthArtifactItem {
   id: string;
@@ -58,13 +58,13 @@ export function GrowthPlaybookPanel({
     <div className="mt-6 bg-white border border-[#E6E8EC] rounded-2xl p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#E85D3F]" />
+          <Layers className="w-4 h-4 text-[#E85D3F]" />
           <div>
             <h2 className="text-sm font-semibold text-[#111827]">
-              Agency Growth Skills Pack
+              Technical &amp; On-Page Generators
             </h2>
             <p className="text-[11px] text-[#6B7280]">
-              Schema.org JSON-LD Generator · Zero-Cost Internal Link Map · Programmatic SEO Blueprints
+              Schema.org JSON-LD · Internal Link Map · Programmatic Page Templates
             </p>
           </div>
         </div>
@@ -115,7 +115,7 @@ export function GrowthPlaybookPanel({
           required
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
-          placeholder="Topic or template focus (e.g., dental implants pricing, local service matrix)"
+          placeholder="Topic or page template (e.g., product category, service guide)"
           className="flex-1 min-w-[220px] px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
         />
 
@@ -127,9 +127,9 @@ export function GrowthPlaybookPanel({
           {generating ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : (
-            <Sparkles className="w-3.5 h-3.5" />
+            <Wrench className="w-3.5 h-3.5" />
           )}
-          <span>Run Growth Skill</span>
+          <span>Generate</span>
         </button>
       </form>
 

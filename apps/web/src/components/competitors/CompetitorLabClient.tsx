@@ -11,7 +11,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
@@ -218,7 +217,7 @@ export function CompetitorLabClient({
         setErrorMsg(json.error ?? 'Failed to queue SERP check');
       } else {
         setStatusMsg(
-          `Queued weekly priority SERP check (${json.jobId}) via OpenSERP -> DataForSEO Standard Queue.`
+          `Queued priority rank check (Job #${json.jobId}).`
         );
       }
     } finally {
@@ -264,7 +263,7 @@ export function CompetitorLabClient({
           </div>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
+        <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
           <Link
             href={`/agency/projects/${project.id}`}
             className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
@@ -281,7 +280,13 @@ export function CompetitorLabClient({
             href={`/agency/projects/${project.id}/competitors`}
             className="px-2.5 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] font-medium whitespace-nowrap"
           >
-            Competitors & Gap
+            Competitors &amp; Gap
+          </Link>
+          <Link
+            href={`/agency/projects/${project.id}/action-plan`}
+            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
+          >
+            Action Plan
           </Link>
           <Link
             href={`/agency/projects/${project.id}/backlinks`}
@@ -340,7 +345,7 @@ export function CompetitorLabClient({
                   : 'bg-[#FFF4ED] text-[#C2410C]'
               }`}
             >
-              {isLikelyCached ? 'Cache Hit ($0)' : 'Live/Sandbox'}
+              {isLikelyCached ? 'Cached' : 'Live / Sandbox'}
             </span>
           </div>
         </div>
@@ -505,7 +510,7 @@ export function CompetitorLabClient({
                     {loading
                       ? 'Running Waterfall...'
                       : isLikelyCached
-                        ? 'Load From Cache ($0)'
+                        ? 'Load Cached'
                         : 'Run Lookup'}
                   </span>
                 </button>
@@ -525,7 +530,7 @@ export function CompetitorLabClient({
                       }`}
                     >
                       {result.cacheHit
-                        ? 'Zone B Cache Hit · $0.00'
+                        ? 'Cached · $0.00'
                         : `Fresh (${result.provider}${result.sandbox ? ' Sandbox' : ''})`}
                     </span>
                     <span className="text-[#6B7280] tabular-nums">
@@ -697,9 +702,8 @@ export function CompetitorLabClient({
               </h2>
             </div>
             <p className="text-xs text-[#6B7280] leading-relaxed mb-3">
-              Checks due tracked keywords (Top 20 depth) via OpenSERP first,
-              with automatic circuit-breaker fallback to DataForSEO Standard
-              Queue.
+              Checks due tracked keywords (Top 20 depth) using cached free
+              engines first with automatic fallback to standard queue.
             </p>
             <button
               type="button"
@@ -718,9 +722,9 @@ export function CompetitorLabClient({
 
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="w-4 h-4 text-[#4F7CAC]" />
+              <Database className="w-4 h-4 text-[#4F7CAC]" />
               <h2 className="text-sm font-semibold text-[#111827]">
-                Zero-Leakage Zone B Cache
+                Shared 30-Day Cache
               </h2>
             </div>
             <p className="text-xs text-[#6B7280] leading-relaxed">

@@ -131,6 +131,7 @@ export async function enqueueMonthlyReport(payload: {
   projectId: string;
   organizationId: string;
   userId?: string;
+  reportType?: 'monthly' | 'weekly';
   periodStart: string;
   periodEnd: string;
   analystNotes?: string;
@@ -139,6 +140,7 @@ export async function enqueueMonthlyReport(payload: {
   const queue = getReportQueue();
   const job = await queue.add('generate-monthly-report', {
     ...payload,
+    reportType: payload.reportType ?? 'monthly',
     regenerateNarrative: payload.regenerateNarrative ?? true,
   });
   return job.id ?? 'queued';

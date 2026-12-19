@@ -88,6 +88,7 @@ export const ReportJobPayloadSchema = z.object({
   projectId: z.string().uuid(),
   organizationId: z.string().min(1),
   userId: z.string().optional(),
+  reportType: z.enum(['monthly', 'weekly']).default('monthly'),
   periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   analystNotes: z.string().max(4000).optional(),

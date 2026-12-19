@@ -5,14 +5,14 @@ import Link from 'next/link';
 import {
   Activity,
   ArrowLeft,
-  Bot,
   Eye,
+  Globe,
   Loader2,
   Play,
   Plus,
   Radar,
   RefreshCw,
-  Sparkles,
+  Target,
   Trash2,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
@@ -379,9 +379,9 @@ export function GeoSovClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
               <div className="flex items-center gap-2">
-                <Bot className="w-4 h-4 text-[#E85D3F]" />
+                <Globe className="w-4 h-4 text-[#E85D3F]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
-                  AI Answer Engine Prompt Tracker (GEO)
+                  Answer Engine Prompt Tracker
                 </h2>
               </div>
               <div className="flex items-center gap-2">
@@ -407,9 +407,9 @@ export function GeoSovClient({
                   {analyzing ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Target className="w-3.5 h-3.5" />
                   )}
-                  <span>AI GEO Strategy</span>
+                  <span>GEO Strategy</span>
                 </button>
               </div>
             </div>

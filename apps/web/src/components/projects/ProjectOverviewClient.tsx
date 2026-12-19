@@ -14,6 +14,9 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
+import { WeeklyRoadmapPanel } from '@/components/portal/WeeklyRoadmapPanel';
+import { ChartAnnotationsPanel } from '@/components/projects/ChartAnnotationsPanel';
+import { ProjectAnalyticsCharts } from '@/components/analytics/ProjectAnalyticsCharts';
 import type { ProjectOverviewData } from '@/lib/project-overview';
 import type { AppRole } from '@seo/db/schema';
 
@@ -64,7 +67,21 @@ export function ProjectOverviewClient({
   data,
 }: ProjectOverviewClientProps) {
   const router = useRouter();
-  const accent = mode === 'portal' ? organization.primaryColor || '#E85D3F' : '#E85D3F';
+  const rawOrgColor = organization.primaryColor?.trim().toLowerCase() ?? '';
+  const isVeryDarkBrand = (() => {
+    const m = /^#?([0-9a-f]{6})$/.exec(rawOrgColor);
+    if (!m) return false;
+    const hex = m[1]!;
+    const r = parseInt(hex.slice(0, 2), 16) / 255;
+    const g = parseInt(hex.slice(2, 4), 16) / 255;
+    const b = parseInt(hex.slice(4, 6), 16) / 255;
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return luminance < 0.2;
+  })();
+  const accent =
+    mode === 'portal' && organization.primaryColor && !isVeryDarkBrand
+      ? organization.primaryColor
+      : '#E85D3F';
 
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'cannibalization' | 'decay' | 'integrations'>(
@@ -85,6 +102,7 @@ export function ProjectOverviewClient({
   // Agency integration & sync state
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [refreshingDecayPage, setRefreshingDecayPage] = useState<string | null>(null);
   const [providerInput, setProviderInput] = useState<'google_gsc' | 'google_ga4' | 'bing_webmaster'>('google_gsc');
   const [propertyInput, setPropertyInput] = useState(data.project.gscPropertyUri ?? '');
   const [tokenInput, setTokenInput] = useState('');
@@ -264,7 +282,7 @@ export function ProjectOverviewClient({
       if (!res.ok) {
         setSyncStatus(json.error ?? 'Failed to queue sync');
       } else {
-        setSyncStatus(`Queued free sync job (${json.jobId}) on sync-queue ($0).`);
+        setSyncStatus(`Sync queued (Job #${json.jobId}).`);
         router.refresh();
       }
     } catch {
@@ -343,7 +361,7 @@ export function ProjectOverviewClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex flex-wrap sm:flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
+          <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
             <Link
               href={
                 mode === 'agency'
@@ -371,6 +389,12 @@ export function ProjectOverviewClient({
                   className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
                 >
                   Competitors & Gap
+                </Link>
+                <Link
+                  href={`/agency/projects/${data.project.id}/action-plan`}
+                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
+                >
+                  Action Plan
                 </Link>
                 <Link
                   href={`/agency/projects/${data.project.id}/backlinks`}
@@ -416,7 +440,7 @@ export function ProjectOverviewClient({
               style={{ backgroundColor: accent }}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              <span>{syncing ? 'Queueing...' : 'Sync Free Data Now ($0)'}</span>
+              <span>{syncing ? 'Queueing...' : 'Sync Data'}</span>
             </button>
           )}
         </div>
@@ -427,6 +451,8 @@ export function ProjectOverviewClient({
           {syncStatus}
         </div>
       )}
+
+      <WeeklyRoadmapPanel projectId={data.project.id} mode={mode} />
 
       {/* 6-Metric Top KPI Strip */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -498,150 +524,31 @@ export function ProjectOverviewClient({
         </div>
       </div>
 
+      {/* Interactive Visual Analytics Suite: Composed Chart, World Traffic Map, Channel/Device Donuts & Bar Charts */}
+      <div className="mb-5 space-y-4">
+        <ProjectAnalyticsCharts
+          projectId={data.project.id}
+          mode={mode}
+          accent={accent}
+          targetCountry={data.project.targetCountry}
+          dailyTrend={data.dailyTrend}
+          annotations={data.annotations}
+          authorityComparison={data.authorityComparison}
+        />
+        <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 pb-4 pt-1">
+          <ChartAnnotationsPanel
+            projectId={data.project.id}
+            mode={mode}
+            initialAnnotations={data.annotations}
+            onChanged={() => router.refresh()}
+          />
+        </div>
+      </div>
+
       {/* Main 2-Column Bento Split */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Left/Center (~70%) */}
         <div className="xl:col-span-8 space-y-5">
-          {/* Primary Trends Card */}
-          <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <div>
-                <h2 className="text-sm font-semibold text-[#111827]">
-                  Organic Search Trends (28 Days)
-                </h2>
-                <div className="flex items-center gap-4 mt-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setShowClicks((s) => !s)}
-                    className={`inline-flex items-center gap-1.5 cursor-pointer ${
-                      showClicks ? 'text-[#111827] font-medium' : 'text-[#9CA3AF]'
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: accent }}
-                    />
-                    Clicks
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowImpressions((s) => !s)}
-                    className={`inline-flex items-center gap-1.5 cursor-pointer ${
-                      showImpressions
-                        ? 'text-[#111827] font-medium'
-                        : 'text-[#9CA3AF]'
-                    }`}
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#4F7CAC]" />
-                    Impressions
-                  </button>
-                </div>
-              </div>
-
-              {activePoint && (
-                <div className="px-3 py-1.5 rounded-xl bg-[#F9FAFB] border border-[#E6E8EC] text-xs tabular-nums flex items-center gap-3">
-                  <span className="font-medium text-[#111827]">
-                    {activePoint.date}
-                  </span>
-                  <span style={{ color: accent }}>
-                    {activePoint.clicks} clicks
-                  </span>
-                  <span className="text-[#4F7CAC]">
-                    {activePoint.impressions} impr
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {!chartGeom ? (
-              <div className="h-44 flex items-center justify-center text-xs text-[#6B7280] bg-[#FAFAFB] rounded-xl border border-dashed border-[#E6E8EC]">
-                No GSC daily data synced yet. Run a free sync or seed database.
-              </div>
-            ) : (
-              <svg
-                viewBox={`0 0 ${chartGeom.width} ${chartGeom.height}`}
-                className="w-full h-44 overflow-visible"
-              >
-                {/* Horizontal hairline grid */}
-                {[0.25, 0.5, 0.75].map((ratio) => (
-                  <line
-                    key={ratio}
-                    x1={16}
-                    x2={chartGeom.width - 16}
-                    y1={chartGeom.height * ratio}
-                    y2={chartGeom.height * ratio}
-                    stroke="#F3F4F6"
-                    strokeWidth={1}
-                  />
-                ))}
-
-                {showImpressions && (
-                  <path
-                    d={chartGeom.imprPath}
-                    fill="none"
-                    stroke="#4F7CAC"
-                    strokeWidth={2}
-                  />
-                )}
-                {showClicks && (
-                  <path
-                    d={chartGeom.clicksPath}
-                    fill="none"
-                    stroke={accent}
-                    strokeWidth={2.25}
-                  />
-                )}
-
-                {activePoint && (
-                  <line
-                    x1={activePoint.x}
-                    x2={activePoint.x}
-                    y1={10}
-                    y2={chartGeom.height - 10}
-                    stroke="#D1D5DB"
-                    strokeDasharray="3 3"
-                  />
-                )}
-
-                {chartGeom.coords.map((pt, idx) => (
-                  <g
-                    key={pt.date}
-                    onMouseEnter={() => setHoverIdx(idx)}
-                    className="cursor-pointer"
-                  >
-                    <rect
-                      x={pt.x - 10}
-                      y={0}
-                      width={20}
-                      height={chartGeom.height}
-                      fill="transparent"
-                    />
-                    {showClicks && (
-                      <circle
-                        cx={pt.x}
-                        cy={pt.yClicks}
-                        r={hoverIdx === idx ? 4.5 : 2.5}
-                        fill={accent}
-                        stroke="#FFFFFF"
-                        strokeWidth={1.5}
-                      />
-                    )}
-                    {showImpressions && (
-                      <circle
-                        cx={pt.x}
-                        cy={pt.yImpr}
-                        r={hoverIdx === idx ? 4 : 2}
-                        fill="#4F7CAC"
-                        stroke="#FFFFFF"
-                        strokeWidth={1.5}
-                      />
-                    )}
-                  </g>
-                ))}
-              </svg>
-            )}
-          </div>
-
           {/* Tabbed Intelligence Table with Inline Row Expansion */}
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E6E8EC]">
@@ -682,11 +589,29 @@ export function ProjectOverviewClient({
                   </button>
                 )}
               </div>
-              <span className="text-[11px] text-[#6B7280]">
-                {mode === 'agency'
-                  ? 'Zero-Cost SQL Views'
-                  : 'Search Performance Signals'}
-              </span>
+              <div className="flex items-center gap-2">
+                {activeTab !== 'integrations' && (
+                  <a
+                    href={
+                      mode === 'agency'
+                        ? `/api/agency/projects/${data.project.id}/export?type=${
+                            activeTab === 'decay' ? 'declining' : 'cannibalization'
+                          }`
+                        : `/api/portal/projects/${data.project.id}/export?type=${
+                            activeTab === 'decay' ? 'declining' : 'cannibalization'
+                          }`
+                    }
+                    className="px-2.5 py-1 rounded-lg border border-[#E6E8EC] bg-white hover:bg-[#F9FAFB] text-[11px] font-medium text-[#374151]"
+                  >
+                    Export CSV
+                  </a>
+                )}
+                <span className="text-[11px] text-[#6B7280]">
+                  {mode === 'agency'
+                    ? 'Automated Search Insights'
+                    : 'Search Performance Signals'}
+                </span>
+              </div>
             </div>
 
             {/* Tab 1: Keyword Cannibalization */}
@@ -808,33 +733,75 @@ export function ProjectOverviewClient({
                         </button>
 
                         {isOpen && (
-                          <div className="px-4 pb-3 pt-2 border-t border-[#F3F4F6] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
-                            <div>
-                              <div className="text-[#6B7280]">Recent 28d</div>
-                              <div className="font-medium">
-                                {item.recentClicks} clicks
+                          <div className="px-4 pb-3 pt-2 border-t border-[#F3F4F6] space-y-3 text-xs tabular-nums">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                              <div>
+                                <div className="text-[#6B7280]">Recent 28d</div>
+                                <div className="font-medium">
+                                  {item.recentClicks} clicks
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6B7280]">Prior 28d</div>
+                                <div className="font-medium">
+                                  {item.prevClicks} clicks
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6B7280]">Recent Pos</div>
+                                <div className="font-medium">
+                                  {item.recentAvgPosition ?? '—'}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[#6B7280]">Pos Shift</div>
+                                <div className="font-medium text-[#C2410C]">
+                                  {item.positionDelta !== null
+                                    ? `+${item.positionDelta}`
+                                    : '—'}
+                                </div>
                               </div>
                             </div>
-                            <div>
-                              <div className="text-[#6B7280]">Prior 28d</div>
-                              <div className="font-medium">
-                                {item.prevClicks} clicks
+                            {mode === 'agency' && (
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  disabled={refreshingDecayPage === item.page}
+                                  onClick={async () => {
+                                    setRefreshingDecayPage(item.page);
+                                    setSyncStatus(null);
+                                    try {
+                                      const res = await fetch(
+                                        `/api/agency/projects/${data.project.id}/decay-refresh`,
+                                        {
+                                          method: 'POST',
+                                          headers: { 'Content-Type': 'application/json' },
+                                          body: JSON.stringify({
+                                            pageUrl: item.page,
+                                            clickDelta: item.clickDelta,
+                                          }),
+                                        }
+                                      );
+                                      if (res.ok) {
+                                        setSyncStatus(
+                                          `Created Next Week refresh task for ${item.page}.`
+                                        );
+                                      } else {
+                                        const j = (await res.json()) as { error?: string };
+                                        setSyncStatus(j.error ?? 'Failed to create refresh task.');
+                                      }
+                                    } finally {
+                                      setRefreshingDecayPage(null);
+                                    }
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg bg-[#E85D3F] text-white text-[11px] font-medium cursor-pointer disabled:opacity-60"
+                                >
+                                  {refreshingDecayPage === item.page
+                                    ? 'Analyzing...'
+                                    : 'Refresh & Create Task'}
+                                </button>
                               </div>
-                            </div>
-                            <div>
-                              <div className="text-[#6B7280]">Recent Pos</div>
-                              <div className="font-medium">
-                                {item.recentAvgPosition ?? '—'}
-                              </div>
-                            </div>
-                            <div>
-                              <div className="text-[#6B7280]">Pos Shift</div>
-                              <div className="font-medium text-[#C2410C]">
-                                {item.positionDelta !== null
-                                  ? `+${item.positionDelta}`
-                                  : '—'}
-                              </div>
-                            </div>
+                            )}
                           </div>
                         )}
                       </div>

@@ -12,7 +12,6 @@ import {
   Loader2,
   Mail,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import type { AppRole } from '@seo/db/schema';
@@ -259,7 +258,7 @@ export function BacklinkEngineClient({
           </div>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
+        <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
           <Link
             href={`/agency/projects/${project.id}`}
             className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
@@ -276,7 +275,13 @@ export function BacklinkEngineClient({
             href={`/agency/projects/${project.id}/competitors`}
             className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
           >
-            Competitors & Gap
+            Competitors &amp; Gap
+          </Link>
+          <Link
+            href={`/agency/projects/${project.id}/action-plan`}
+            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
+          >
+            Action Plan
           </Link>
           <Link
             href={`/agency/projects/${project.id}/backlinks`}
@@ -308,7 +313,7 @@ export function BacklinkEngineClient({
       {/* Authority Summary Strip */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <div className="text-[11px] text-[#6B7280]">Bing Referring Domains ($0)</div>
+          <div className="text-[11px] text-[#6B7280]">Bing Referring Domains</div>
           <div className="mt-1 text-xl font-semibold tabular-nums">
             {latestBing ? latestBing.referringDomainsCount.toLocaleString() : 'Not synced'}
           </div>
@@ -346,7 +351,7 @@ export function BacklinkEngineClient({
               <div className="flex items-center gap-2">
                 <Globe className="w-4 h-4 text-[#4F7CAC]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
-                  Common Crawl Index Footprint ($0)
+                  Common Crawl Footprint
                 </h2>
               </div>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669]">
@@ -382,7 +387,7 @@ export function BacklinkEngineClient({
                 ) : (
                   <Search className="w-3.5 h-3.5" />
                 )}
-                <span>Inspect Footprint ($0)</span>
+                <span>Inspect Footprint</span>
               </button>
             </form>
 
@@ -433,10 +438,10 @@ export function BacklinkEngineClient({
               <div className="flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-[#E85D3F]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
-                  Competitor Broken-Link Prospect Scanner ($0)
+                  Competitor Broken-Link Prospects
                 </h2>
               </div>
-              <span className="text-[11px] text-[#6B7280]">14d Zone B Cache</span>
+              <span className="text-[11px] text-[#6B7280]">14d Cached</span>
             </div>
 
             <form onSubmit={handleScanBrokenLinks} className="mt-4 flex flex-wrap gap-2.5 items-center">
@@ -457,7 +462,7 @@ export function BacklinkEngineClient({
                 ) : (
                   <Search className="w-3.5 h-3.5" />
                 )}
-                <span>Scan Dead Outbound Links ($0)</span>
+                <span>Scan Broken Links</span>
               </button>
             </form>
 
@@ -477,9 +482,9 @@ export function BacklinkEngineClient({
                     {outreachLoading ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Mail className="w-3.5 h-3.5" />
                     )}
-                    <span>Draft AI Outreach Pitches</span>
+                    <span>Draft Outreach Pitches</span>
                   </button>
                 </div>
 
