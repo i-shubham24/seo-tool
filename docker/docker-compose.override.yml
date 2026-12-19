@@ -1,0 +1,10 @@
+# Local development overrides: bind Postgres and Redis strictly to loopback (127.0.0.1).
+# Production deployments using `docker-compose.yml` alone keep both strictly internal.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"

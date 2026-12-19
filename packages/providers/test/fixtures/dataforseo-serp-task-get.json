@@ -1,0 +1,38 @@
+{
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "cost": 0.0012,
+  "tasks": [
+    {
+      "id": "01234567-89ab-cdef-0123-456789abcdef",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0.0012,
+      "result": [
+        {
+          "keyword": "dental implants austin",
+          "items": [
+            {
+              "type": "organic",
+              "rank_group": 1,
+              "rank_absolute": 1,
+              "domain": "competitor-one.example.com",
+              "url": "https://competitor-one.example.com/dental-implants-austin",
+              "title": "Affordable Dental Implants | Competitor One",
+              "description": "Titanium dental implants in Austin."
+            },
+            {
+              "type": "organic",
+              "rank_group": 2,
+              "rank_absolute": 2,
+              "domain": "acmedental.example.com",
+              "url": "https://acmedental.example.com/services/dental-implants",
+              "title": "Dental Implants Austin | Acme Dental",
+              "description": "Trusted dental implant care."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

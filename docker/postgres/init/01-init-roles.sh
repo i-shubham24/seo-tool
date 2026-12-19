@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
+  DO \$\$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'seo_app_user') THEN
+      CREATE ROLE seo_app_user LOGIN PASSWORD '${SEO_APP_USER_PASSWORD:-changeme_app_user}'
+        NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+    ELSE
+      ALTER ROLE seo_app_user WITH PASSWORD '${SEO_APP_USER_PASSWORD:-changeme_app_user}'
+        NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+    END IF;
+  END
+  \$\$;
+EOSQL

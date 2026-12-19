@@ -1,0 +1,35 @@
+{
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "cost": 0.02,
+  "tasks": [
+    {
+      "id": "dfs-backlinks-001",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0.02,
+      "result": [
+        {
+          "target": "competitor-one.example.com",
+          "rank": 48,
+          "referring_domains": 142,
+          "backlinks": 1240,
+          "items": [
+            {
+              "domain": "austindentaljournal.org",
+              "rank": 64,
+              "domain_from_rank": 64,
+              "backlinks": 8
+            },
+            {
+              "domain": "texashealthcareguide.com",
+              "rank": 51,
+              "domain_from_rank": 51,
+              "backlinks": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

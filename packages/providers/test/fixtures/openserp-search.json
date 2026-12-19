@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "rank": 1,
+      "url": "https://acmedental.example.com/services/dental-implants",
+      "title": "Dental Implants Austin | Acme Dental",
+      "description": "Board-certified implant dentistry in Austin, TX."
+    },
+    {
+      "rank": 2,
+      "url": "https://competitor-one.example.com/dental-implants-austin",
+      "title": "Affordable Dental Implants | Competitor One",
+      "description": "Same-day titanium and zirconia dental implants."
+    },
+    {
+      "rank": 3,
+      "url": "https://competitor-two.example.com/implant-guide",
+      "title": "Dental Implant Cost & Recovery Guide",
+      "description": "Everything patients ask before booking dental implants."
+    }
+  ]
+}

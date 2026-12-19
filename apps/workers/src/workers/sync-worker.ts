@@ -1,0 +1,516 @@
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import {
+  closeDbPools,
+  decryptSecret,
+  getAdminDb,
+  type Database,
+} from '@seo/db';
+import {
+  agencyIntegrations,
+  apiUsageLedger,
+  bingBacklinkSnapshots,
+  ga4DailyMetrics,
+  globalDomainCache,
+  gscDailyMetrics,
+  projectCompetitors,
+  projectIntegrations,
+  projects,
+} from '@seo/db/schema';
+import {
+  domainCacheHash,
+  fetchBingLinkCounts,
+  fetchGa4OrganicMetrics,
+  fetchGscSearchAnalytics,
+  fetchOpenPageRankBulk,
+  normalizeDomain,
+  resolveProjectCredential,
+} from '@seo/providers';
+import { SyncJobPayloadSchema, type SyncJobPayload } from '../queues.js';
+
+function isoDateDaysAgo(days: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+function buildDateChunks(backfillDays: number, chunkDays = 14): Array<{ startDate: string; endDate: string }> {
+  const endOffset = 2; // GSC 2-day lag
+  const startOffset = backfillDays + endOffset;
+  const chunks: Array<{ startDate: string; endDate: string }> = [];
+
+  let cursor = startOffset;
+  while (cursor > endOffset) {
+    const chunkEnd = Math.max(endOffset, cursor - chunkDays + 1);
+    chunks.push({
+      startDate: isoDateDaysAgo(cursor),
+      endDate: isoDateDaysAgo(chunkEnd),
+    });
+    cursor = chunkEnd - 1;
+  }
+  return chunks;
+}
+
+export interface SyncWorkerResult {
+  gscRowsUpserted: number;
+  ga4RowsUpserted: number;
+  bingSnapshotsUpserted: number;
+  openPageRankDomainsUpdated: number;
+}
+
+async function syncSingleProject(
+  db: Database,
+  projectId: string,
+  backfillDays = 4,
+  userId?: string
+): Promise<Omit<SyncWorkerResult, 'openPageRankDomainsUpdated'>> {
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(eq(projects.id, projectId));
+
+  if (!project || !project.isActive) {
+    return { gscRowsUpserted: 0, ga4RowsUpserted: 0, bingSnapshotsUpserted: 0 };
+  }
+
+  const integrations = await db
+    .select()
+    .from(projectIntegrations)
+    .where(eq(projectIntegrations.projectId, project.id));
+
+  let gscRowsUpserted = 0;
+  let ga4RowsUpserted = 0;
+  let bingSnapshotsUpserted = 0;
+
+  // 1. Google Search Console ($0)
+  const gscCred = project.gscPropertyUri
+    ? await resolveProjectCredential(project.id, 'google_gsc', {
+        db,
+        preloadedProject: project,
+        preloadedProjectIntegrations: integrations,
+      }).catch(() => null)
+    : null;
+
+  if (gscCred && gscCred.authType !== 'api_key' && project.gscPropertyUri) {
+    try {
+      const chunks = buildDateChunks(backfillDays, 14);
+      for (const chunk of chunks) {
+        const rows = await fetchGscSearchAnalytics({
+          gscPropertyUri: project.gscPropertyUri,
+          accessToken: gscCred.accessToken,
+          startDate: chunk.startDate,
+          endDate: chunk.endDate,
+        });
+
+        for (let i = 0; i < rows.length; i += 500) {
+          const batch = rows.slice(i, i + 500);
+          if (batch.length === 0) continue;
+          await db
+            .insert(gscDailyMetrics)
+            .values(
+              batch.map((r) => ({
+                organizationId: project.organizationId,
+                projectId: project.id,
+                metricDate: r.metricDate,
+                query: r.query,
+                page: r.page,
+                clicks: r.clicks,
+                impressions: r.impressions,
+                ctr: r.ctr,
+                avgPosition: r.avgPosition,
+              }))
+            )
+            .onConflictDoUpdate({
+              target: [
+                gscDailyMetrics.projectId,
+                gscDailyMetrics.metricDate,
+                gscDailyMetrics.query,
+                gscDailyMetrics.page,
+              ],
+              set: {
+                clicks: sql`excluded.clicks`,
+                impressions: sql`excluded.impressions`,
+                ctr: sql`excluded.ctr`,
+                avgPosition: sql`excluded.avg_position`,
+              },
+            });
+          gscRowsUpserted += batch.length;
+        }
+      }
+
+      if (gscCred.source === 'project' && gscCred.integrationId) {
+        await db
+          .update(projectIntegrations)
+          .set({ status: 'connected', lastSyncedAt: new Date(), lastError: null })
+          .where(eq(projectIntegrations.id, gscCred.integrationId));
+      } else if (gscCred.source === 'agency' && gscCred.agencyIntegrationId) {
+        await db
+          .update(agencyIntegrations)
+          .set({ status: 'connected', lastVerifiedAt: new Date(), updatedAt: new Date() })
+          .where(eq(agencyIntegrations.id, gscCred.agencyIntegrationId));
+      }
+
+      await db.insert(apiUsageLedger).values({
+        organizationId: project.organizationId,
+        projectId: project.id,
+        userId: userId ?? null,
+        provider: 'gsc',
+        endpoint: 'searchAnalytics.query',
+        queueMode: 'local',
+        estimatedCostMicroUsd: 0,
+        cacheHit: false,
+        metadataJson: { rowsSynced: gscRowsUpserted, backfillDays, credentialSource: gscCred.source },
+      });
+    } catch (err) {
+      if (gscCred.source === 'project' && gscCred.integrationId) {
+        await db
+          .update(projectIntegrations)
+          .set({
+            status: 'error',
+            lastError: err instanceof Error ? err.message.slice(0, 500) : 'GSC sync error',
+          })
+          .where(eq(projectIntegrations.id, gscCred.integrationId));
+      }
+    }
+  }
+
+  // 2. Google Analytics 4 ($0)
+  const ga4Cred = project.ga4PropertyId
+    ? await resolveProjectCredential(project.id, 'google_ga4', {
+        db,
+        preloadedProject: project,
+        preloadedProjectIntegrations: integrations,
+      }).catch(() => null)
+    : null;
+
+  if (ga4Cred && ga4Cred.authType !== 'api_key' && project.ga4PropertyId) {
+    try {
+      const ga4Rows = await fetchGa4OrganicMetrics({
+        ga4PropertyId: project.ga4PropertyId,
+        accessToken: ga4Cred.accessToken,
+        startDate: isoDateDaysAgo(backfillDays + 1),
+        endDate: isoDateDaysAgo(1),
+      });
+
+      for (const r of ga4Rows) {
+        await db
+          .insert(ga4DailyMetrics)
+          .values({
+            organizationId: project.organizationId,
+            projectId: project.id,
+            metricDate: r.metricDate,
+            organicSessions: r.organicSessions,
+            engagedSessions: r.engagedSessions,
+            conversions: r.conversions,
+            avgEngagementSeconds: r.avgEngagementSeconds,
+          })
+          .onConflictDoUpdate({
+            target: [ga4DailyMetrics.projectId, ga4DailyMetrics.metricDate],
+            set: {
+              organicSessions: sql`excluded.organic_sessions`,
+              engagedSessions: sql`excluded.engaged_sessions`,
+              conversions: sql`excluded.conversions`,
+              avgEngagementSeconds: sql`excluded.avg_engagement_seconds`,
+            },
+          });
+        ga4RowsUpserted += 1;
+      }
+
+      if (ga4Cred.source === 'project' && ga4Cred.integrationId) {
+        await db
+          .update(projectIntegrations)
+          .set({ status: 'connected', lastSyncedAt: new Date(), lastError: null })
+          .where(eq(projectIntegrations.id, ga4Cred.integrationId));
+      } else if (ga4Cred.source === 'agency' && ga4Cred.agencyIntegrationId) {
+        await db
+          .update(agencyIntegrations)
+          .set({ status: 'connected', lastVerifiedAt: new Date(), updatedAt: new Date() })
+          .where(eq(agencyIntegrations.id, ga4Cred.agencyIntegrationId));
+      }
+
+      await db.insert(apiUsageLedger).values({
+        organizationId: project.organizationId,
+        projectId: project.id,
+        userId: userId ?? null,
+        provider: 'ga4',
+        endpoint: 'analyticsdata:runReport',
+        queueMode: 'local',
+        estimatedCostMicroUsd: 0,
+        cacheHit: false,
+        metadataJson: { rowsSynced: ga4RowsUpserted, credentialSource: ga4Cred.source },
+      });
+    } catch (err) {
+      if (ga4Cred.source === 'project' && ga4Cred.integrationId) {
+        await db
+          .update(projectIntegrations)
+          .set({
+            status: 'error',
+            lastError: err instanceof Error ? err.message.slice(0, 500) : 'GA4 sync error',
+          })
+          .where(eq(projectIntegrations.id, ga4Cred.integrationId));
+      }
+    }
+  }
+
+  // 3. Bing Webmaster Backlinks ($0)
+  const bingCred = project.bingSiteUrl
+    ? await resolveProjectCredential(project.id, 'bing_webmaster', {
+        db,
+        preloadedProject: project,
+        preloadedProjectIntegrations: integrations,
+      }).catch(() => null)
+    : null;
+
+  if (bingCred && bingCred.authType === 'api_key' && project.bingSiteUrl) {
+    try {
+      const bingData = await fetchBingLinkCounts({
+        bingSiteUrl: project.bingSiteUrl,
+        credential: bingCred.apiKey,
+        authMode: 'apikey',
+      });
+
+      const today = isoDateDaysAgo(0);
+      await db
+        .insert(bingBacklinkSnapshots)
+        .values({
+          organizationId: project.organizationId,
+          projectId: project.id,
+          snapshotDate: today,
+          referringDomainsCount: bingData.referringDomainsCount,
+          totalLinksCount: bingData.totalLinksCount,
+          topReferrersJson: bingData.topReferrers,
+        })
+        .onConflictDoUpdate({
+          target: [bingBacklinkSnapshots.projectId, bingBacklinkSnapshots.snapshotDate],
+          set: {
+            referringDomainsCount: sql`excluded.referring_domains_count`,
+            totalLinksCount: sql`excluded.total_links_count`,
+            topReferrersJson: sql`excluded.top_referrers_json`,
+          },
+        });
+      bingSnapshotsUpserted = 1;
+
+      if (bingCred.source === 'project' && bingCred.integrationId) {
+        await db
+          .update(projectIntegrations)
+          .set({ status: 'connected', lastSyncedAt: new Date(), lastError: null })
+          .where(eq(projectIntegrations.id, bingCred.integrationId));
+      } else if (bingCred.source === 'agency' && bingCred.agencyIntegrationId) {
+        await db
+          .update(agencyIntegrations)
+          .set({ status: 'connected', lastVerifiedAt: new Date(), updatedAt: new Date() })
+          .where(eq(agencyIntegrations.id, bingCred.agencyIntegrationId));
+      }
+
+      await db.insert(apiUsageLedger).values({
+        organizationId: project.organizationId,
+        projectId: project.id,
+        userId: userId ?? null,
+        provider: 'bing',
+        endpoint: 'GetLinkCounts',
+        queueMode: 'local',
+        estimatedCostMicroUsd: 0,
+        cacheHit: false,
+      });
+    } catch (err) {
+      if (bingCred.source === 'project' && bingCred.integrationId) {
+        await db
+          .update(projectIntegrations)
+          .set({
+            status: 'error',
+            lastError: err instanceof Error ? err.message.slice(0, 500) : 'Bing sync error',
+          })
+          .where(eq(projectIntegrations.id, bingCred.integrationId));
+      }
+    }
+  }
+
+  return { gscRowsUpserted, ga4RowsUpserted, bingSnapshotsUpserted };
+}
+
+async function syncOpenPageRankDomains(
+  db: Database,
+  projectId?: string,
+  organizationId?: string
+): Promise<number> {
+  const projectRows = await db
+    .select({
+      id: projects.id,
+      organizationId: projects.organizationId,
+      normalizedDomain: projects.normalizedDomain,
+      targetCountry: projects.targetCountry,
+    })
+    .from(projects)
+    .where(
+      projectId
+        ? and(eq(projects.id, projectId), eq(projects.isActive, true))
+        : eq(projects.isActive, true)
+    );
+
+  if (projectRows.length === 0) return 0;
+
+  const projectIds = projectRows.map((p) => p.id);
+  const compRows = await db
+    .select({
+      projectId: projectCompetitors.projectId,
+      normalizedDomain: projectCompetitors.normalizedDomain,
+    })
+    .from(projectCompetitors)
+    .where(
+      and(
+        inArray(projectCompetitors.projectId, projectIds),
+        eq(projectCompetitors.isActive, true)
+      )
+    );
+
+  const projectCountryById = new Map(
+    projectRows.map((p) => [p.id, (p.targetCountry || 'US').toUpperCase()])
+  );
+  const domainCountryPairs = new Map<string, { domain: string; country: string }>();
+  for (const p of projectRows) {
+    const cc = (p.targetCountry || 'US').toUpperCase();
+    domainCountryPairs.set(`${p.normalizedDomain}:${cc}`, {
+      domain: p.normalizedDomain,
+      country: cc,
+    });
+  }
+  for (const c of compRows) {
+    const cc = projectCountryById.get(c.projectId) ?? 'US';
+    domainCountryPairs.set(`${c.normalizedDomain}:${cc}`, {
+      domain: c.normalizedDomain,
+      country: cc,
+    });
+  }
+
+  const domains = Array.from(
+    new Set(Array.from(domainCountryPairs.values()).map((entry) => entry.domain))
+  );
+
+  if (domains.length === 0) return 0;
+  if (
+    process.env.MOCK_FREE_PROVIDERS !== 'true' &&
+    !process.env.OPENPAGERANK_API_KEY?.trim()
+  ) {
+    return 0;
+  }
+
+  const oprItems = await fetchOpenPageRankBulk(domains);
+  const oprByDomain = new Map(
+    oprItems.map((item) => [normalizeDomain(item.domain), item])
+  );
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+  for (const { domain: norm, country } of domainCountryPairs.values()) {
+    const item = oprByDomain.get(norm);
+    if (!item) continue;
+    const hash = domainCacheHash(norm, country);
+    await db
+      .insert(globalDomainCache)
+      .values({
+        domainHash: hash,
+        normalizedDomain: norm,
+        country,
+        openPageRank:
+          item.open_page_rank !== null ? item.open_page_rank.toFixed(2) : null,
+        oprRankInteger: item.rank ?? null,
+        oprHistoryJson: item.history ?? [],
+        referringDomainsCount: item.referring_domains ?? null,
+        rawPayloadJson: { openPageRank: item },
+        provider: 'openpagerank',
+        fetchedAt: new Date(),
+        expiresAt,
+      })
+      .onConflictDoUpdate({
+        target: globalDomainCache.domainHash,
+        set: {
+          openPageRank: sql`excluded.open_page_rank`,
+          oprRankInteger: sql`excluded.opr_rank_integer`,
+          oprHistoryJson: sql`excluded.opr_history_json`,
+          referringDomainsCount: sql`COALESCE(excluded.referring_domains_count, ${globalDomainCache.referringDomainsCount})`,
+          rawPayloadJson: sql`COALESCE(${globalDomainCache.rawPayloadJson}, '{}'::jsonb) || excluded.raw_payload_json`,
+          fetchedAt: sql`excluded.fetched_at`,
+          expiresAt: sql`excluded.expires_at`,
+        },
+      });
+  }
+
+  const ledgerOrgId = organizationId ?? projectRows[0]?.organizationId;
+  if (ledgerOrgId) {
+    await db.insert(apiUsageLedger).values({
+      organizationId: ledgerOrgId,
+      projectId: projectId ?? null,
+      provider: 'openpagerank',
+      endpoint: '/v1/domains/bulk',
+      queueMode: 'local',
+      estimatedCostMicroUsd: 0,
+      cacheHit: false,
+      metadataJson: { domainsCount: oprItems.length },
+    });
+  }
+
+  return oprItems.length;
+}
+
+export async function processSyncJob(
+  rawPayload: unknown,
+  db: Database = getAdminDb()
+): Promise<SyncWorkerResult> {
+  const payload: SyncJobPayload = SyncJobPayloadSchema.parse(rawPayload);
+
+  if (payload.type === 'sync-project-all') {
+    const projectRes = await syncSingleProject(
+      db,
+      payload.projectId,
+      payload.backfillDays,
+      payload.userId
+    );
+    const oprCount = await syncOpenPageRankDomains(
+      db,
+      payload.projectId,
+      payload.organizationId
+    );
+    return {
+      ...projectRes,
+      openPageRankDomainsUpdated: oprCount,
+    };
+  }
+
+  if (payload.type === 'sync-openpagerank') {
+    const oprCount = await syncOpenPageRankDomains(
+      db,
+      payload.projectId,
+      payload.organizationId
+    );
+    return {
+      gscRowsUpserted: 0,
+      ga4RowsUpserted: 0,
+      bingSnapshotsUpserted: 0,
+      openPageRankDomainsUpdated: oprCount,
+    };
+  }
+
+  // sync-nightly-all
+  const activeProjects = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(eq(projects.isActive, true));
+
+  let totalGsc = 0;
+  let totalGa4 = 0;
+  let totalBing = 0;
+
+  for (const proj of activeProjects) {
+    const res = await syncSingleProject(db, proj.id, 4);
+    totalGsc += res.gscRowsUpserted;
+    totalGa4 += res.ga4RowsUpserted;
+    totalBing += res.bingSnapshotsUpserted;
+  }
+
+  return {
+    gscRowsUpserted: totalGsc,
+    ga4RowsUpserted: totalGa4,
+    bingSnapshotsUpserted: totalBing,
+    openPageRankDomainsUpdated: 0,
+  };
+}
+
+export { closeDbPools };

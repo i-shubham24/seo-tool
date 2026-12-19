@@ -1,0 +1,22 @@
+{
+  "rows": [
+    {
+      "dimensionValues": [{ "value": "20261210" }],
+      "metricValues": [
+        { "value": "148" },
+        { "value": "112" },
+        { "value": "9" },
+        { "value": "142.5" }
+      ]
+    },
+    {
+      "dimensionValues": [{ "value": "20261211" }],
+      "metricValues": [
+        { "value": "165" },
+        { "value": "129" },
+        { "value": "12" },
+        { "value": "156.2" }
+      ]
+    }
+  ]
+}

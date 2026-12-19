@@ -1,0 +1,1013 @@
+import {
+  pgTable,
+  pgView,
+  text,
+  boolean,
+  integer,
+  smallint,
+  bigint,
+  doublePrecision,
+  numeric,
+  char,
+  date,
+  timestamp,
+  uuid,
+  jsonb,
+  unique,
+  index,
+} from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+
+export const APP_ROLES = [
+  'agency_super_admin',
+  'agency_analyst',
+  'client_admin',
+  'client_viewer',
+] as const;
+
+export type AppRole = (typeof APP_ROLES)[number];
+
+// ============================================================================
+// ZONE 0: BETTER AUTH CORE + ORGANIZATION PLUGIN TABLES
+// ============================================================================
+
+export const user = pgTable('user', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const organization = pgTable('organization', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
+  logo: text('logo'),
+  metadata: text('metadata'),
+  whiteLabelLogoUrl: text('white_label_logo_url'),
+  primaryColor: text('primary_color').notNull().default('#18181b'),
+  monthlyApiBudgetCents: integer('monthly_api_budget_cents').notNull().default(500),
+  isArchived: boolean('is_archived').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const session = pgTable(
+  'session',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    token: text('token').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    activeOrganizationId: text('active_organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_session_user_id').on(table.userId),
+    index('idx_session_active_org').on(table.activeOrganizationId),
+  ]
+);
+
+export const account = pgTable(
+  'account',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+    scope: text('scope'),
+    idToken: text('id_token'),
+    password: text('password'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_account_provider_account').on(table.providerId, table.accountId),
+    index('idx_account_user_id').on(table.userId),
+  ]
+);
+
+export const verification = pgTable(
+  'verification',
+  {
+    id: text('id').primaryKey(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_verification_identifier').on(table.identifier)]
+);
+
+export const member = pgTable(
+  'member',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    role: text('role').$type<AppRole>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_member_org_user').on(table.organizationId, table.userId),
+    index('idx_member_user_id').on(table.userId),
+    index('idx_member_org_id').on(table.organizationId),
+  ]
+);
+
+export const invitation = pgTable(
+  'invitation',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    role: text('role').$type<AppRole>().notNull(),
+    status: text('status').notNull().default('pending'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    inviterId: text('inviter_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_invitation_org_email').on(table.organizationId, table.email)]
+);
+
+// ============================================================================
+// ZONE A: TENANT-SCOPED SEO & REPORTING TABLES (Protected by Postgres RLS)
+// ============================================================================
+
+export const agencyIntegrations = pgTable(
+  'agency_integrations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    provider: text('provider').notNull(), // 'google' | 'bing'
+    authType: text('auth_type').notNull(), // 'oauth' | 'service_account' | 'api_key'
+    accountLabel: text('account_label').notNull(),
+    accountEmail: text('account_email'),
+    encryptedSecret: text('encrypted_secret').notNull(),
+    encryptionIv: text('encryption_iv').notNull(),
+    encryptionAuthTag: text('encryption_auth_tag').notNull(),
+    scopes: text('scopes').array().notNull().default(sql`'{}'::text[]`),
+    status: text('status').notNull().default('connected'), // 'connected' | 'expired' | 'error'
+    lastVerifiedAt: timestamp('last_verified_at', { withTimezone: true }),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_agency_integrations_provider').on(table.provider, table.status)]
+);
+
+export const projects = pgTable(
+  'projects',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    domain: text('domain').notNull(),
+    normalizedDomain: text('normalized_domain').notNull(),
+    gscPropertyUri: text('gsc_property_uri'),
+    ga4PropertyId: text('ga4_property_id'),
+    bingSiteUrl: text('bing_site_url'),
+    googleAgencyIntegrationId: uuid('google_agency_integration_id').references(
+      () => agencyIntegrations.id,
+      { onDelete: 'set null' }
+    ),
+    bingAgencyIntegrationId: uuid('bing_agency_integration_id').references(
+      () => agencyIntegrations.id,
+      { onDelete: 'set null' }
+    ),
+    targetCountry: char('target_country', { length: 2 }).notNull().default('US'),
+    targetLanguage: text('target_language').notNull().default('en'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_projects_org_domain').on(table.organizationId, table.normalizedDomain),
+    index('idx_projects_org_id').on(table.organizationId),
+  ]
+);
+
+export const projectMemberAccess = pgTable(
+  'project_member_access',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_project_member_access').on(table.projectId, table.userId),
+    index('idx_pma_user_project').on(table.userId, table.projectId),
+    index('idx_pma_org_id').on(table.organizationId),
+  ]
+);
+
+export const projectIntegrations = pgTable(
+  'project_integrations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    encryptedRefreshToken: text('encrypted_refresh_token').notNull(),
+    encryptionIv: text('encryption_iv').notNull(),
+    encryptionAuthTag: text('encryption_auth_tag').notNull(),
+    scopes: text('scopes'),
+    connectedByUserId: text('connected_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').notNull().default('connected'),
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_project_integrations').on(table.projectId, table.provider),
+    index('idx_project_integrations_org').on(table.organizationId),
+  ]
+);
+
+export const projectCompetitors = pgTable(
+  'project_competitors',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    competitorDomain: text('competitor_domain').notNull(),
+    normalizedDomain: text('normalized_domain').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_project_competitors').on(table.projectId, table.normalizedDomain),
+    index('idx_project_competitors_project').on(table.projectId),
+  ]
+);
+
+export const trackedKeywords = pgTable(
+  'tracked_keywords',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    keyword: text('keyword').notNull(),
+    normalizedKeyword: text('normalized_keyword').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    language: text('language').notNull().default('en'),
+    device: text('device').notNull().default('desktop'),
+    trackFrequency: text('track_frequency').notNull().default('weekly'),
+    maxDepth: smallint('max_depth').notNull().default(20),
+    isPriority: boolean('is_priority').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_tracked_keywords').on(
+      table.projectId,
+      table.normalizedKeyword,
+      table.country,
+      table.device
+    ),
+    index('idx_tracked_keywords_org_project').on(table.organizationId, table.projectId),
+    index('idx_tracked_keywords_schedule').on(
+      table.isActive,
+      table.trackFrequency,
+      table.lastCheckedAt
+    ),
+  ]
+);
+
+export const rankHistory = pgTable(
+  'rank_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    trackedKeywordId: uuid('tracked_keyword_id')
+      .notNull()
+      .references(() => trackedKeywords.id, { onDelete: 'cascade' }),
+    checkedDate: date('checked_date').notNull(),
+    position: smallint('position'),
+    rankingUrl: text('ranking_url'),
+    serpFeaturesJson: jsonb('serp_features_json').notNull().default([]),
+    source: text('source').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_rank_history_day_source').on(
+      table.trackedKeywordId,
+      table.checkedDate,
+      table.source
+    ),
+    index('idx_rank_history_project_date').on(table.projectId, table.checkedDate),
+    index('idx_rank_history_kw_date').on(table.trackedKeywordId, table.checkedDate),
+  ]
+);
+
+export const auditRuns = pgTable(
+  'audit_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    engine: text('engine').notNull().default('squirrelscan'),
+    status: text('status').notNull().default('queued'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    pagesCrawled: integer('pages_crawled').notNull().default(0),
+    healthScore: smallint('health_score'),
+    geoScore: smallint('geo_score'),
+    criticalCount: integer('critical_count').notNull().default(0),
+    warningCount: integer('warning_count').notNull().default(0),
+    infoCount: integer('info_count').notNull().default(0),
+    newIssuesCount: integer('new_issues_count').notNull().default(0),
+    fixedIssuesCount: integer('fixed_issues_count').notNull().default(0),
+    orphanPagesCount: integer('orphan_pages_count').notNull().default(0),
+    hasLlmsTxt: boolean('has_llms_txt'),
+    cwvSnapshotJson: jsonb('cwv_snapshot_json').notNull().default({}),
+    categoryScoresJson: jsonb('category_scores_json').notNull().default({}),
+    rawSummaryJson: jsonb('raw_summary_json').notNull().default({}),
+    errorMessage: text('error_message'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_audit_runs_project_created').on(table.projectId, table.createdAt),
+    index('idx_audit_runs_org').on(table.organizationId),
+  ]
+);
+
+export const auditIssues = pgTable(
+  'audit_issues',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    auditRunId: uuid('audit_run_id')
+      .notNull()
+      .references(() => auditRuns.id, { onDelete: 'cascade' }),
+    ruleId: text('rule_id').notNull(),
+    category: text('category').notNull(),
+    severity: text('severity').notNull(),
+    url: text('url').notNull(),
+    title: text('title').notNull(),
+    description: text('description'),
+    recommendation: text('recommendation'),
+    fingerprintHash: char('fingerprint_hash', { length: 64 }).notNull(),
+    diffStatus: text('diff_status').notNull().default('new'),
+    metadataJson: jsonb('metadata_json').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_audit_issues_run_sev').on(table.auditRunId, table.severity),
+    index('idx_audit_issues_fingerprint').on(table.projectId, table.fingerprintHash),
+  ]
+);
+
+export const gscDailyMetrics = pgTable(
+  'gsc_daily_metrics',
+  {
+    id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    metricDate: date('metric_date').notNull(),
+    query: text('query').notNull(),
+    page: text('page').notNull(),
+    clicks: integer('clicks').notNull().default(0),
+    impressions: integer('impressions').notNull().default(0),
+    ctr: doublePrecision('ctr').notNull().default(0),
+    avgPosition: doublePrecision('avg_position').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_gsc_daily_row').on(table.projectId, table.metricDate, table.query, table.page),
+    index('idx_gsc_project_date_query').on(table.projectId, table.metricDate, table.query),
+    index('idx_gsc_project_date_page').on(table.projectId, table.metricDate, table.page),
+    index('idx_gsc_org_id').on(table.organizationId),
+  ]
+);
+
+export const ga4DailyMetrics = pgTable(
+  'ga4_daily_metrics',
+  {
+    id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    metricDate: date('metric_date').notNull(),
+    organicSessions: integer('organic_sessions').notNull().default(0),
+    engagedSessions: integer('engaged_sessions').notNull().default(0),
+    conversions: integer('conversions').notNull().default(0),
+    avgEngagementSeconds: doublePrecision('avg_engagement_seconds').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_ga4_daily_row').on(table.projectId, table.metricDate),
+    index('idx_ga4_project_date').on(table.projectId, table.metricDate),
+  ]
+);
+
+export const bingBacklinkSnapshots = pgTable(
+  'bing_backlink_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    snapshotDate: date('snapshot_date').notNull(),
+    referringDomainsCount: integer('referring_domains_count').notNull().default(0),
+    totalLinksCount: integer('total_links_count').notNull().default(0),
+    topReferrersJson: jsonb('top_referrers_json').notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_bing_backlinks_day').on(table.projectId, table.snapshotDate),
+    index('idx_bing_backlinks_project').on(table.projectId, table.snapshotDate),
+  ]
+);
+
+export const contentBriefs = pgTable(
+  'content_briefs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    targetKeyword: text('target_keyword').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    language: text('language').notNull().default('en'),
+    serpUrlsJson: jsonb('serp_urls_json').notNull().default([]),
+    coreEeatScore: smallint('core_eeat_score'),
+    briefMarkdown: text('brief_markdown').notNull(),
+    structuredBriefJson: jsonb('structured_brief_json').notNull().default({}),
+    modelUsed: text('model_used').notNull(),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_content_briefs_project').on(table.projectId, table.createdAt)]
+);
+
+export const keywordClusters = pgTable(
+  'keyword_clusters',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    seedKeyword: text('seed_keyword').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    language: text('language').notNull().default('en'),
+    clusterName: text('cluster_name').notNull(),
+    primaryIntent: text('primary_intent').notNull(),
+    pillarPageRecommendation: text('pillar_page_recommendation').notNull(),
+    keywordsJson: jsonb('keywords_json').notNull().default([]),
+    summary: text('summary').notNull(),
+    modelUsed: text('model_used').notNull(),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_keyword_clusters_project').on(table.projectId, table.createdAt)]
+);
+
+export const backlinkOutreachProspects = pgTable(
+  'backlink_outreach_prospects',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    competitorDomain: text('competitor_domain').notNull(),
+    sourceUrl: text('source_url').notNull(),
+    brokenUrl: text('broken_url').notNull(),
+    anchorText: text('anchor_text').notNull().default(''),
+    httpStatus: integer('http_status').notNull(),
+    recommendedReplacementUrl: text('recommended_replacement_url').notNull(),
+    outreachSubject: text('outreach_subject').notNull(),
+    outreachPitch: text('outreach_pitch').notNull(),
+    status: text('status').notNull().default('new'),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_backlink_prospect_source_broken').on(
+      table.projectId,
+      table.sourceUrl,
+      table.brokenUrl
+    ),
+    index('idx_backlink_prospects_project').on(
+      table.projectId,
+      table.status,
+      table.createdAt
+    ),
+  ]
+);
+
+export const geoPromptMonitors = pgTable(
+  'geo_prompt_monitors',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    promptText: text('prompt_text').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    enginesJson: jsonb('engines_json').notNull().default(['google_aio', 'gemini']),
+    isActive: boolean('is_active').notNull().default(true),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_geo_monitor_prompt').on(table.projectId, table.promptText),
+    index('idx_geo_monitors_project').on(table.projectId, table.isActive, table.createdAt),
+  ]
+);
+
+export const geoPromptRuns = pgTable(
+  'geo_prompt_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    monitorId: uuid('monitor_id')
+      .notNull()
+      .references(() => geoPromptMonitors.id, { onDelete: 'cascade' }),
+    engine: text('engine').notNull(),
+    brandMentioned: boolean('brand_mentioned').notNull().default(false),
+    citationUrlsJson: jsonb('citation_urls_json').notNull().default([]),
+    competitorMentionsJson: jsonb('competitor_mentions_json').notNull().default([]),
+    sentiment: text('sentiment').notNull().default('neutral'),
+    excerpt: text('excerpt').notNull().default(''),
+    estimatedCostMicroUsd: bigint('estimated_cost_micro_usd', { mode: 'number' })
+      .notNull()
+      .default(0),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_geo_runs_project_checked').on(table.projectId, table.checkedAt)]
+);
+
+export const competitorPageWatches = pgTable(
+  'competitor_page_watches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    competitorDomain: text('competitor_domain').notNull(),
+    watchUrl: text('watch_url').notNull(),
+    label: text('label').notNull().default(''),
+    lastContentHash: char('last_content_hash', { length: 64 }),
+    lastTitle: text('last_title'),
+    lastWordCount: integer('last_word_count'),
+    lastCheckedAt: timestamp('last_checked_at', { withTimezone: true }),
+    isActive: boolean('is_active').notNull().default(true),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_competitor_watch_url').on(table.projectId, table.watchUrl),
+    index('idx_competitor_watches_project').on(
+      table.projectId,
+      table.isActive,
+      table.createdAt
+    ),
+  ]
+);
+
+export const competitorPageSnapshots = pgTable(
+  'competitor_page_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    watchId: uuid('watch_id')
+      .notNull()
+      .references(() => competitorPageWatches.id, { onDelete: 'cascade' }),
+    contentHash: char('content_hash', { length: 64 }).notNull(),
+    pageTitle: text('page_title'),
+    h1Text: text('h1_text'),
+    wordCount: integer('word_count').notNull().default(0),
+    changedFromPrev: boolean('changed_from_prev').notNull().default(false),
+    diffSummary: text('diff_summary').notNull().default(''),
+    capturedAt: timestamp('captured_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_competitor_snapshots_watch').on(table.watchId, table.capturedAt)]
+);
+
+export const bulkCwvSnapshots = pgTable(
+  'bulk_cwv_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    templateGroup: text('template_group').notNull().default('/'),
+    strategy: text('strategy').notNull().default('mobile'),
+    performanceScore: smallint('performance_score'),
+    lcpMs: integer('lcp_ms'),
+    inpMs: integer('inp_ms'),
+    cls: doublePrecision('cls'),
+    ttfbMs: integer('ttfb_ms'),
+    source: text('source').notNull().default('pagespeed'),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_bulk_cwv_project_checked').on(table.projectId, table.checkedAt)]
+);
+
+export const botLogAnalyses = pgTable(
+  'bot_log_analyses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    logFormat: text('log_format').notNull().default('combined'),
+    totalLines: integer('total_lines').notNull().default(0),
+    botRequestsCount: integer('bot_requests_count').notNull().default(0),
+    searchBotHitsJson: jsonb('search_bot_hits_json').notNull().default({}),
+    aiBotHitsJson: jsonb('ai_bot_hits_json').notNull().default({}),
+    statusBreakdownJson: jsonb('status_breakdown_json').notNull().default({}),
+    wastedCrawlPct: numeric('wasted_crawl_pct', { precision: 5, scale: 2 })
+      .notNull()
+      .default('0'),
+    topWastedPathsJson: jsonb('top_wasted_paths_json').notNull().default([]),
+    topCrawledPathsJson: jsonb('top_crawled_paths_json').notNull().default([]),
+    analyzedByUserId: text('analyzed_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    analyzedAt: timestamp('analyzed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_bot_log_project_analyzed').on(table.projectId, table.analyzedAt)]
+);
+
+export const growthPlaybookArtifacts = pgTable(
+  'growth_playbook_artifacts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    artifactType: text('artifact_type').notNull(),
+    targetTopic: text('target_topic').notNull(),
+    outputJson: jsonb('output_json').notNull().default({}),
+    modelUsed: text('model_used').notNull(),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_growth_artifacts_project').on(
+      table.projectId,
+      table.artifactType,
+      table.createdAt
+    ),
+  ]
+);
+
+export const organizationAlertSettings = pgTable('organization_alert_settings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: text('organization_id')
+    .notNull()
+    .unique()
+    .references(() => organization.id, { onDelete: 'cascade' }),
+  customPortalDomain: text('custom_portal_domain'),
+  digestWebhookUrl: text('digest_webhook_url'),
+  digestEmailTo: text('digest_email_to'),
+  notifyOnReportPublish: boolean('notify_on_report_publish').notNull().default(true),
+  notifyOnCriticalRegression: boolean('notify_on_critical_regression')
+    .notNull()
+    .default(true),
+  updatedByUserId: text('updated_by_user_id').references(() => user.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const clientReports = pgTable(
+  'client_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    periodStart: date('period_start').notNull(),
+    periodEnd: date('period_end').notNull(),
+    aiExecutiveSummary: text('ai_executive_summary').notNull(),
+    metricsSnapshotJson: jsonb('metrics_snapshot_json').notNull().default({}),
+    pdfStoragePath: text('pdf_storage_path'),
+    publishedToClient: boolean('published_to_client').notNull().default(false),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_client_reports_project').on(table.projectId, table.periodEnd),
+    index('idx_client_reports_published').on(table.projectId, table.publishedToClient),
+  ]
+);
+
+export const apiUsageLedger = pgTable(
+  'api_usage_ledger',
+  {
+    id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    provider: text('provider').notNull(),
+    endpoint: text('endpoint').notNull(),
+    queueMode: text('queue_mode').notNull(),
+    promptTokens: integer('prompt_tokens').notNull().default(0),
+    completionTokens: integer('completion_tokens').notNull().default(0),
+    estimatedCostMicroUsd: bigint('estimated_cost_micro_usd', { mode: 'number' })
+      .notNull()
+      .default(0),
+    cacheHit: boolean('cache_hit').notNull().default(false),
+    metadataJson: jsonb('metadata_json').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_usage_ledger_org_month').on(table.organizationId, table.createdAt),
+    index('idx_usage_ledger_provider').on(table.provider, table.createdAt),
+  ]
+);
+
+// ============================================================================
+// ZONE B: GLOBAL CROSS-TENANT API CACHES (NO TENANT RLS)
+// ============================================================================
+
+export const globalKeywordCache = pgTable(
+  'global_keyword_cache',
+  {
+    keywordHash: char('keyword_hash', { length: 64 }).primaryKey(),
+    keyword: text('keyword').notNull(),
+    country: char('country', { length: 2 }).notNull(),
+    language: text('language').notNull(),
+    searchVolume: integer('search_volume'),
+    cpcMicroUsd: bigint('cpc_micro_usd', { mode: 'number' }),
+    keywordDifficulty: smallint('keyword_difficulty'),
+    searchIntent: text('search_intent'),
+    monthlyTrendJson: jsonb('monthly_trend_json').notNull().default([]),
+    rawPayloadJson: jsonb('raw_payload_json').notNull().default({}),
+    provider: text('provider').notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull()
+      .default(sql`NOW() + INTERVAL '30 days'`),
+  },
+  (table) => [index('idx_global_kw_expires').on(table.expiresAt)]
+);
+
+export const globalDomainCache = pgTable(
+  'global_domain_cache',
+  {
+    domainHash: char('domain_hash', { length: 64 }).primaryKey(),
+    normalizedDomain: text('normalized_domain').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    openPageRank: numeric('open_page_rank', { precision: 4, scale: 2 }),
+    oprRankInteger: bigint('opr_rank_integer', { mode: 'number' }),
+    oprHistoryJson: jsonb('opr_history_json').notNull().default([]),
+    organicTrafficEst: integer('organic_traffic_est'),
+    referringDomainsCount: integer('referring_domains_count'),
+    topKeywordsJson: jsonb('top_keywords_json').notNull().default([]),
+    rawPayloadJson: jsonb('raw_payload_json').notNull().default({}),
+    provider: text('provider').notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull()
+      .default(sql`NOW() + INTERVAL '30 days'`),
+  },
+  (table) => [
+    index('idx_global_domain_lookup').on(table.normalizedDomain, table.country),
+    index('idx_global_domain_expires').on(table.expiresAt),
+  ]
+);
+
+export const globalSerpCache = pgTable(
+  'global_serp_cache',
+  {
+    serpHash: char('serp_hash', { length: 64 }).primaryKey(),
+    query: text('query').notNull(),
+    country: char('country', { length: 2 }).notNull(),
+    language: text('language').notNull().default('en'),
+    device: text('device').notNull(),
+    depth: smallint('depth').notNull(),
+    organicResultsJson: jsonb('organic_results_json').notNull().default([]),
+    serpFeaturesJson: jsonb('serp_features_json').notNull().default([]),
+    provider: text('provider').notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull()
+      .default(sql`NOW() + INTERVAL '7 days'`),
+  },
+  (table) => [index('idx_global_serp_expires').on(table.expiresAt)]
+);
+
+export const globalPageScrapeCache = pgTable(
+  'global_page_scrape_cache',
+  {
+    urlHash: char('url_hash', { length: 64 }).primaryKey(),
+    url: text('url').notNull(),
+    title: text('title'),
+    metaDescription: text('meta_description'),
+    h1TagsJson: jsonb('h1_tags_json').notNull().default([]),
+    headingsJson: jsonb('headings_json').notNull().default([]),
+    schemaTypesJson: jsonb('schema_types_json').notNull().default([]),
+    wordCount: integer('word_count').notNull().default(0),
+    cleanMarkdown: text('clean_markdown').notNull(),
+    scraperProvider: text('scraper_provider').notNull().default('crawl4ai'),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull()
+      .default(sql`NOW() + INTERVAL '14 days'`),
+  },
+  (table) => [index('idx_global_scrape_expires').on(table.expiresAt)]
+);
+
+export const globalCompetitorGapCache = pgTable(
+  'global_competitor_gap_cache',
+  {
+    gapHash: char('gap_hash', { length: 64 }).primaryKey(),
+    gapType: text('gap_type').notNull(),
+    domainA: text('domain_a').notNull(),
+    domainB: text('domain_b').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    language: text('language').notNull().default('en'),
+    rowLimit: integer('row_limit').notNull().default(100),
+    resultsJson: jsonb('results_json').notNull().default([]),
+    rawPayloadJson: jsonb('raw_payload_json').notNull().default({}),
+    provider: text('provider').notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull()
+      .default(sql`NOW() + INTERVAL '30 days'`),
+  },
+  (table) => [index('idx_global_gap_expires').on(table.expiresAt)]
+);
+
+// ============================================================================
+// INTELLIGENCE VIEWS (Existing SQL Views with security_invoker = true)
+// ============================================================================
+
+export const vGscKeywordCannibalization = pgView('v_gsc_keyword_cannibalization', {
+  organizationId: text('organization_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  query: text('query').notNull(),
+  competingUrlCount: integer('competing_url_count').notNull(),
+  totalImpressions: integer('total_impressions').notNull(),
+  totalClicks: integer('total_clicks').notNull(),
+  competingPagesJson: jsonb('competing_pages_json').notNull(),
+}).existing();
+
+export const vGscDecliningPages = pgView('v_gsc_declining_pages', {
+  organizationId: text('organization_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  page: text('page').notNull(),
+  recentClicks: integer('recent_clicks').notNull(),
+  prevClicks: integer('prev_clicks').notNull(),
+  clickDelta: integer('click_delta').notNull(),
+  clickChangePct: numeric('click_change_pct'),
+  recentImpressions: integer('recent_impressions').notNull(),
+  prevImpressions: integer('prev_impressions').notNull(),
+  recentAvgPosition: numeric('recent_avg_position'),
+  prevAvgPosition: numeric('prev_avg_position'),
+  positionDelta: numeric('position_delta'),
+}).existing();
+
+export const vOrgMonthlyApiSpend = pgView('v_org_monthly_api_spend', {
+  organizationId: text('organization_id').notNull(),
+  organizationName: text('organization_name').notNull(),
+  budgetMicroUsd: bigint('budget_micro_usd', { mode: 'number' }).notNull(),
+  spentMicroUsd: bigint('spent_micro_usd', { mode: 'number' }).notNull(),
+  remainingMicroUsd: bigint('remaining_micro_usd', { mode: 'number' }).notNull(),
+  cacheHitsCount: integer('cache_hits_count').notNull(),
+  paidCallsCount: integer('paid_calls_count').notNull(),
+  budgetUtilizationPct: numeric('budget_utilization_pct'),
+}).existing();

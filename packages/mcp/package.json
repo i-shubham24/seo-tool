@@ -1,0 +1,35 @@
+{
+  "name": "@seo/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "seo-mcp-stdio": "./dist/stdio.js",
+    "seo-mcp-http": "./dist/http.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start:stdio": "node dist/stdio.js",
+    "start:http": "node dist/http.js",
+    "test": "vitest run test/mcp.test.ts",
+    "test:rls": "node -e \"import('node:child_process').then(({spawnSync})=>import('node:module').then(({createRequire})=>{const r=createRequire(import.meta.url);const v=r.resolve('vitest/vitest.mjs');process.exit(spawnSync(process.execPath,[v,'run','test/mcp.rls.integration.test.ts'],{stdio:'inherit',env:{...process.env,RUN_LIVE_DB_TESTS:'true'}}).status??1)}))\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "pg": "^8.16.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

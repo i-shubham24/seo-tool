@@ -1,0 +1,230 @@
+import { config } from 'dotenv';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'bullmq';
+import { closeDbPools } from '@seo/db';
+import {
+  QUEUE_NAMES,
+  closeRedisConnection,
+  createQueues,
+  getRedisConnection,
+  type ContentJobPayload,
+  type CrawlJobPayload,
+  type ReportJobPayload,
+  type SerpJobPayload,
+  type SyncJobPayload,
+} from './queues.js';
+import { processSyncJob } from './workers/sync-worker.js';
+import { processCrawlJob } from './workers/crawl-worker.js';
+import { processSerpJob } from './workers/serp-worker.js';
+import { processContentJob } from './workers/content-worker.js';
+import { processReportJob } from './workers/report-worker.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+config({ path: resolve(__dirname, '../../../.env') });
+
+function log(level: 'info' | 'error', msg: string, meta?: Record<string, unknown>) {
+  console.log(
+    JSON.stringify({
+      ts: new Date().toISOString(),
+      level,
+      service: 'seo-workers',
+      msg,
+      ...meta,
+    })
+  );
+}
+
+async function registerCronSchedules() {
+  const { syncQueue, serpQueue } = createQueues();
+
+  // Nightly 02:00 UTC free GSC/GA4/Bing sync
+  await syncQueue.upsertJobScheduler(
+    'nightly-free-sync',
+    { pattern: '0 2 * * *', tz: 'UTC' },
+    {
+      name: 'sync-nightly-all',
+      data: { type: 'sync-nightly-all' },
+    }
+  );
+
+  // Monthly 1st of month 03:00 UTC OpenPageRank bulk domain authority sync
+  await syncQueue.upsertJobScheduler(
+    'monthly-openpagerank-sync',
+    { pattern: '0 3 1 * *', tz: 'UTC' },
+    {
+      name: 'sync-openpagerank',
+      data: { type: 'sync-openpagerank' },
+    }
+  );
+
+  // Weekly Monday 04:00 UTC priority SERP check (OpenSERP -> DataForSEO Standard Queue)
+  await serpQueue.upsertJobScheduler(
+    'weekly-serp-check',
+    { pattern: '0 4 * * 1', tz: 'UTC' },
+    {
+      name: 'check-serp-batch',
+      data: { type: 'check-serp-batch' },
+    }
+  );
+
+  await Promise.all([syncQueue.close(), serpQueue.close()]);
+}
+
+async function main() {
+  const connection = getRedisConnection();
+
+  const syncWorker = new Worker<SyncJobPayload>(
+    QUEUE_NAMES.SYNC,
+    async (job) => {
+      log('info', 'Processing sync job', { jobId: job.id, name: job.name, data: job.data });
+      const result = await processSyncJob(job.data);
+      log('info', 'Completed sync job', { jobId: job.id, result });
+      return result;
+    },
+    {
+      connection,
+      concurrency: 2,
+    }
+  );
+
+  syncWorker.on('failed', (job, err) => {
+    log('error', 'Sync job failed', {
+      jobId: job?.id,
+      error: err.message,
+    });
+  });
+
+  const crawlWorker = new Worker<CrawlJobPayload>(
+    QUEUE_NAMES.CRAWL,
+    async (job) => {
+      log('info', 'Processing crawl job', { jobId: job.id, data: job.data });
+      const result = await processCrawlJob(job.data);
+      log('info', 'Completed crawl job', { jobId: job.id, result });
+      return result;
+    },
+    {
+      connection,
+      concurrency: 1, // Strict 1-crawl concurrency to protect VM RAM
+    }
+  );
+
+  crawlWorker.on('failed', (job, err) => {
+    log('error', 'Crawl job failed', {
+      jobId: job?.id,
+      error: err.message,
+    });
+  });
+
+  const { serpQueue } = createQueues();
+
+  const serpWorker = new Worker<SerpJobPayload>(
+    QUEUE_NAMES.SERP,
+    async (job) => {
+      log('info', 'Processing serp job', { jobId: job.id, data: job.data });
+      const result = await processSerpJob(job.data, {
+        circuitStore: connection,
+        schedulePollJob: async (pollPayload, delayMs) => {
+          await serpQueue.add('poll-dataforseo-serp', pollPayload, {
+            delay: delayMs,
+          });
+        },
+      });
+      log('info', 'Completed serp job', { jobId: job.id, result });
+      return result;
+    },
+    {
+      connection,
+      concurrency: 2,
+    }
+  );
+
+  serpWorker.on('failed', (job, err) => {
+    log('error', 'SERP job failed', {
+      jobId: job?.id,
+      error: err.message,
+    });
+  });
+
+  const contentWorker = new Worker<ContentJobPayload>(
+    QUEUE_NAMES.CONTENT,
+    async (job) => {
+      log('info', 'Processing content brief job', { jobId: job.id, data: job.data });
+      const result = await processContentJob(job.data, {
+        circuitStore: connection,
+      });
+      log('info', 'Completed content brief job', { jobId: job.id, result });
+      return result;
+    },
+    {
+      connection,
+      concurrency: 1,
+    }
+  );
+
+  contentWorker.on('failed', (job, err) => {
+    log('error', 'Content job failed', {
+      jobId: job?.id,
+      error: err.message,
+    });
+  });
+
+  const reportWorker = new Worker<ReportJobPayload>(
+    QUEUE_NAMES.REPORT,
+    async (job) => {
+      log('info', 'Processing report PDF job', { jobId: job.id, data: job.data });
+      const result = await processReportJob(job.data);
+      log('info', 'Completed report PDF job', { jobId: job.id, result });
+      return result;
+    },
+    {
+      connection,
+      concurrency: 1,
+    }
+  );
+
+  reportWorker.on('failed', (job, err) => {
+    log('error', 'Report job failed', {
+      jobId: job?.id,
+      error: err.message,
+    });
+  });
+
+  await registerCronSchedules();
+  log('info', 'BullMQ workers started', {
+    queues: [
+      QUEUE_NAMES.SYNC,
+      QUEUE_NAMES.CRAWL,
+      QUEUE_NAMES.SERP,
+      QUEUE_NAMES.CONTENT,
+      QUEUE_NAMES.REPORT,
+    ],
+  });
+
+  const shutdown = async (signal: string) => {
+    log('info', 'Shutting down workers', { signal });
+    await Promise.all([
+      syncWorker.close(),
+      crawlWorker.close(),
+      serpWorker.close(),
+      contentWorker.close(),
+      reportWorker.close(),
+      serpQueue.close(),
+    ]);
+    await closeRedisConnection();
+    await closeDbPools();
+    process.exit(0);
+  };
+
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+}
+
+main().catch(async (err) => {
+  log('error', 'Worker bootstrap failed', {
+    error: err instanceof Error ? err.message : String(err),
+  });
+  await closeRedisConnection();
+  await closeDbPools();
+  process.exit(1);
+});

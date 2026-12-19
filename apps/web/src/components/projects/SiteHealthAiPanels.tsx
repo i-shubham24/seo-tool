@@ -1,0 +1,331 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  Check,
+  Copy,
+  Loader2,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
+
+interface AuditTicket {
+  title: string;
+  impact: 'high' | 'medium' | 'low';
+  effort: 'low' | 'medium' | 'high';
+  affectedUrlsCount: number;
+  fixSteps: string[];
+}
+
+interface TechnicalFixResult {
+  modelUsed: string;
+  estimatedCostMicroUsd: number;
+  output: {
+    summary: string;
+    criticalBlockers: AuditTicket[];
+    quickWins: AuditTicket[];
+  };
+}
+
+interface GeoCitabilityResult {
+  modelUsed: string;
+  estimatedCostMicroUsd: number;
+  output: {
+    geoReadinessScore: number;
+    citabilityStrengths: string[];
+    missingEntitySignals: string[];
+    llmsTxtDraft: string;
+    actionPlan: Array<{
+      priority: 'high' | 'medium' | 'low';
+      category: string;
+      title: string;
+      targetUrl: string;
+      rationale: string;
+      implementationSteps: string[];
+    }>;
+  };
+}
+
+export function SiteHealthAiPanels({
+  projectId,
+  hasCompletedAudit = true,
+}: {
+  projectId: string;
+  hasCompletedAudit?: boolean;
+}) {
+  const [fixLoading, setFixLoading] = useState(false);
+  const [fixError, setFixError] = useState<string | null>(null);
+  const [fixData, setFixData] = useState<TechnicalFixResult | null>(null);
+
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [geoError, setGeoError] = useState<string | null>(null);
+  const [geoData, setGeoData] = useState<GeoCitabilityResult | null>(null);
+  const [copiedLlms, setCopiedLlms] = useState(false);
+
+  async function runTechnicalFixes() {
+    setFixLoading(true);
+    setFixError(null);
+    try {
+      const res = await fetch(
+        `/api/agency/projects/${projectId}/ai/technical-fixes`,
+        { method: 'POST' }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setFixError(json.error ?? 'Failed to prioritize technical fixes');
+        return;
+      }
+      setFixData(json as TechnicalFixResult);
+    } finally {
+      setFixLoading(false);
+    }
+  }
+
+  async function runGeoAudit() {
+    setGeoLoading(true);
+    setGeoError(null);
+    try {
+      const res = await fetch(`/api/agency/projects/${projectId}/ai/geo-audit`, {
+        method: 'POST',
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setGeoError(json.error ?? 'Failed to run GEO citability audit');
+        return;
+      }
+      setGeoData(json as GeoCitabilityResult);
+    } finally {
+      setGeoLoading(false);
+    }
+  }
+
+  async function copyLlmsTxt(text: string) {
+    await navigator.clipboard.writeText(text);
+    setCopiedLlms(true);
+    setTimeout(() => setCopiedLlms(false), 1800);
+  }
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mt-5">
+      {/* AI Technical Fix Prioritizer */}
+      <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
+          <div className="flex items-center gap-2">
+            <Wrench className="w-4 h-4 text-[#E85D3F]" />
+            <div>
+              <h2 className="text-sm font-semibold text-[#111827]">
+                AI Technical Fix Prioritizer
+              </h2>
+              <p className="text-[11px] text-[#6B7280]">
+                Clusters SquirrelScan issues & CWV into engineering tickets
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={fixLoading || !hasCompletedAudit}
+            onClick={runTechnicalFixes}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+          >
+            {fixLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>{fixLoading ? 'Analyzing...' : 'Prioritize Fixes'}</span>
+          </button>
+        </div>
+
+        {fixError && (
+          <div className="mt-3 px-3 py-2 rounded-xl bg-[#FEF2F2] text-xs text-[#B91C1C]">
+            {fixError}
+          </div>
+        )}
+
+        {!fixData ? (
+          <p className="mt-4 text-xs text-[#6B7280]">
+            {hasCompletedAudit
+              ? 'Click Prioritize Fixes to generate grouped Critical Blockers and Quick Wins from the latest completed crawl.'
+              : 'Run a Technical Audit above first to unlock AI fix prioritization.'}
+          </p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <p className="text-xs text-[#374151] leading-relaxed bg-[#FAFAFB] p-3 rounded-xl border border-[#E6E8EC]">
+              {fixData.output.summary}
+            </p>
+
+            <div>
+              <h3 className="text-xs font-semibold text-[#B91C1C] mb-2">
+                Critical Blockers ({fixData.output.criticalBlockers.length})
+              </h3>
+              <div className="space-y-2">
+                {fixData.output.criticalBlockers.map((t, i) => (
+                  <div
+                    key={i}
+                    className="p-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2]/40"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#111827]">
+                        {t.title}
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#E6E8EC] tabular-nums shrink-0">
+                        {t.affectedUrlsCount} URLs · {t.effort} effort
+                      </span>
+                    </div>
+                    <ul className="mt-1.5 list-disc list-inside text-[11px] text-[#374151] space-y-0.5">
+                      {t.fixSteps.map((step, sIdx) => (
+                        <li key={sIdx}>{step}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold text-[#059669] mb-2">
+                Quick Wins ({fixData.output.quickWins.length})
+              </h3>
+              <div className="space-y-2">
+                {fixData.output.quickWins.map((t, i) => (
+                  <div
+                    key={i}
+                    className="p-3 rounded-xl border border-[#E6E8EC] bg-[#FAFAFB]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#111827]">
+                        {t.title}
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#E6E8EC] tabular-nums shrink-0">
+                        {t.affectedUrlsCount} URLs · {t.impact} impact
+                      </span>
+                    </div>
+                    <ul className="mt-1.5 list-disc list-inside text-[11px] text-[#374151] space-y-0.5">
+                      {t.fixSteps.map((step, sIdx) => (
+                        <li key={sIdx}>{step}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* GEO & AI Citability Audit */}
+      <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#4F7CAC]" />
+            <div>
+              <h2 className="text-sm font-semibold text-[#111827]">
+                GEO & AI Citability Audit
+              </h2>
+              <p className="text-[11px] text-[#6B7280]">
+                Evaluates llms.txt, entity schema & LLM answer-engine readiness
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={geoLoading || !hasCompletedAudit}
+            onClick={runGeoAudit}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4F7CAC] text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+          >
+            {geoLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>{geoLoading ? 'Auditing GEO...' : 'Run GEO Audit'}</span>
+          </button>
+        </div>
+
+        {geoError && (
+          <div className="mt-3 px-3 py-2 rounded-xl bg-[#FEF2F2] text-xs text-[#B91C1C]">
+            {geoError}
+          </div>
+        )}
+
+        {!geoData ? (
+          <p className="mt-4 text-xs text-[#6B7280]">
+            {hasCompletedAudit ? (
+              <>
+                Click Run GEO Audit to score AI-search citability and draft a
+                ready-to-deploy <code>llms.txt</code> file.
+              </>
+            ) : (
+              <>
+                Run a Technical Audit above first to unlock GEO citability
+                scoring and <code>llms.txt</code> drafting.
+              </>
+            )}
+          </p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC]">
+              <span className="text-xs font-medium text-[#374151]">
+                AI Citability Readiness Score
+              </span>
+              <span className="text-lg font-bold text-[#111827] tabular-nums">
+                {geoData.output.geoReadinessScore} / 100
+              </span>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <h3 className="text-xs font-semibold text-[#111827]">
+                  Draft <code>llms.txt</code>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => copyLlmsTxt(geoData.output.llmsTxtDraft)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E6E8EC] text-[11px] text-[#374151] hover:bg-[#F9FAFB] cursor-pointer"
+                >
+                  {copiedLlms ? (
+                    <Check className="w-3 h-3 text-[#059669]" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                  <span>{copiedLlms ? 'Copied' : 'Copy llms.txt'}</span>
+                </button>
+              </div>
+              <pre className="p-3 rounded-xl bg-[#F9FAFB] border border-[#E6E8EC] text-[11px] text-[#374151] whitespace-pre-wrap max-h-44 overflow-y-auto">
+                {geoData.output.llmsTxtDraft}
+              </pre>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold text-[#111827] mb-1.5">
+                Priority GEO Action Plan ({geoData.output.actionPlan.length})
+              </h3>
+              <ul className="space-y-2">
+                {geoData.output.actionPlan.map((item, idx) => (
+                  <li
+                    key={idx}
+                    className="p-2.5 rounded-xl border border-[#E6E8EC] bg-white text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#111827]">
+                        {item.title}
+                      </span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] uppercase shrink-0">
+                        {item.priority}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#6B7280] mt-0.5">
+                      {item.rationale}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

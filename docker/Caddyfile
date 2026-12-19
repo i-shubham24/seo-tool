@@ -1,0 +1,14 @@
+{$SEO_DOMAIN:seo.yourdomain.com} {
+    tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    reverse_proxy web:3000
+}

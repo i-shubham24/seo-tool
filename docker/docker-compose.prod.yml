@@ -1,0 +1,291 @@
+name: seo-platform-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-seo_platform}
+      POSTGRES_USER: ${POSTGRES_MIGRATOR_USER:-seo_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?POSTGRES_MIGRATOR_PASSWORD is required}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-seo_app_user}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD is required}
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=${PG_SHARED_BUFFERS:-128MB}"
+      - "-c"
+      - "effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-384MB}"
+      - "-c"
+      - "work_mem=4MB"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "log_min_duration_statement=1000"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
+    networks:
+      - seo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_MIGRATOR_USER:-seo_migrator} -d ${POSTGRES_DB:-seo_platform}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_POSTGRES:-512M}
+        reservations:
+          memory: ${MEM_RES_POSTGRES:-256M}
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - "redis-server"
+      - "--appendonly"
+      - "yes"
+      - "--appendfsync"
+      - "everysec"
+      - "--requirepass"
+      - "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
+      - "--maxmemory"
+      - "${REDIS_MAXMEMORY:-96mb}"
+      - "--maxmemory-policy"
+      - "noeviction"
+    volumes:
+      - redis_data:/data
+    networks:
+      - seo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=${REDIS_PASSWORD} redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_REDIS:-128M}
+        reservations:
+          memory: 64M
+
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    restart: unless-stopped
+    logging: *default-logging
+    shm_size: ${SHM_CRAWL4AI:-512m}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/lib/redis:uid=999,gid=999,mode=0700
+      - /var/lib/crawl4ai/outputs:uid=999,gid=999,mode=0700
+      - /home/appuser/.crawl4ai:uid=999,gid=999,mode=0700
+      - /home/appuser/.cache/url_seeder:uid=999,gid=999,mode=0700
+      - /home/appuser/.gunicorn:uid=999,gid=999,mode=0700
+    environment:
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?CRAWL4AI_API_TOKEN is required}
+      CRAWL4AI_ALLOW_DEEP_CRAWL: "false"
+      MAX_CONCURRENT_TASKS: ${CRAWL4AI_MAX_CONCURRENT:-2}
+    networks:
+      - seo_internal
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:11235/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_CRAWL4AI:-1280M}
+          pids: 512
+        reservations:
+          memory: ${MEM_RES_CRAWL4AI:-512M}
+
+  openserp:
+    image: karust/openserp:latest
+    restart: unless-stopped
+    init: true
+    logging: *default-logging
+    shm_size: ${SHM_OPENSERP:-512m}
+    security_opt:
+      - no-new-privileges:true
+    command: ["serve", "-a", "0.0.0.0", "-p", "7000"]
+    volumes:
+      - ./openserp/config.yaml:/app/config.yaml:ro
+    networks:
+      - seo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7000/health >/dev/null 2>&1 || curl -sf http://127.0.0.1:7000/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_OPENSERP:-640M}
+          pids: 256
+        reservations:
+          memory: ${MEM_RES_OPENSERP:-256M}
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      NODE_OPTIONS: "--max-old-space-size=${NODE_MEM_WEB:-384} --dns-result-order=ipv4first"
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-seo_app_user}:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-seo_platform}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      CRAWL4AI_BASE_URL: http://crawl4ai:11235
+      OPENSERP_BASE_URL: http://openserp:7000
+      REPORTS_STORAGE_DIR: /data/reports
+    volumes:
+      - reports_data:/data/reports:ro
+    networks:
+      - seo_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || curl -sf http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_WEB:-512M}
+        reservations:
+          memory: ${MEM_RES_WEB:-256M}
+
+  workers:
+    build:
+      context: ..
+      dockerfile: docker/workers.Dockerfile
+    restart: unless-stopped
+    init: true
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      NO_TELEMETRY: "1"
+      NODE_OPTIONS: "--max-old-space-size=${NODE_MEM_WORKERS:-512} --dns-result-order=ipv4first"
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-seo_app_user}:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-seo_platform}
+      DATABASE_MIGRATION_URL: postgresql://${POSTGRES_MIGRATOR_USER:-seo_migrator}:${POSTGRES_MIGRATOR_PASSWORD}@postgres:5432/${POSTGRES_DB:-seo_platform}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      CRAWL4AI_BASE_URL: http://crawl4ai:11235
+      OPENSERP_BASE_URL: http://openserp:7000
+      REPORTS_STORAGE_DIR: /data/reports
+    volumes:
+      - reports_data:/data/reports
+    networks:
+      - seo_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      crawl4ai:
+        condition: service_healthy
+      openserp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e 'process.exit(0)'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_WORKERS:-768M}
+          pids: 256
+        reservations:
+          memory: ${MEM_RES_WORKERS:-256M}
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    logging: *default-logging
+    profiles:
+      - tunnel
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks:
+      - seo_internal
+    depends_on:
+      web:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 32M
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    profiles:
+      - caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/etc/caddy/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - seo_internal
+    depends_on:
+      web:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 32M
+
+volumes:
+  postgres_data:
+  redis_data:
+  reports_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  seo_internal:
+    driver: bridge

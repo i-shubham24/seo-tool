@@ -1,0 +1,19 @@
+{
+  "id": "https://acmedental.example.com/",
+  "loadingExperience": {
+    "metrics": {
+      "INTERACTION_TO_NEXT_PAINT": { "percentile": 145 }
+    }
+  },
+  "lighthouseResult": {
+    "categories": {
+      "performance": { "score": 0.91 }
+    },
+    "audits": {
+      "largest-contentful-paint": { "numericValue": 2150 },
+      "cumulative-layout-shift": { "numericValue": 0.04 },
+      "first-contentful-paint": { "numericValue": 1120 },
+      "server-response-time": { "numericValue": 280 }
+    }
+  }
+}

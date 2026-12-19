@@ -1,0 +1,25 @@
+# Git & IDE metadata
+.git
+.gitignore
+.vscode
+.idea
+.agents
+
+# Environment secrets (injected at runtime only)
+.env
+.env.*
+!.env.example
+
+# Local build outputs & caches
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/out
+**/coverage
+*.log
+
+# Non-runtime directories
+docs/
+docker/certs/
+data/

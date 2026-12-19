@@ -1,0 +1,145 @@
+import { Queue } from 'bullmq';
+import { Redis } from 'ioredis';
+
+let redisClient: Redis | null = null;
+let syncQueueInstance: Queue | null = null;
+let crawlQueueInstance: Queue | null = null;
+let serpQueueInstance: Queue | null = null;
+let contentQueueInstance: Queue | null = null;
+let reportQueueInstance: Queue | null = null;
+
+function getRedis(): Redis {
+  if (!redisClient) {
+    const url = process.env.REDIS_URL ?? 'redis://localhost:6379';
+    redisClient = new Redis(url, {
+      maxRetriesPerRequest: null,
+      enableReadyCheck: false,
+      lazyConnect: true,
+    });
+  }
+  return redisClient;
+}
+
+export function getRedisClient(): Redis {
+  return getRedis();
+}
+
+export function getSyncQueue(): Queue {
+  if (!syncQueueInstance) {
+    syncQueueInstance = new Queue('sync-queue', {
+      connection: getRedis(),
+    });
+  }
+  return syncQueueInstance;
+}
+
+export async function enqueueProjectSync(payload: {
+  projectId: string;
+  organizationId: string;
+  userId: string;
+  backfillDays?: number;
+}): Promise<string> {
+  const queue = getSyncQueue();
+  const job = await queue.add('sync-project-all', {
+    type: 'sync-project-all',
+    projectId: payload.projectId,
+    organizationId: payload.organizationId,
+    userId: payload.userId,
+    backfillDays: payload.backfillDays ?? 4,
+  });
+  return job.id ?? 'queued';
+}
+
+export function getCrawlQueue(): Queue {
+  if (!crawlQueueInstance) {
+    crawlQueueInstance = new Queue('crawl-queue', {
+      connection: getRedis(),
+    });
+  }
+  return crawlQueueInstance;
+}
+
+export async function enqueueSiteAudit(payload: {
+  auditRunId: string;
+  projectId: string;
+  organizationId: string;
+  level: 'surface' | 'full';
+  maxPages: number;
+  disableDiscoveryProbes: boolean;
+}): Promise<string> {
+  const queue = getCrawlQueue();
+  const job = await queue.add('run-squirrelscan-audit', payload);
+  return job.id ?? 'queued';
+}
+
+export function getSerpQueue(): Queue {
+  if (!serpQueueInstance) {
+    serpQueueInstance = new Queue('serp-queue', {
+      connection: getRedis(),
+    });
+  }
+  return serpQueueInstance;
+}
+
+export async function enqueueSerpCheck(payload: {
+  projectId: string;
+  keywordIds?: string[];
+}): Promise<string> {
+  const queue = getSerpQueue();
+  const job = await queue.add('check-serp-batch', {
+    type: 'check-serp-batch',
+    projectId: payload.projectId,
+    ...(payload.keywordIds ? { keywordIds: payload.keywordIds } : {}),
+  });
+  return job.id ?? 'queued';
+}
+
+export function getContentQueue(): Queue {
+  if (!contentQueueInstance) {
+    contentQueueInstance = new Queue('content-queue', {
+      connection: getRedis(),
+    });
+  }
+  return contentQueueInstance;
+}
+
+export async function enqueueContentBrief(payload: {
+  projectId: string;
+  organizationId: string;
+  userId: string;
+  targetKeyword: string;
+  country: string;
+  language: string;
+  forceRefresh?: boolean;
+}): Promise<string> {
+  const queue = getContentQueue();
+  const job = await queue.add('generate-content-brief', payload);
+  return job.id ?? 'queued';
+}
+
+export function getReportQueue(): Queue {
+  if (!reportQueueInstance) {
+    reportQueueInstance = new Queue('report-queue', {
+      connection: getRedis(),
+    });
+  }
+  return reportQueueInstance;
+}
+
+export async function enqueueMonthlyReport(payload: {
+  reportId: string;
+  projectId: string;
+  organizationId: string;
+  userId?: string;
+  periodStart: string;
+  periodEnd: string;
+  analystNotes?: string;
+  regenerateNarrative?: boolean;
+}): Promise<string> {
+  const queue = getReportQueue();
+  const job = await queue.add('generate-monthly-report', {
+    ...payload,
+    regenerateNarrative: payload.regenerateNarrative ?? true,
+  });
+  return job.id ?? 'queued';
+}

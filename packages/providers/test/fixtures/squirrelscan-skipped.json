@@ -1,0 +1,22 @@
+{
+  "pagesCrawled": 40,
+  "healthScore": 80,
+  "geoScore": 70,
+  "orphanPagesCount": 1,
+  "hasLlmsTxt": false,
+  "skippedRulesCount": 1,
+  "skippedRuleIds": ["seo-canonical-missing"],
+  "categoryScores": {
+    "technical": 80,
+    "geo": 70
+  },
+  "issues": [
+    {
+      "ruleId": "geo-llms-txt-missing",
+      "category": "geo",
+      "severity": "warning",
+      "url": "https://acmedental.example.com/",
+      "title": "Missing /llms.txt AI discovery manifest"
+    }
+  ]
+}

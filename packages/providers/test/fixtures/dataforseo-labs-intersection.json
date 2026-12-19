@@ -1,0 +1,60 @@
+{
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "cost": 0.012,
+  "tasks": [
+    {
+      "id": "dfs-labs-gap-001",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0.012,
+      "result": [
+        {
+          "total_count": 2,
+          "items": [
+            {
+              "keyword_data": {
+                "keyword": "all on 4 dental implants austin",
+                "keyword_info": {
+                  "search_volume": 880,
+                  "cpc": 14.25
+                },
+                "keyword_properties": {
+                  "keyword_difficulty": 38
+                },
+                "search_intent_info": {
+                  "main_intent": "commercial"
+                }
+              },
+              "first_domain_serp_element": {
+                "serp_item": { "rank_group": 18, "url": "https://acmedental.example.com/services/implants" }
+              },
+              "second_domain_serp_element": {
+                "serp_item": { "rank_group": 3, "url": "https://competitor-one.example.com/all-on-4" }
+              }
+            },
+            {
+              "keyword_data": {
+                "keyword": "same day dental implants cost",
+                "keyword_info": {
+                  "search_volume": 1300,
+                  "cpc": 11.40
+                },
+                "keyword_properties": {
+                  "keyword_difficulty": 44
+                },
+                "search_intent_info": {
+                  "main_intent": "commercial"
+                }
+              },
+              "first_domain_serp_element": null,
+              "second_domain_serp_element": {
+                "serp_item": { "rank_group": 4, "url": "https://competitor-one.example.com/same-day-implants" }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

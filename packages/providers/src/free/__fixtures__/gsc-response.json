@@ -1,0 +1,25 @@
+{
+  "rows": [
+    {
+      "keys": ["2026-12-10", "dental implants austin", "https://acmedental.example.com/services/dental-implants"],
+      "clicks": 24,
+      "impressions": 210,
+      "ctr": 0.1142857,
+      "position": 5.4
+    },
+    {
+      "keys": ["2026-12-10", "dental implants austin", "https://acmedental.example.com/blog/dental-implants-guide"],
+      "clicks": 11,
+      "impressions": 150,
+      "ctr": 0.0733333,
+      "position": 7.8
+    },
+    {
+      "keys": ["2026-12-11", "emergency dentist austin", "https://acmedental.example.com/emergency-dentistry"],
+      "clicks": 42,
+      "impressions": 380,
+      "ctr": 0.1105263,
+      "position": 3.2
+    }
+  ]
+}

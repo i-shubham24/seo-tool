@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "domain": "acmedental.example.com",
+      "found": true,
+      "open_page_rank": 4.35,
+      "rank": 185420,
+      "history": [
+        { "month": "2026-10", "open_page_rank": 4.10, "estimated": false },
+        { "month": "2026-11", "open_page_rank": 4.22, "estimated": false },
+        { "month": "2026-12", "open_page_rank": 4.35, "estimated": false }
+      ]
+    },
+    {
+      "domain": "competitor-one.example.com",
+      "found": true,
+      "open_page_rank": 5.12,
+      "rank": 92310,
+      "history": [
+        { "month": "2026-10", "open_page_rank": 5.05, "estimated": false },
+        { "month": "2026-11", "open_page_rank": 5.09, "estimated": false },
+        { "month": "2026-12", "open_page_rank": 5.12, "estimated": false }
+      ]
+    }
+  ]
+}

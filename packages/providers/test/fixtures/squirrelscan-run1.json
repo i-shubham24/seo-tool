@@ -1,0 +1,63 @@
+{
+  "pagesCrawled": 42,
+  "healthScore": 74,
+  "geoScore": 62,
+  "orphanPagesCount": 2,
+  "hasLlmsTxt": false,
+  "skippedRulesCount": 0,
+  "skippedRuleIds": [],
+  "categoryScores": {
+    "technical": 78,
+    "geo": 62,
+    "schema": 70,
+    "security": 90,
+    "performance": 68
+  },
+  "issues": [
+    {
+      "ruleId": "geo-llms-txt-missing",
+      "category": "geo",
+      "severity": "warning",
+      "url": "https://acmedental.example.com/",
+      "title": "Missing /llms.txt AI discovery manifest",
+      "description": "No /llms.txt file found at the domain root.",
+      "recommendation": "Publish a concise /llms.txt index linking core service pages."
+    },
+    {
+      "ruleId": "seo-canonical-missing",
+      "category": "technical",
+      "severity": "error",
+      "url": "https://acmedental.example.com/services/dental-implants/",
+      "title": "Missing canonical link tag",
+      "description": "Page does not declare a self-referencing canonical URL.",
+      "recommendation": "Add <link rel=\"canonical\" href=\"https://acmedental.example.com/services/dental-implants/\">."
+    },
+    {
+      "ruleId": "schema-organization-incomplete",
+      "category": "schema",
+      "severity": "warning",
+      "url": "https://acmedental.example.com/",
+      "title": "Organization JSON-LD missing sameAs links",
+      "description": "Entity disambiguation properties are incomplete.",
+      "recommendation": "Add sameAs social and directory profiles to Organization JSON-LD."
+    },
+    {
+      "ruleId": "meta-description-short",
+      "category": "technical",
+      "severity": "notice",
+      "url": "https://acmedental.example.com/teeth-whitening",
+      "title": "Meta description under 70 characters",
+      "description": "Short meta descriptions reduce SERP snippet clarity.",
+      "recommendation": "Expand meta description to 120-155 characters."
+    },
+    {
+      "ruleId": "perf-image-dimensions-missing",
+      "category": "performance",
+      "severity": "notice",
+      "url": "https://acmedental.example.com/blog/dental-implants-guide",
+      "title": "Image missing explicit width and height",
+      "description": "Images without intrinsic dimensions can cause CLS.",
+      "recommendation": "Add width and height attributes to hero and inline images."
+    }
+  ]
+}

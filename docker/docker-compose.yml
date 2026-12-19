@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-seo_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-seo_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_migrator}
+      SEO_APP_USER_PASSWORD: ${SEO_APP_USER_PASSWORD:-changeme_app_user}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - seo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-seo_migrator} -d ${POSTGRES_DB:-seo_platform}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - seo_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    restart: unless-stopped
+    shm_size: "1g"
+    environment:
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?CRAWL4AI_API_TOKEN must be set}
+    networks:
+      - seo_internal
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:11235/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  openserp:
+    image: karust/openserp:latest
+    restart: unless-stopped
+    networks:
+      - seo_internal
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  seo_internal:
+    driver: bridge

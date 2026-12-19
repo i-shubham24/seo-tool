@@ -1,0 +1,54 @@
+{
+  "pagesCrawled": 44,
+  "healthScore": 86,
+  "geoScore": 78,
+  "orphanPagesCount": 1,
+  "hasLlmsTxt": true,
+  "skippedRulesCount": 0,
+  "skippedRuleIds": [],
+  "categoryScores": {
+    "technical": 88,
+    "geo": 78,
+    "schema": 75,
+    "security": 92,
+    "performance": 82
+  },
+  "issues": [
+    {
+      "ruleId": "schema-organization-incomplete",
+      "category": "schema",
+      "severity": "warning",
+      "url": "https://acmedental.example.com/",
+      "title": "Organization JSON-LD missing sameAs links",
+      "description": "Entity disambiguation properties are incomplete.",
+      "recommendation": "Add sameAs social and directory profiles to Organization JSON-LD."
+    },
+    {
+      "ruleId": "meta-description-short",
+      "category": "technical",
+      "severity": "notice",
+      "url": "https://acmedental.example.com/teeth-whitening",
+      "title": "Meta description under 70 characters",
+      "description": "Short meta descriptions reduce SERP snippet clarity.",
+      "recommendation": "Expand meta description to 120-155 characters."
+    },
+    {
+      "ruleId": "perf-image-dimensions-missing",
+      "category": "performance",
+      "severity": "notice",
+      "url": "https://acmedental.example.com/blog/dental-implants-guide",
+      "title": "Image missing explicit width and height",
+      "description": "Images without intrinsic dimensions can cause CLS.",
+      "recommendation": "Add width and height attributes to hero and inline images."
+    },
+    {
+      "ruleId": "geo-ai-bot-rate-limit",
+      "category": "geo",
+      "severity": "error",
+      "url": "https://acmedental.example.com/robots.txt",
+      "title": "GPTBot blocked by wildcard disallow rule",
+      "description": "robots.txt blocks AI assistant crawlers from /services/.",
+      "recommendation": "Review AI crawler directives if AI citation visibility is desired."
+    }
+  ]
+}

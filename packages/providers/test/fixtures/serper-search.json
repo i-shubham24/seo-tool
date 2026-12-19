@@ -1,0 +1,16 @@
+{
+  "organic": [
+    {
+      "position": 1,
+      "link": "https://acmedental.example.com/services/dental-implants",
+      "title": "Dental Implants Austin | Acme Dental",
+      "snippet": "Trusted dental implant care in Austin."
+    },
+    {
+      "position": 2,
+      "link": "https://competitor-one.example.com/dental-implants-austin",
+      "title": "Affordable Dental Implants | Competitor One",
+      "snippet": "Same-day titanium dental implants."
+    }
+  ]
+}

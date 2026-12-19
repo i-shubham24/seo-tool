@@ -1,0 +1,13 @@
+{
+  "results": [
+    {
+      "url": "https://competitor-one.example.com/dental-implants-austin",
+      "success": true,
+      "metadata": {
+        "title": "Affordable Dental Implants | Competitor One",
+        "description": "Same-day titanium and zirconia dental implants."
+      },
+      "markdown": "# Affordable Dental Implants in Austin\n\n## Cost Breakdown\nSingle implants range from $1,800 to $3,200.\n\n## Procedure Steps\nConsultation, 3D CBCT scan, placement, crown."
+    }
+  ]
+}
