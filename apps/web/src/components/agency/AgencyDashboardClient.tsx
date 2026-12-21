@@ -12,7 +12,9 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
+import { InsightsFeed } from '@/components/insights/InsightsFeed';
 import { AppShell } from '@/components/shell/AppShell';
+import { Select } from '@/components/ui/Select';
 import type { AppRole } from '@seo/db/schema';
 
 export interface ProjectRow {
@@ -368,6 +370,16 @@ export function AgencyDashboardClient({
         </div>
       )}
 
+      <InsightsFeed
+        key={activeOrg.id}
+        endpoint="/api/agency/insights"
+        mode="agency"
+        title="Insights across projects"
+        subtitle={`The most important changes across ${activeOrg.name} projects, from synced data, audits and automations.`}
+        showProjectNames
+        initialLimit={6}
+      />
+
       {/* 2-Column Bento Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Main Center Workspace (~70%) */}
@@ -510,7 +522,7 @@ export function AgencyDashboardClient({
                             <div className="flex items-center gap-2">
                               <Link
                                 href={`/agency/projects/${project.id}`}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#E85D3F] text-white hover:bg-[#D64E31]"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
                               >
                                 <span>Open Dashboard</span>
                                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -545,25 +557,26 @@ export function AgencyDashboardClient({
                   >
                     Project:
                   </label>
-                  <select
+                  <Select
                     id="project-select"
+                    ariaLabel="Project"
                     value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId(e.target.value)}
-                    className="text-xs font-medium bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl px-3 py-1.5"
-                  >
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.normalizedDomain})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSelectedProjectId}
+                    options={projects.map((p) => ({
+                      value: p.id,
+                      label: `${p.name} (${p.normalizedDomain})`,
+                    }))}
+                    size="sm"
+                    className="min-w-[220px] max-w-full"
+                    buttonClassName="font-medium"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Competitors */}
                   <div className="border border-[#E6E8EC] rounded-xl p-4">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-3">
-                      Competitors (Max 5)
+                      Competitors (up to 5)
                     </h3>
                     <form onSubmit={handleAddCompetitor} className="flex gap-2 mb-3">
                       <input
@@ -575,7 +588,7 @@ export function AgencyDashboardClient({
                       />
                       <button
                         type="submit"
-                        className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#E85D3F] text-white cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] cursor-pointer"
                       >
                         Add
                       </button>
@@ -610,7 +623,7 @@ export function AgencyDashboardClient({
                   <div className="border border-[#E6E8EC] rounded-xl p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                        Tracked Keywords (Depth 20)
+                        Tracked keywords (top 20)
                       </h3>
                       {selectedProjectId && (
                         <div className="flex items-center gap-1.5">
@@ -646,7 +659,7 @@ export function AgencyDashboardClient({
                         />
                         <button
                           type="submit"
-                          className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#E85D3F] text-white cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] cursor-pointer"
                         >
                           Import Keywords
                         </button>
@@ -662,7 +675,7 @@ export function AgencyDashboardClient({
                       />
                       <button
                         type="submit"
-                        className="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#E85D3F] text-white cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] cursor-pointer"
                       >
                         Track
                       </button>
@@ -736,11 +749,11 @@ export function AgencyDashboardClient({
 
         {/* Right Rail Bento Cards (~30%) */}
         <div className="xl:col-span-4 space-y-5">
-          {/* API Budget Utilization Card */}
+          {/* API budget Card */}
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold text-[#111827]">
-                API Budget Utilization
+                API budget
               </h2>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[#6B7280]">
                 UTC Month
@@ -808,7 +821,7 @@ export function AgencyDashboardClient({
             <div className="flex items-center gap-2 mb-2">
               <ShieldAlert className="w-4 h-4 text-[#E85D3F]" />
               <h2 className="text-sm font-semibold text-[#111827]">
-                Access &amp; Spend Guardrails
+                Access &amp; spend limits
               </h2>
             </div>
             <p className="text-xs text-[#6B7280] leading-relaxed">
@@ -824,7 +837,7 @@ export function AgencyDashboardClient({
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-md p-6">
             <h3 className="text-base font-semibold mb-4">
-              Create Client Organization
+              New client organization
             </h3>
             <form onSubmit={handleCreateOrg} className="space-y-3">
               <div>
@@ -903,7 +916,7 @@ export function AgencyDashboardClient({
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-md p-6">
             <h3 className="text-base font-semibold mb-4">
-              Add Website Project ({activeOrg.name})
+              New website project ({activeOrg.name})
             </h3>
             <form onSubmit={handleCreateProject} className="space-y-3">
               <div>

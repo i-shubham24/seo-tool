@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  checkSitemapUrlHealth,
   diffSitemapUrls,
   fetchAndDiffSitemap,
+  isBrokenStatus,
   parseSitemapXmlUrls,
+  pickHealthCheckSample,
 } from '../src/free/index.js';
 
 const ORIGINAL_MOCK = process.env.MOCK_FREE_PROVIDERS;
@@ -51,5 +54,47 @@ describe('M9 Sitemap Watcher', () => {
     });
     expect(mocked.totalUrls).toBe(3);
     expect(mocked.addedUrls.length).toBe(2);
+  });
+
+  it('samples added URLs first, then spreads across the rest', () => {
+    const urls = Array.from({ length: 100 }, (_, i) => `https://a.com/p${i}`);
+    const sample = pickHealthCheckSample(urls, ['https://a.com/p99', 'https://a.com/p50'], 10);
+    expect(sample).toHaveLength(10);
+    expect(sample.slice(0, 2)).toEqual(['https://a.com/p99', 'https://a.com/p50']);
+    expect(new Set(sample).size).toBe(10);
+  });
+
+  it('flags 404/410/5xx, falls back to GET on 405, and ignores redirects & network errors', async () => {
+    expect([404, 410, 500, 503].every(isBrokenStatus)).toBe(true);
+    expect([200, 301, 302, 403, 0].some(isBrokenStatus)).toBe(false);
+
+    const calls: string[] = [];
+    const statuses: Record<string, number> = {
+      'https://a.com/ok': 200,
+      'https://a.com/gone': 410,
+      'https://a.com/missing': 404,
+      'https://a.com/moved': 301,
+      'https://a.com/err': 502,
+    };
+    const fetchImpl = async (url: string, init: RequestInit) => {
+      calls.push(`${init.method} ${url}`);
+      if (url === 'https://a.com/head-405') return { status: init.method === 'HEAD' ? 405 : 404 };
+      if (url === 'https://a.com/offline') throw new Error('ECONNRESET');
+      expect(init.redirect).toBe('manual');
+      return { status: statuses[url] ?? 200 };
+    };
+    const broken = await checkSitemapUrlHealth(
+      [...Object.keys(statuses), 'https://a.com/head-405', 'https://a.com/offline', 'http://127.0.0.1/x'],
+      { fetchImpl, concurrency: 3, skipDnsLookup: true }
+    );
+    expect(broken.sort((a, b) => a.url.localeCompare(b.url))).toEqual([
+      { url: 'https://a.com/err', status: 502 },
+      { url: 'https://a.com/gone', status: 410 },
+      { url: 'https://a.com/head-405', status: 404 },
+      { url: 'https://a.com/missing', status: 404 },
+    ]);
+    expect(calls).toContain('GET https://a.com/head-405');
+    // SSRF-blocked URL is never fetched
+    expect(calls.some((c) => c.includes('127.0.0.1'))).toBe(false);
   });
 });

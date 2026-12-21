@@ -120,7 +120,7 @@ export function ShareLinksPanel({ projectId }: { projectId: string }) {
         <div>
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
             <Link2 className="w-4 h-4 text-[#E85D3F]" />
-            Shareable Client Snapshots & Digest Webhook
+            Share links &amp; digest
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
             Generate expiring read-only URLs (no login required) or push a live sprint digest to your configured Slack/Teams webhook.
@@ -154,7 +154,7 @@ export function ShareLinksPanel({ projectId }: { projectId: string }) {
           <button
             type="button"
             onClick={() => void copyUrl()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E85D3F] text-white font-medium cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] font-medium cursor-pointer shrink-0"
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             {copied ? 'Copied' : 'Copy Link'}
@@ -192,7 +192,7 @@ export function ShareLinksPanel({ projectId }: { projectId: string }) {
         <button
           type="submit"
           disabled={creating}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
         >
           <Plus className="w-3.5 h-3.5" />
           {creating ? 'Creating...' : 'Create Share Link'}

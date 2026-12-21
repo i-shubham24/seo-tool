@@ -35,7 +35,7 @@ export async function GET(
         },
       ],
       devices: [],
-      liveSourceNote: 'Synced read-only PostgreSQL snapshot',
+      liveSourceNote: 'Search Console clicks by country, last 28 days.',
     });
   } catch (err) {
     return handleApiError(err);

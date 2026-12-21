@@ -43,6 +43,45 @@ describe('M7 Pro Analytics — Serper SERP features extraction', () => {
     expect(clientOwned.competitorOwnerDomain).toBeNull();
   });
 
+  it('extracts sitelinks and real AI Overview citations, never guessing', () => {
+    const parsed = SerperResponseSchema.parse({
+      organic: [
+        {
+          position: 1,
+          link: 'https://www.aurextruckparts.com.au/',
+          title: 'Aurex',
+          sitelinks: [{ title: 'Brakes', link: 'https://www.aurextruckparts.com.au/brakes' }],
+        },
+        { position: 2, link: 'https://www.maxiparts.com.au/', title: 'MaxiPARTS' },
+      ],
+      aiOverview: {
+        snippet: 'Truck parts can be bought from...',
+        references: [{ link: 'https://shop.aurextruckparts.com.au/guide', title: 'Guide' }],
+      },
+    });
+    const f = extractSerpFeatures(parsed, 'aurextruckparts.com.au');
+    expect(f.hasSitelinks).toBe(true);
+    expect(f.clientHasSitelinks).toBe(true);
+    expect(f.hasAiOverview).toBe(true);
+    expect(f.clientCitedInAiOverview).toBe(true);
+
+    const other = extractSerpFeatures(parsed, 'maxiparts.com.au');
+    expect(other.clientHasSitelinks).toBe(false);
+    expect(other.clientCitedInAiOverview).toBe(false);
+
+    // Answer box + knowledge graph alone must NOT be reported as an AI Overview.
+    const noAio = extractSerpFeatures(
+      SerperResponseSchema.parse({
+        organic: [],
+        answerBox: { snippet: 'x' },
+        knowledgeGraph: { title: 'y' },
+      }),
+      'aurextruckparts.com.au'
+    );
+    expect(noAio.hasAiOverview).toBe(false);
+    expect(noAio.hasSitelinks).toBe(false);
+  });
+
   it('supports MOCK_PAID_PROVIDERS mode without external calls', async () => {
     process.env.MOCK_PAID_PROVIDERS = 'true';
     const res = await searchSerperWithFeatures({

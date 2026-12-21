@@ -30,6 +30,7 @@ interface SitemapSnapshot {
   totalUrls: number;
   addedUrlsJson: string[];
   removedUrlsJson: string[];
+  brokenSampleJson?: Array<{ url: string; status: number }>;
   checkedAt: string;
 }
 
@@ -315,6 +316,7 @@ export function AutomationAndSitemapPanel({
                   <th className="px-3 py-2 font-medium">Total URLs</th>
                   <th className="px-3 py-2 font-medium">Added</th>
                   <th className="px-3 py-2 font-medium">Removed</th>
+                  <th className="px-3 py-2 font-medium">Broken (sample)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -330,11 +332,40 @@ export function AutomationAndSitemapPanel({
                     <td className="px-3 py-2 font-mono text-rose-600 dark:text-rose-400">
                       -{snap.removedUrlsJson?.length ?? 0}
                     </td>
+                    <td
+                      className={`px-3 py-2 font-mono ${
+                        (snap.brokenSampleJson?.length ?? 0) > 0
+                          ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {snap.brokenSampleJson?.length ?? 0}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {(snapshots[0]?.brokenSampleJson?.length ?? 0) > 0 && (
+            <div className="rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-3 space-y-1">
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                Broken URLs listed in the latest sitemap
+              </p>
+              <ul className="space-y-0.5 text-xs">
+                {snapshots[0]!.brokenSampleJson!.slice(0, 10).map((b) => (
+                  <li key={b.url} className="flex items-center gap-2 min-w-0">
+                    <span className="shrink-0 font-mono text-rose-600 dark:text-rose-400">
+                      {b.status}
+                    </span>
+                    <span className="truncate text-slate-700 dark:text-slate-300">{b.url}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Fix or remove these from the sitemap — Google wastes crawl budget on them.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </section>

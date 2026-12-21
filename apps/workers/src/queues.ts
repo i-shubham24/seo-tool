@@ -29,6 +29,9 @@ export const SyncJobPayloadSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('autopilot-weekly'),
   }),
+  z.object({
+    type: z.literal('monday-digest'),
+  }),
 ]);
 
 export type SyncJobPayload = z.infer<typeof SyncJobPayloadSchema>;
@@ -96,6 +99,8 @@ export const ReportJobPayloadSchema = z.object({
   periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   analystNotes: z.string().max(4000).optional(),
   regenerateNarrative: z.boolean().default(true),
+  /** M9: deliver the finished weekly PDF to the org webhook/email (Monday digest). */
+  deliverDigest: z.boolean().default(false),
 });
 
 export type ReportJobPayload = z.infer<typeof ReportJobPayloadSchema>;

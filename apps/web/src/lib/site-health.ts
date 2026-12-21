@@ -313,3 +313,85 @@ export async function loadSiteHealthIssues(
     }
   );
 }
+
+export interface SiteHealthFix {
+  ruleId: string;
+  severity: 'critical' | 'warning' | 'info';
+  category: string;
+  title: string;
+  description: string | null;
+  recommendation: string | null;
+  affectedPages: number;
+  newPages: number;
+  sampleUrls: string[];
+}
+
+export interface SiteHealthFixesResponse {
+  auditRunId: string | null;
+  fixes: SiteHealthFix[];
+}
+
+const SEVERITY_ORDER: Record<string, number> = { critical: 0, warning: 1, info: 2 };
+
+/**
+ * One row per distinct problem (rule + check) in the latest completed audit, with the
+ * crawler's recommended solution and the affected pages. This is the actionable view;
+ * loadSiteHealthIssues stays as the per-page detail list.
+ */
+export async function loadSiteHealthFixes(
+  ctx: SessionContext,
+  projectId: string,
+  opts: { auditRunId?: string; sampleSize?: number } = {}
+): Promise<SiteHealthFixesResponse> {
+  return withTenantContext(
+    { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
+    async (tx) => {
+      const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId));
+      if (!project) throw new AuthError(404, 'Project not found');
+
+      let runId = opts.auditRunId ?? null;
+      if (!runId) {
+        const [latest] = await tx
+          .select({ id: auditRuns.id })
+          .from(auditRuns)
+          .where(and(eq(auditRuns.projectId, projectId), eq(auditRuns.status, 'completed')))
+          .orderBy(desc(auditRuns.completedAt), desc(auditRuns.createdAt))
+          .limit(1);
+        runId = latest?.id ?? null;
+      }
+      if (!runId) return { auditRunId: null, fixes: [] };
+
+      const sample = opts.sampleSize ?? 25;
+      const rows = await tx
+        .select({
+          ruleId: auditIssues.ruleId,
+          severity: sql<string>`(array_agg(${auditIssues.severity} ORDER BY CASE ${auditIssues.severity} WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END))[1]`,
+          category: sql<string>`min(${auditIssues.category})`,
+          title: sql<string>`min(${auditIssues.title})`,
+          description: sql<string | null>`max(${auditIssues.description})`,
+          recommendation: sql<string | null>`max(${auditIssues.recommendation})`,
+          affectedPages: sql<number>`count(DISTINCT ${auditIssues.url})::int`,
+          newPages: sql<number>`count(DISTINCT ${auditIssues.url}) FILTER (WHERE ${auditIssues.diffStatus} = 'new')::int`,
+          sampleUrls: sql<string[]>`(array_agg(DISTINCT ${auditIssues.url}))[1:${sql.raw(String(sample))}]`,
+        })
+        .from(auditIssues)
+        .where(and(eq(auditIssues.projectId, projectId), eq(auditIssues.auditRunId, runId)))
+        .groupBy(auditIssues.ruleId);
+
+      const fixes: SiteHealthFix[] = rows
+        .map((r) => ({
+          ...r,
+          severity: (['critical', 'warning', 'info'].includes(r.severity) ? r.severity : 'info') as SiteHealthFix['severity'],
+          affectedPages: Number(r.affectedPages),
+          newPages: Number(r.newPages),
+          sampleUrls: r.sampleUrls ?? [],
+        }))
+        .sort(
+          (a, b) =>
+            (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3) ||
+            b.affectedPages - a.affectedPages
+        );
+      return { auditRunId: runId, fixes };
+    }
+  );
+}

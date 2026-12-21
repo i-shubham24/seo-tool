@@ -61,7 +61,7 @@ export function GrowthPlaybookPanel({
           <Layers className="w-4 h-4 text-[#E85D3F]" />
           <div>
             <h2 className="text-sm font-semibold text-[#111827]">
-              Technical &amp; On-Page Generators
+              On-page generators
             </h2>
             <p className="text-[11px] text-[#6B7280]">
               Schema.org JSON-LD · Internal Link Map · Programmatic Page Templates

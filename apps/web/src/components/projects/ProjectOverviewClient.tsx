@@ -13,7 +13,10 @@ import {
   RefreshCw,
   TrendingDown,
 } from 'lucide-react';
+import { ProjectHeader } from '@/components/shell/ProjectHeader';
+import { InsightsFeed } from '@/components/insights/InsightsFeed';
 import { AppShell } from '@/components/shell/AppShell';
+import { Select } from '@/components/ui/Select';
 import { WeeklyRoadmapPanel } from '@/components/portal/WeeklyRoadmapPanel';
 import { ChartAnnotationsPanel } from '@/components/projects/ChartAnnotationsPanel';
 import { ProjectAnalyticsCharts } from '@/components/analytics/ProjectAnalyticsCharts';
@@ -346,95 +349,13 @@ export function ProjectOverviewClient({
       onSearchChange={setSearch}
     >
       {/* Breadcrumb & Quick Sync Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={mode === 'agency' ? '/agency' : '/portal'}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB]"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back
-          </Link>
-          <div>
-            <h1 className="text-base font-semibold text-[#111827]">
-              {data.project.name}
-            </h1>
-            <p className="text-xs text-[#6B7280]">{data.project.domain}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
-            <Link
-              href={
-                mode === 'agency'
-                  ? `/agency/projects/${data.project.id}`
-                  : `/portal/projects/${data.project.id}`
-              }
-              className="px-3 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] font-medium whitespace-nowrap"
-            >
-              Overview
-            </Link>
-            <Link
-              href={
-                mode === 'agency'
-                  ? `/agency/projects/${data.project.id}/health`
-                  : `/portal/projects/${data.project.id}/health`
-              }
-              className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              Site Health
-            </Link>
-            {mode === 'agency' ? (
-              <>
-                <Link
-                  href={`/agency/projects/${data.project.id}/competitors`}
-                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Competitors & Gap
-                </Link>
-                <Link
-                  href={`/agency/projects/${data.project.id}/action-plan`}
-                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Action Plan
-                </Link>
-                <Link
-                  href={`/agency/projects/${data.project.id}/backlinks`}
-                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Backlinks
-                </Link>
-                <Link
-                  href={`/agency/projects/${data.project.id}/geo`}
-                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  AI Visibility
-                </Link>
-                <Link
-                  href={`/agency/projects/${data.project.id}/briefs`}
-                  className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Content Briefs
-                </Link>
-                <Link
-                  href={`/agency/projects/${data.project.id}/reports`}
-                  className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Reports
-                </Link>
-              </>
-            ) : (
-              <Link
-                href={`/portal/projects/${data.project.id}/reports`}
-                className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-              >
-                Reports
-              </Link>
-            )}
-          </div>
-
-          {mode === 'agency' && (
+      <ProjectHeader
+        mode={mode}
+        projectId={data.project.id}
+        projectName={data.project.name}
+        domain={data.project.domain}
+        actions={
+          mode === 'agency' ? (
             <button
               type="button"
               disabled={syncing}
@@ -443,17 +364,28 @@ export function ProjectOverviewClient({
               style={{ backgroundColor: accent }}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              <span>{syncing ? 'Queueing...' : 'Sync Data'}</span>
+              <span>{syncing ? 'Syncing…' : 'Sync data'}</span>
             </button>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {syncStatus && (
         <div className="mb-4 px-4 py-2.5 rounded-xl bg-white border border-[#E6E8EC] text-xs text-[#374151]">
           {syncStatus}
         </div>
       )}
+
+      <InsightsFeed
+        endpoint={`/api/${mode}/projects/${data.project.id}/insights`}
+        mode={mode}
+        projectId={data.project.id}
+        subtitle={
+          mode === 'agency'
+            ? 'What changed recently and what needs attention, from synced data, audits and automations.'
+            : 'The most important changes on your website recently.'
+        }
+      />
 
       <WeeklyRoadmapPanel projectId={data.project.id} mode={mode} />
 
@@ -496,9 +428,23 @@ export function ProjectOverviewClient({
             <span className="text-xl font-semibold">
               {data.kpis.avgPosition28d || '—'}
             </span>
-            <span className="text-[11px] text-[#6B7280]">
-              prev {data.kpis.prevAvgPosition28d || '—'}
-            </span>
+            {data.kpis.avgPosition28d && data.kpis.prevAvgPosition28d ? (
+              <span
+                title={`Previous 28 days: ${data.kpis.prevAvgPosition28d}`}
+                className={`text-[11px] px-1.5 py-0.5 rounded-full tabular-nums ${
+                  Number(data.kpis.avgPosition28d) <= Number(data.kpis.prevAvgPosition28d)
+                    ? 'bg-[#ECFDF5] text-[#059669]'
+                    : 'bg-[#FFF4ED] text-[#C2410C]'
+                }`}
+              >
+                {Number(data.kpis.avgPosition28d) <= Number(data.kpis.prevAvgPosition28d) ? '▲' : '▼'}{' '}
+                {Math.abs(
+                  Number(data.kpis.avgPosition28d) - Number(data.kpis.prevAvgPosition28d)
+                ).toFixed(1)}
+              </span>
+            ) : (
+              <span className="text-[11px] text-[#6B7280]">no prior data</span>
+            )}
           </div>
         </div>
         <div>
@@ -599,7 +545,7 @@ export function ProjectOverviewClient({
                   <button
                     type="button"
                     onClick={() => setShowCtrModal(true)}
-                    className="px-2.5 py-1 rounded-lg bg-[#E85D3F] text-white text-[11px] font-medium cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-[11px] font-medium cursor-pointer"
                   >
                     CTR Optimizer
                   </button>
@@ -808,7 +754,7 @@ export function ProjectOverviewClient({
                                       setRefreshingDecayPage(null);
                                     }
                                   }}
-                                  className="px-3 py-1.5 rounded-lg bg-[#E85D3F] text-white text-[11px] font-medium cursor-pointer disabled:opacity-60"
+                                  className="px-3 py-1.5 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-[11px] font-medium cursor-pointer disabled:opacity-60"
                                 >
                                   {refreshingDecayPage === item.page
                                     ? 'Analyzing...'
@@ -861,21 +807,21 @@ export function ProjectOverviewClient({
                       <label className="block text-[11px] font-medium text-[#6B7280] mb-1">
                         Google Connection
                       </label>
-                      <select
+                      <Select
+                        ariaLabel="Google Connection"
                         value={googleSharedId}
-                        onChange={(e) => setGoogleSharedId(e.target.value)}
-                        className="w-full px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
-                      >
-                        <option value="">None / Use per-project override</option>
-                        {(data.sharedAgencyIntegrations ?? [])
-                          .filter((i) => i.provider === 'google')
-                          .map((i) => (
-                            <option key={i.id} value={i.id}>
-                              {i.accountLabel}
-                              {i.accountEmail ? ` (${i.accountEmail})` : ''} [{i.status}]
-                            </option>
-                          ))}
-                      </select>
+                        onChange={setGoogleSharedId}
+                        options={[
+                          { value: '', label: 'None / Use per-project override' },
+                          ...(data.sharedAgencyIntegrations ?? [])
+                            .filter((i) => i.provider === 'google')
+                            .map((i) => ({
+                              value: i.id,
+                              label: `${i.accountLabel}${i.accountEmail ? ` (${i.accountEmail})` : ''} [${i.status}]`,
+                            })),
+                        ]}
+                        className="w-full"
+                      />
                     </div>
 
                     <div>
@@ -883,18 +829,17 @@ export function ProjectOverviewClient({
                         GSC Property URI
                       </label>
                       {gscSitesList.length > 0 && (
-                        <select
+                        <Select
+                          ariaLabel="GSC property"
                           value={gscUriInput}
-                          onChange={(e) => setGscUriInput(e.target.value)}
-                          className="w-full px-3 py-2 text-xs bg-white border border-[#E6E8EC] rounded-xl mb-1.5"
-                        >
-                          <option value="">Select GSC property...</option>
-                          {gscSitesList.map((s) => (
-                            <option key={s.siteUrl} value={s.siteUrl}>
-                              {s.siteUrl}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setGscUriInput}
+                          options={[
+                            { value: '', label: 'Select GSC property...' },
+                            ...gscSitesList.map((s) => ({ value: s.siteUrl, label: s.siteUrl })),
+                          ]}
+                          placeholder="Custom value (typed below)"
+                          className="w-full mb-1.5"
+                        />
                       )}
                       <input
                         type="text"
@@ -910,18 +855,20 @@ export function ProjectOverviewClient({
                         GA4 Property ID
                       </label>
                       {ga4PropsList.length > 0 && (
-                        <select
+                        <Select
+                          ariaLabel="GA4 property"
                           value={ga4PropInput}
-                          onChange={(e) => setGa4PropInput(e.target.value)}
-                          className="w-full px-3 py-2 text-xs bg-white border border-[#E6E8EC] rounded-xl mb-1.5"
-                        >
-                          <option value="">Select GA4 property...</option>
-                          {ga4PropsList.map((p) => (
-                            <option key={p.propertyId} value={p.propertyId}>
-                              {p.displayName} ({p.propertyId})
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setGa4PropInput}
+                          options={[
+                            { value: '', label: 'Select GA4 property...' },
+                            ...ga4PropsList.map((p) => ({
+                              value: p.propertyId,
+                              label: `${p.displayName} (${p.propertyId})`,
+                            })),
+                          ]}
+                          placeholder="Custom value (typed below)"
+                          className="w-full mb-1.5"
+                        />
                       )}
                       <input
                         type="text"
@@ -945,20 +892,18 @@ export function ProjectOverviewClient({
                       <label className="block text-[11px] font-medium text-[#6B7280] mb-1">
                         Bing Connection
                       </label>
-                      <select
+                      <Select
+                        ariaLabel="Bing Connection"
                         value={bingSharedId}
-                        onChange={(e) => setBingSharedId(e.target.value)}
-                        className="w-full px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
-                      >
-                        <option value="">None / Use per-project override</option>
-                        {(data.sharedAgencyIntegrations ?? [])
-                          .filter((i) => i.provider === 'bing')
-                          .map((i) => (
-                            <option key={i.id} value={i.id}>
-                              {i.accountLabel} [{i.status}]
-                            </option>
-                          ))}
-                      </select>
+                        onChange={setBingSharedId}
+                        options={[
+                          { value: '', label: 'None / Use per-project override' },
+                          ...(data.sharedAgencyIntegrations ?? [])
+                            .filter((i) => i.provider === 'bing')
+                            .map((i) => ({ value: i.id, label: `${i.accountLabel} [${i.status}]` })),
+                        ]}
+                        className="w-full"
+                      />
                     </div>
 
                     <div>
@@ -966,18 +911,17 @@ export function ProjectOverviewClient({
                         Bing Verified Site URL
                       </label>
                       {bingSitesList.length > 0 && (
-                        <select
+                        <Select
+                          ariaLabel="Bing site"
                           value={bingSiteInput}
-                          onChange={(e) => setBingSiteInput(e.target.value)}
-                          className="w-full px-3 py-2 text-xs bg-white border border-[#E6E8EC] rounded-xl mb-1.5"
-                        >
-                          <option value="">Select Bing site...</option>
-                          {bingSitesList.map((s) => (
-                            <option key={s.url} value={s.url}>
-                              {s.url}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setBingSiteInput}
+                          options={[
+                            { value: '', label: 'Select Bing site...' },
+                            ...bingSitesList.map((s) => ({ value: s.url, label: s.url })),
+                          ]}
+                          placeholder="Custom value (typed below)"
+                          className="w-full mb-1.5"
+                        />
                       )}
                       <input
                         type="text"
@@ -992,10 +936,9 @@ export function ProjectOverviewClient({
                   <button
                     type="submit"
                     disabled={savingBinding}
-                    className="px-4 py-2 rounded-xl text-xs font-medium text-white cursor-pointer disabled:opacity-60"
-                    style={{ backgroundColor: accent }}
+                    className="px-4 py-2 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] cursor-pointer disabled:opacity-60"
                   >
-                    {savingBinding ? 'Saving Binding...' : 'Save Shared Integration Binding'}
+                    {savingBinding ? 'Saving…' : 'Save data sources'}
                   </button>
                 </form>
 
@@ -1041,22 +984,24 @@ export function ProjectOverviewClient({
                           Save Dedicated Encrypted Credential (AES-256-GCM)
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <select
+                          <Select
+                            ariaLabel="Integration provider"
                             value={providerInput}
-                            onChange={(e) =>
+                            onChange={(v) =>
                               setProviderInput(
-                                e.target.value as
+                                v as
                                   | 'google_gsc'
                                   | 'google_ga4'
                                   | 'bing_webmaster'
                               )
                             }
-                            className="px-3 py-2 text-xs bg-white border border-[#E6E8EC] rounded-xl"
-                          >
-                            <option value="google_gsc">Google Search Console</option>
-                            <option value="google_ga4">Google Analytics 4</option>
-                            <option value="bing_webmaster">Bing Webmaster</option>
-                          </select>
+                            options={[
+                              { value: 'google_gsc', label: 'Google Search Console' },
+                              { value: 'google_ga4', label: 'Google Analytics 4' },
+                              { value: 'bing_webmaster', label: 'Bing Webmaster' },
+                            ]}
+                            className="w-full"
+                          />
                           <input
                             required
                             value={propertyInput}
@@ -1076,10 +1021,9 @@ export function ProjectOverviewClient({
                         <button
                           type="submit"
                           disabled={savingInt}
-                          className="px-4 py-2 rounded-xl text-xs font-medium text-white cursor-pointer"
-                          style={{ backgroundColor: accent }}
+                          className="px-4 py-2 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] cursor-pointer disabled:opacity-60"
                         >
-                          {savingInt ? 'Encrypting...' : 'Save Encrypted Credential'}
+                          {savingInt ? 'Saving…' : 'Save credential'}
                         </button>
                       </form>
                     </div>
@@ -1112,7 +1056,7 @@ export function ProjectOverviewClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold text-[#111827]">
-                Domain Authority (OpenPageRank)
+                Domain authority
               </h2>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669]">
                 {mode === 'agency' ? '$0 Bulk API' : 'Authority Benchmark'}
@@ -1203,7 +1147,7 @@ export function ProjectOverviewClient({
               <div className="flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-[#4F7CAC]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
-                  Bing Backlink Snapshot
+                  Bing backlinks
                 </h2>
               </div>
               <span className="text-[11px] text-[#6B7280] tabular-nums">

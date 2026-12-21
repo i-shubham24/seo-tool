@@ -108,14 +108,14 @@ export function SiteHealthAiPanels({
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mt-5">
-      {/* AI Technical Fix Prioritizer */}
+      {/* Fix prioritizer */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
             <Wrench className="w-4 h-4 text-[#E85D3F]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                AI Technical Fix Prioritizer
+                Fix prioritizer
               </h2>
               <p className="text-[11px] text-[#6B7280]">
                 Clusters technical audit issues &amp; CWV into engineering tickets
@@ -127,7 +127,7 @@ export function SiteHealthAiPanels({
             type="button"
             disabled={fixLoading || !hasCompletedAudit}
             onClick={runTechnicalFixes}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             {fixLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -222,7 +222,7 @@ export function SiteHealthAiPanels({
             <Globe className="w-4 h-4 text-[#4F7CAC]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                GEO &amp; Answer-Engine Audit
+                AI search readiness
               </h2>
               <p className="text-[11px] text-[#6B7280]">
                 Evaluates llms.txt, entity schema & LLM answer-engine readiness
@@ -300,7 +300,7 @@ export function SiteHealthAiPanels({
 
             <div>
               <h3 className="text-xs font-semibold text-[#111827] mb-1.5">
-                Priority GEO Action Plan ({geoData.output.actionPlan.length})
+                AI search action plan ({geoData.output.actionPlan.length})
               </h3>
               <ul className="space-y-2">
                 {geoData.output.actionPlan.map((item, idx) => (

@@ -48,6 +48,9 @@ export interface ProAnalyticsData {
     hasPaa: boolean;
     hasLocalPack: boolean;
     hasAiOverview: boolean;
+    hasSitelinks: boolean;
+    clientHasSitelinks: boolean;
+    clientCitedInAiOverview: boolean;
     clientOwnsSnippet: boolean;
     competitorOwnerDomain: string | null;
     paaQuestions: string[];
@@ -205,6 +208,9 @@ export async function loadProAnalytics(
           hasPaa: r.hasPaa,
           hasLocalPack: r.hasLocalPack,
           hasAiOverview: r.hasAiOverview,
+          hasSitelinks: r.hasSitelinks,
+          clientHasSitelinks: r.clientHasSitelinks,
+          clientCitedInAiOverview: r.clientCitedInAiOverview,
           clientOwnsSnippet: r.clientOwnsSnippet,
           competitorOwnerDomain: r.competitorOwnerDomain,
           paaQuestions: Array.isArray(r.paaQuestionsJson)

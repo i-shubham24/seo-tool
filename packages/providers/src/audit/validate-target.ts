@@ -37,6 +37,29 @@ function ipv4ToInt(ip: string): number {
   );
 }
 
+/** Expands an IPv6 string (incl. trailing dotted IPv4 and zone ids) to 8 hextets. */
+export function expandIpv6(ip: string): number[] | null {
+  let addr = ip.split('%')[0]!.toLowerCase();
+  const v4 = addr.match(/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const o = v4.slice(1).map(Number);
+    if (o.some((n) => n > 255)) return null;
+    addr =
+      addr.slice(0, v4.index) +
+      `${((o[0]! << 8) | o[1]!).toString(16)}:${((o[2]! << 8) | o[3]!).toString(16)}`;
+  }
+  const halves = addr.split('::');
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0 || (halves.length === 1 && head.length !== 8)) return null;
+  const parts = [...head, ...Array(fill).fill('0'), ...tail];
+  if (parts.length !== 8) return null;
+  const nums = parts.map((p) => (/^[0-9a-f]{1,4}$/.test(p) ? parseInt(p, 16) : NaN));
+  return nums.some(Number.isNaN) ? null : nums;
+}
+
 function inCidr(ipInt: number, baseIp: string, prefixLen: number): boolean {
   const mask = prefixLen === 0 ? 0 : (~0 << (32 - prefixLen)) >>> 0;
   return (ipInt & mask) === (ipv4ToInt(baseIp) & mask);
@@ -63,22 +86,29 @@ export function isPrivateOrReservedIp(ip: string): boolean {
   }
 
   if (net.isIPv6(clean)) {
-    if (clean === '::' || clean === '::1') return true;
-    if (clean.startsWith('::ffff:')) {
-      return isPrivateOrReservedIp(clean.slice('::ffff:'.length));
-    }
-    // fc00::/7 Unique local, fe80::/10 Link-local, ff00::/8 Multicast
-    if (
-      clean.startsWith('fc') ||
-      clean.startsWith('fd') ||
-      clean.startsWith('fe8') ||
-      clean.startsWith('fe9') ||
-      clean.startsWith('fea') ||
-      clean.startsWith('feb') ||
-      clean.startsWith('ff')
-    ) {
+    const h = expandIpv6(clean);
+    if (!h) return true;
+    const embeddedV4 = (hi: number, lo: number) =>
+      `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+
+    // :: and ::1, and anything else in ::/8 except IPv4-mapped
+    if (h.slice(0, 5).every((x) => x === 0)) {
+      if (h[5] === 0xffff) return isPrivateOrReservedIp(embeddedV4(h[6]!, h[7]!)); // ::ffff:a.b.c.d
       return true;
     }
+    // NAT64 well-known prefix 64:ff9b::/96 — judge by the embedded IPv4 (RFC 6052)
+    if (h[0] === 0x64 && h[1] === 0xff9b && h.slice(2, 6).every((x) => x === 0)) {
+      return isPrivateOrReservedIp(embeddedV4(h[6]!, h[7]!));
+    }
+    // 6to4 2002::/16 — embedded IPv4 in hextets 1-2
+    if (h[0] === 0x2002) return isPrivateOrReservedIp(embeddedV4(h[1]!, h[2]!));
+    // Teredo 2001::/32 and documentation 2001:db8::/32
+    if (h[0] === 0x2001 && (h[1] === 0x0000 || h[1] === 0x0db8)) return true;
+    // Global unicast 2000::/3 is public
+    if ((h[0]! & 0xe000) === 0x2000) return false;
+    // Everything else: fc00::/7 ULA, fe80::/10 link-local, ff00::/8 multicast,
+    // 64:ff9b:1::/48 local NAT64, and unassigned space.
+    return true;
   }
 
   return true;

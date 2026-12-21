@@ -105,7 +105,7 @@ export function PortalDashboardClient({
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-2">
             <span className="text-xl font-semibold whitespace-nowrap">Read-Only</span>
-            <span className="text-[11px] text-[#6B7280] whitespace-nowrap">RLS Isolated</span>
+            <span className="text-[11px] text-[#6B7280] whitespace-nowrap">Private</span>
           </div>
         </div>
       </div>
@@ -116,7 +116,7 @@ export function PortalDashboardClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
               <h2 className="text-sm font-semibold text-[#111827]">
-                Assigned Website Properties
+                Your websites
               </h2>
               <span className="text-xs text-[#6B7280]">
                 {filteredProjects.length} active
@@ -174,7 +174,7 @@ export function PortalDashboardClient({
             <div className="flex items-center gap-2 mb-3">
               <FileText className="w-4 h-4" style={{ color: primaryColor }} />
               <h2 className="text-sm font-semibold text-[#111827]">
-                Published Progress Reports
+                Published reports
               </h2>
             </div>
 
@@ -228,7 +228,7 @@ export function PortalDashboardClient({
             <div className="flex items-center gap-2 mb-2">
               <ShieldCheck className="w-4 h-4" style={{ color: primaryColor }} />
               <h2 className="text-sm font-semibold text-[#111827]">
-                White-Label Client Portal
+                About this portal
               </h2>
             </div>
             <p className="text-xs text-[#6B7280] leading-relaxed">

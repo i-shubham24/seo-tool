@@ -159,7 +159,7 @@ export function ProAnalyticsPanel({
               <button
                 type="submit"
                 disabled={savingRev}
-                className="px-3 py-1.5 rounded-lg bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+                className="px-3 py-1.5 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
               >
                 {savingRev ? '...' : 'Save'}
               </button>
@@ -230,7 +230,7 @@ export function ProAnalyticsPanel({
               <button
                 type="submit"
                 disabled={checkingSerp}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
               >
                 <Search className="w-3 h-3" />
                 {checkingSerp ? '...' : 'Scan'}
@@ -240,7 +240,7 @@ export function ProAnalyticsPanel({
 
           {data.serpFeatures.length === 0 ? (
             <p className="text-xs text-[#6B7280]">
-              Scan a keyword to detect Featured Snippets, PAA, and Local Pack ownership.
+              Scan a keyword to detect Featured Snippets, PAA, Local Pack, AI Overview and sitelinks.
             </p>
           ) : (
             <div className="space-y-1.5 max-h-36 overflow-y-auto text-xs">
@@ -270,6 +270,28 @@ export function ProAnalyticsPanel({
                     {f.hasLocalPack && (
                       <span className="px-1.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151]">
                         Map Pack
+                      </span>
+                    )}
+                    {f.hasAiOverview && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full ${
+                          f.clientCitedInAiOverview
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-[#F5F3FF] text-[#6D28D9]'
+                        }`}
+                      >
+                        {f.clientCitedInAiOverview ? 'AI Overview (Cited)' : 'AI Overview'}
+                      </span>
+                    )}
+                    {f.hasSitelinks && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full ${
+                          f.clientHasSitelinks
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-[#F3F4F6] text-[#374151]'
+                        }`}
+                      >
+                        {f.clientHasSitelinks ? 'Sitelinks (Us)' : 'Sitelinks'}
                       </span>
                     )}
                   </div>

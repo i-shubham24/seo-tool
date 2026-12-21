@@ -312,7 +312,7 @@ export default async function SharedSnapshotPage({
 
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
             <h2 className="text-sm font-semibold">
-              Planned Next Week ({nextWeek.length})
+              Planned next week ({nextWeek.length})
             </h2>
             {nextWeek.length === 0 ? (
               <p className="text-xs text-[#6B7280]">

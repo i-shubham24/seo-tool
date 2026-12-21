@@ -9,7 +9,13 @@ export const SitemapDiffResultSchema = z.object({
   urls: z.array(z.string().url()),
   addedUrls: z.array(z.string().url()),
   removedUrls: z.array(z.string().url()),
+  brokenSample: z
+    .array(z.object({ url: z.string().url(), status: z.number().int().nonnegative() }))
+    .default([]),
+  checkedSampleSize: z.number().int().nonnegative().default(0),
 });
+
+export type BrokenSitemapUrl = { url: string; status: number };
 
 export type SitemapDiffResult = z.infer<typeof SitemapDiffResultSchema>;
 
@@ -76,7 +82,99 @@ export function diffSitemapUrls(
     urls: currentUrls.slice(0, 5000),
     addedUrls,
     removedUrls,
+    brokenSample: [],
+    checkedSampleSize: 0,
   });
+}
+
+/** Picks the URLs to health-check: newly added first, then an even spread of the rest. */
+export function pickHealthCheckSample(
+  urls: string[],
+  addedUrls: string[],
+  sampleSize = 25
+): string[] {
+  const picked: string[] = [];
+  const seen = new Set<string>();
+  const push = (u: string) => {
+    if (picked.length < sampleSize && !seen.has(u)) {
+      seen.add(u);
+      picked.push(u);
+    }
+  };
+  addedUrls.forEach(push);
+  const rest = urls.filter((u) => !seen.has(u));
+  const remaining = sampleSize - picked.length;
+  if (remaining > 0 && rest.length > 0) {
+    const step = Math.max(1, rest.length / remaining);
+    for (let i = 0; i < rest.length && picked.length < sampleSize; i += step) {
+      push(rest[Math.floor(i)]!);
+    }
+  }
+  return picked;
+}
+
+/** A URL listed in a sitemap is "broken" when it returns 404/410 or any 5xx. */
+export function isBrokenStatus(status: number): boolean {
+  return status === 404 || status === 410 || status >= 500;
+}
+
+type FetchLike = (url: string, init: RequestInit) => Promise<{ status: number }>;
+
+/**
+ * SSRF-safe HEAD check (falls back to GET when HEAD is not allowed) with a
+ * concurrency limit. Redirects are NOT followed (a 3xx is not "broken" and
+ * following could bounce to an internal host). Network errors are reported as status 0
+ * but not counted as broken.
+ */
+export async function checkSitemapUrlHealth(
+  urls: string[],
+  opts: { concurrency?: number; timeoutMs?: number; fetchImpl?: FetchLike; skipDnsLookup?: boolean } = {}
+): Promise<BrokenSitemapUrl[]> {
+  const concurrency = Math.max(1, opts.concurrency ?? 5);
+  const timeoutMs = opts.timeoutMs ?? 8_000;
+  const doFetch: FetchLike = opts.fetchImpl ?? ((u, init) => fetch(u, init));
+  const broken: BrokenSitemapUrl[] = [];
+
+  const probe = async (url: string): Promise<number> => {
+    try {
+      await validateHttpTargetUrl(url, opts.skipDnsLookup ? { skipDnsLookup: true } : {});
+    } catch {
+      return 0;
+    }
+    const once = async (method: 'HEAD' | 'GET') => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await doFetch(url, {
+          method,
+          redirect: 'manual',
+          signal: controller.signal,
+          headers: { 'User-Agent': 'AssignXpertsSitemapWatcher/1.0' },
+        });
+        return res.status;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    try {
+      const status = await once('HEAD');
+      if (status === 405 || status === 501 || status === 403) return await once('GET');
+      return status;
+    } catch {
+      return 0;
+    }
+  };
+
+  let next = 0;
+  const workers = Array.from({ length: Math.min(concurrency, urls.length) }, async () => {
+    while (next < urls.length) {
+      const url = urls[next++]!;
+      const status = await probe(url);
+      if (isBrokenStatus(status)) broken.push({ url, status });
+    }
+  });
+  await Promise.all(workers);
+  return broken;
 }
 
 /**
@@ -86,10 +184,17 @@ export function diffSitemapUrls(
 export async function fetchAndDiffSitemap(params: {
   sitemapUrl: string;
   previousUrls?: string[];
+  /** URLs to HEAD-check for 404/410/5xx (added first). 0 disables. Default 25. */
+  healthCheckSample?: number;
 }): Promise<SitemapDiffResult> {
-  const safeUrl = await validateHttpTargetUrl(params.sitemapUrl);
+  const mockMode = process.env.MOCK_FREE_PROVIDERS === 'true';
+  // Mock mode must be fully offline: keep the syntactic SSRF checks, skip DNS.
+  const safeUrl = await validateHttpTargetUrl(
+    params.sitemapUrl,
+    mockMode ? { skipDnsLookup: true } : {}
+  );
 
-  if (process.env.MOCK_FREE_PROVIDERS === 'true') {
+  if (mockMode) {
     const origin = new URL(safeUrl).origin;
     const mockUrls = [
       `${origin}/`,
@@ -132,5 +237,9 @@ export async function fetchAndDiffSitemap(params: {
   }
 
   const uniqueUrls = [...new Set(collected)].slice(0, 5000);
-  return diffSitemapUrls(safeUrl, uniqueUrls, params.previousUrls ?? []);
+  const diff = diffSitemapUrls(safeUrl, uniqueUrls, params.previousUrls ?? []);
+  if (params.healthCheckSample === 0) return diff;
+  const sample = pickHealthCheckSample(diff.urls, diff.addedUrls, params.healthCheckSample ?? 25);
+  const brokenSample = await checkSitemapUrlHealth(sample, { concurrency: 5 });
+  return { ...diff, brokenSample, checkedSampleSize: sample.length };
 }

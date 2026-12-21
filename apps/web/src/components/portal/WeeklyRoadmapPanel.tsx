@@ -20,6 +20,13 @@ interface WeeklyTaskItem {
   targetUrl: string | null;
   targetKeyword: string | null;
   approvalStatus?: 'pending' | 'approved' | 'changes_requested';
+  /** Exact on-page changes that will be published to the CMS once approved. */
+  publishPayloadJson?: {
+    targetUrl: string;
+    seoTitle?: string;
+    metaDescription?: string;
+    jsonLd?: string;
+  } | null;
 }
 
 interface TaskCommentRow {
@@ -190,6 +197,33 @@ export function WeeklyRoadmapPanel({
           </div>
         </div>
 
+        {t.publishPayloadJson && (
+          <div className="rounded-lg bg-[#FAFAFB] border border-[#E6E8EC] p-2.5 text-[11px] space-y-1.5">
+            <div className="font-medium text-[#111827]">
+              Proposed change to{' '}
+              <span className="font-normal text-[#6B7280] break-all">{t.publishPayloadJson.targetUrl}</span>
+            </div>
+            {t.publishPayloadJson.seoTitle && (
+              <div>
+                <span className="text-[#6B7280]">Title tag: </span>
+                <span className="text-[#111827]">{t.publishPayloadJson.seoTitle}</span>
+              </div>
+            )}
+            {t.publishPayloadJson.metaDescription && (
+              <div>
+                <span className="text-[#6B7280]">Meta description: </span>
+                <span className="text-[#111827]">{t.publishPayloadJson.metaDescription}</span>
+              </div>
+            )}
+            {t.publishPayloadJson.jsonLd && (
+              <div className="text-[#6B7280]">Includes structured data (JSON-LD).</div>
+            )}
+            <div className="text-[#9CA3AF]">
+              Approving lets your SEO team publish exactly this change to your website.
+            </div>
+          </div>
+        )}
+
         {canAct && t.status !== 'done' && (
           <div className="flex items-center gap-1.5">
             <button
@@ -248,7 +282,7 @@ export function WeeklyRoadmapPanel({
                 <button
                   type="submit"
                   disabled={busyTaskId === t.id}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E85D3F] text-white text-[11px] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-[11px] font-medium cursor-pointer"
                 >
                   <Send className="w-3 h-3" />
                 </button>
@@ -266,10 +300,10 @@ export function WeeklyRoadmapPanel({
         <div>
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
             <CalendarDays className="w-4 h-4 text-[#E85D3F]" />
-            <span>Live Weekly Progress (Last 7 Days vs Previous 7 Days)</span>
+            <span>This week vs. last week</span>
           </h2>
           <p className="text-[11px] text-[#6B7280] mt-0.5">
-            Real-time synced Search Console &amp; GA4 pulse paired with work completed this week, next week&apos;s plan, and client approvals.
+            Last 7 days compared with the 7 days before, plus this week&apos;s completed and planned work.
           </p>
         </div>
         <Link
@@ -281,7 +315,7 @@ export function WeeklyRoadmapPanel({
           className="text-xs font-medium text-[#E85D3F] hover:underline"
         >
           {mode === 'agency'
-            ? 'Manage Weekly Sprint & Battlecards →'
+            ? 'Open action plan →'
             : 'View All Reports →'}
         </Link>
       </div>
@@ -328,12 +362,12 @@ export function WeeklyRoadmapPanel({
         </div>
       </div>
 
-      {/* Done This Week / Next Week */}
+      {/* Done this week / Next Week */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div className="p-3.5 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-2">
           <h3 className="font-semibold text-[#111827] flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
-            <span>Done This Week ({data.doneThisWeek.length})</span>
+            <span>Done this week ({data.doneThisWeek.length})</span>
           </h3>
           {data.doneThisWeek.length === 0 ? (
             <p className="text-[#6B7280] text-[11px]">
@@ -349,7 +383,7 @@ export function WeeklyRoadmapPanel({
         <div className="p-3.5 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-2">
           <h3 className="font-semibold text-[#111827] flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
-            <span>Planned Next Week ({data.plannedNextWeek.length})</span>
+            <span>Planned next week ({data.plannedNextWeek.length})</span>
           </h3>
           {data.plannedNextWeek.length === 0 ? (
             <p className="text-[#6B7280] text-[11px]">

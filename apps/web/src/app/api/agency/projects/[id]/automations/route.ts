@@ -75,6 +75,7 @@ export async function GET(
             totalUrls: sitemapWatchSnapshots.totalUrls,
             addedUrlsJson: sitemapWatchSnapshots.addedUrlsJson,
             removedUrlsJson: sitemapWatchSnapshots.removedUrlsJson,
+            brokenSampleJson: sitemapWatchSnapshots.brokenSampleJson,
             checkedAt: sitemapWatchSnapshots.checkedAt,
           })
           .from(sitemapWatchSnapshots)
@@ -291,6 +292,7 @@ export async function POST(
               urlsJson: sitemapDiff.urls,
               addedUrlsJson: sitemapDiff.addedUrls,
               removedUrlsJson: sitemapDiff.removedUrls,
+              brokenSampleJson: sitemapDiff.brokenSample,
               checkedAt: new Date(),
             })
             .returning({
@@ -299,6 +301,7 @@ export async function POST(
               totalUrls: sitemapWatchSnapshots.totalUrls,
               addedUrlsJson: sitemapWatchSnapshots.addedUrlsJson,
               removedUrlsJson: sitemapWatchSnapshots.removedUrlsJson,
+            brokenSampleJson: sitemapWatchSnapshots.brokenSampleJson,
               checkedAt: sitemapWatchSnapshots.checkedAt,
             });
           savedSnapshot = row;

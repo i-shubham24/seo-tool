@@ -142,7 +142,7 @@ export function IndexationAndDriftPanel({
         <div className="border-b border-[#E6E8EC] pb-3">
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
             <Search className="w-4 h-4 text-[#4F7CAC]" />
-            GSC Indexation Monitor
+            Indexation monitor
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
             Inspect key money pages via the official Google Search Console URL Inspection API.
@@ -172,7 +172,7 @@ export function IndexationAndDriftPanel({
           <button
             type="submit"
             disabled={inspecting}
-            className="px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="px-3.5 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {inspecting ? 'Inspecting...' : 'Inspect URL'}
           </button>
@@ -212,12 +212,12 @@ export function IndexationAndDriftPanel({
         )}
       </div>
 
-      {/* 2. SEO Contract Drift Guard */}
+      {/* 2. SEO drift guard */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
         <div className="border-b border-[#E6E8EC] pb-3">
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
             <ShieldAlert className="w-4 h-4 text-[#E85D3F]" />
-            SEO Contract Drift Guard
+            SEO drift guard
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
             Baseline title, canonical, robots, H1, and JSON-LD schemas to catch accidental deployment regressions.
@@ -242,7 +242,7 @@ export function IndexationAndDriftPanel({
           <button
             type="submit"
             disabled={checkingDrift}
-            className="px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="px-3.5 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {checkingDrift ? 'Checking...' : 'Check / Baseline'}
           </button>

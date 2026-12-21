@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Calendar, Plus, Trash2 } from 'lucide-react';
+import { Select } from '@/components/ui/Select';
 
 export interface ChartAnnotation {
   id: string;
@@ -119,17 +120,21 @@ export function ChartAnnotationsPanel({
             placeholder="e.g., Deployed Product schema & fixed H1s"
             className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg border border-[#E6E8EC] bg-white"
           />
-          <select
+          <Select
+            ariaLabel="Annotation category"
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-[#E6E8EC] bg-white"
-          >
-            <option value="seo_fix">SEO Fix</option>
-            <option value="content">Content</option>
-            <option value="technical">Technical</option>
-            <option value="backlinks">Backlinks</option>
-            <option value="algorithm_update">Algorithm Update</option>
-          </select>
+            onChange={setCategory}
+            options={[
+              { value: 'seo_fix', label: 'SEO Fix' },
+              { value: 'content', label: 'Content' },
+              { value: 'technical', label: 'Technical' },
+              { value: 'backlinks', label: 'Backlinks' },
+              { value: 'algorithm_update', label: 'Algorithm Update' },
+            ]}
+            size="sm"
+            className="w-40"
+            buttonClassName="rounded-lg"
+          />
           <label className="inline-flex items-center gap-1 text-[11px] text-[#374151]">
             <input
               type="checkbox"
@@ -141,7 +146,7 @@ export function ChartAnnotationsPanel({
           <button
             type="submit"
             disabled={saving}
-            className="px-3 py-1.5 rounded-lg bg-[#E85D3F] text-white font-medium cursor-pointer disabled:opacity-60"
+            className="px-3 py-1.5 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] font-medium cursor-pointer disabled:opacity-60"
           >
             {saving ? 'Saving...' : 'Save'}
           </button>

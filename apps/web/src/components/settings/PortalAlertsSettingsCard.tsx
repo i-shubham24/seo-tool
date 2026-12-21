@@ -73,7 +73,7 @@ export function PortalAlertsSettingsCard({
           <Bell className="w-4 h-4 text-[#E85D3F]" />
           <div>
             <h2 className="text-sm font-semibold text-[#111827]">
-              White-Label Portal CNAME &amp; Digest Webhooks
+              Client portal &amp; alerts
             </h2>
             <p className="text-[11px] text-[#6B7280]">
               Fires Slack/CRM webhooks on client report publishing and stores custom portal CNAME routing.

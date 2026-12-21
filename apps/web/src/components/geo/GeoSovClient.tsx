@@ -15,6 +15,7 @@ import {
   Target,
   Trash2,
 } from 'lucide-react';
+import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import type { AppRole } from '@seo/db/schema';
 
@@ -270,69 +271,13 @@ export function GeoSovClient({
       user={user}
       activeOrgId={organization.id}
     >
-      {/* Header & Sub-Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/agency/projects/${project.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Overview
-          </Link>
-          <div>
-            <h1 className="text-base font-semibold text-[#111827]">
-              {project.name} — AI Visibility (GEO) & Change Radar
-            </h1>
-            <p className="text-xs text-[#6B7280]">{project.domain}</p>
-          </div>
-        </div>
-
-        <div className="inline-flex flex-wrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
-          <Link
-            href={`/agency/projects/${project.id}`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Overview
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/health`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Site Health
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/competitors`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Competitors & Gap
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/backlinks`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Backlinks
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/geo`}
-            className="px-2.5 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] font-medium whitespace-nowrap"
-          >
-            AI Visibility
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/briefs`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Content Briefs
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/reports`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Reports
-          </Link>
-        </div>
-      </div>
+            <ProjectHeader
+        projectId={project.id}
+        projectName={project.name}
+        domain={project.domain}
+        title="AI Visibility"
+        description="How often AI assistants cite this site, and what competitors changed."
+      />
 
       {/* KPI Strip */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -381,7 +326,7 @@ export function GeoSovClient({
               <div className="flex items-center gap-2">
                 <Globe className="w-4 h-4 text-[#E85D3F]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
-                  Answer Engine Prompt Tracker
+                  AI answer tracking
                 </h2>
               </div>
               <div className="flex items-center gap-2">
@@ -389,7 +334,7 @@ export function GeoSovClient({
                   type="button"
                   disabled={runningPrompts || monitors.length === 0}
                   onClick={handleRunMonitors}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-50"
                 >
                   {runningPrompts ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -484,7 +429,7 @@ export function GeoSovClient({
             {runs.length > 0 && (
               <div className="mt-4 pt-4 border-t border-[#E6E8EC] space-y-2 text-xs">
                 <h3 className="text-xs font-semibold text-[#374151]">
-                  Recent Citation Checks
+                  Recent checks
                 </h3>
                 {runs.slice(0, 12).map((r) => (
                   <div
@@ -518,13 +463,13 @@ export function GeoSovClient({
           </div>
         </div>
 
-        {/* Right: Competitor Change Radar */}
+        {/* Right: Competitor page changes */}
         <div className="xl:col-span-5 bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
             <div className="flex items-center gap-2">
               <Radar className="w-4 h-4 text-[#4F7CAC]" />
               <h2 className="text-sm font-semibold text-[#111827]">
-                Competitor Change Radar
+                Competitor page changes
               </h2>
             </div>
             <button
@@ -561,7 +506,7 @@ export function GeoSovClient({
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer"
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Watch URL</span>
@@ -606,7 +551,7 @@ export function GeoSovClient({
             <div className="pt-3 border-t border-[#E6E8EC] space-y-2 text-xs">
               <h3 className="text-xs font-semibold text-[#374151] flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-[#E85D3F]" />
-                <span>Snapshot & Diff Timeline</span>
+                <span>Change history</span>
               </h3>
               {snapshots.slice(0, 10).map((s) => (
                 <div

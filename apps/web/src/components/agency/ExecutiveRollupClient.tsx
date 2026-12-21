@@ -104,7 +104,7 @@ export function ExecutiveRollupClient({
       <div className="space-y-5">
         <div>
           <h1 className="text-xl font-semibold text-[#111827]">
-            Executive Rollup — All Clients
+            Executive rollup
           </h1>
           <p className="text-xs text-[#6B7280] mt-0.5">
             Birds-eye performance, global market footprint, sprint velocity, and integration readiness across every organization.
@@ -134,7 +134,7 @@ export function ExecutiveRollupClient({
         <div className="grid xl:grid-cols-3 gap-4">
           <div className="xl:col-span-2 bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <h2 className="text-sm font-semibold text-[#111827] mb-3">
-              Impressions & Clicks by Client Project (28d)
+              Clicks & impressions by project (28 days)
             </h2>
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -153,7 +153,7 @@ export function ExecutiveRollupClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 flex flex-col justify-between">
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                Agency Task Completion
+                Task completion
               </h2>
               <p className="text-xs text-[#6B7280] mt-0.5">
                 {totalDoneTasks} done · {totalOpenTasks} open across all clients
@@ -198,7 +198,7 @@ export function ExecutiveRollupClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                Data & API Readiness
+                Data sources
               </h2>
               <p className="text-xs text-[#6B7280] mt-0.5">
                 Active connections and integrations across the platform
@@ -230,7 +230,7 @@ export function ExecutiveRollupClient({
         {/* Cross-Client Comparison Table */}
         <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 overflow-x-auto">
           <h2 className="text-sm font-semibold text-[#111827] mb-3">
-            Client Portfolio Scorecard
+            Client scorecard
           </h2>
           <table className="w-full text-xs">
             <thead>

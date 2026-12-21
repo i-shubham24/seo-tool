@@ -106,6 +106,7 @@ export async function GET(
             assigneeName: seoTasks.assigneeName,
             dueDate: seoTasks.dueDate,
             approvalStatus: seoTasks.approvalStatus,
+            publishPayloadJson: seoTasks.publishPayloadJson,
             completedAt: seoTasks.completedAt,
           })
           .from(seoTasks)
