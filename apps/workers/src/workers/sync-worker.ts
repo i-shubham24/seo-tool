@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import {
   closeDbPools,
   decryptSecret,
@@ -12,18 +12,25 @@ import {
   ga4DailyMetrics,
   globalDomainCache,
   gscDailyMetrics,
+  projectAutomations,
   projectCompetitors,
   projectIntegrations,
   projects,
+  seoDriftBaselines,
+  sitemapWatchSnapshots,
 } from '@seo/db/schema';
 import {
+  captureSeoContract,
+  diffSeoContracts,
   domainCacheHash,
+  fetchAndDiffSitemap,
   fetchBingLinkCounts,
   fetchGa4OrganicMetrics,
   fetchGscSearchAnalytics,
   fetchOpenPageRankBulk,
   normalizeDomain,
   resolveProjectCredential,
+  type SeoContract,
 } from '@seo/providers';
 import { SyncJobPayloadSchema, type SyncJobPayload } from '../queues.js';
 
@@ -485,6 +492,110 @@ export async function processSyncJob(
       ga4RowsUpserted: 0,
       bingSnapshotsUpserted: 0,
       openPageRankDomainsUpdated: oprCount,
+    };
+  }
+
+  if (payload.type === 'autopilot-weekly') {
+    const rows = await db
+      .select({
+        automation: projectAutomations,
+        project: {
+          id: projects.id,
+          organizationId: projects.organizationId,
+          normalizedDomain: projects.normalizedDomain,
+          isActive: projects.isActive,
+        },
+      })
+      .from(projectAutomations)
+      .innerJoin(projects, eq(projects.id, projectAutomations.projectId))
+      .where(
+        and(
+          eq(projects.isActive, true),
+          or(
+            eq(projectAutomations.enableSitemapWatcher, true),
+            eq(projectAutomations.enableWeeklyDriftGuard, true)
+          )
+        )
+      );
+
+    for (const { automation, project } of rows) {
+      let sitemapSummary = 'skipped';
+      if (automation.enableSitemapWatcher) {
+        try {
+          const targetUrl =
+            automation.sitemapUrl ||
+            `https://${project.normalizedDomain}/sitemap.xml`;
+          const [latestSnap] = await db
+            .select({ urlsJson: sitemapWatchSnapshots.urlsJson })
+            .from(sitemapWatchSnapshots)
+            .where(eq(sitemapWatchSnapshots.projectId, project.id))
+            .orderBy(desc(sitemapWatchSnapshots.checkedAt))
+            .limit(1);
+          const prevUrls = Array.isArray(latestSnap?.urlsJson)
+            ? (latestSnap.urlsJson as string[])
+            : [];
+          const diff = await fetchAndDiffSitemap({
+            sitemapUrl: targetUrl,
+            previousUrls: prevUrls,
+          });
+          await db.insert(sitemapWatchSnapshots).values({
+            organizationId: project.organizationId,
+            projectId: project.id,
+            sitemapUrl: diff.sitemapUrl,
+            totalUrls: diff.totalUrls,
+            urlsJson: diff.urls,
+            addedUrlsJson: diff.addedUrls,
+            removedUrlsJson: diff.removedUrls,
+            checkedAt: new Date(),
+          });
+          sitemapSummary = `urls=${diff.totalUrls}`;
+        } catch {
+          sitemapSummary = 'sitemap_err';
+        }
+      }
+
+      let driftCount = 0;
+      if (automation.enableWeeklyDriftGuard) {
+        const baselines = await db
+          .select()
+          .from(seoDriftBaselines)
+          .where(eq(seoDriftBaselines.projectId, project.id));
+        for (const b of baselines.slice(0, 10)) {
+          const captured = await captureSeoContract(b.targetUrl).catch(() => null);
+          if (!captured || !captured.reachable) continue;
+          const findings = diffSeoContracts(
+            b.baselineJson as SeoContract,
+            captured.contract
+          );
+          if (findings.length > 0) driftCount += 1;
+          await db
+            .update(seoDriftBaselines)
+            .set({
+              latestJson: captured.contract,
+              driftDetected: findings.length > 0,
+              driftSummaryJson: findings,
+              lastCheckedAt: new Date(),
+              updatedAt: new Date(),
+            })
+            .where(eq(seoDriftBaselines.id, b.id));
+        }
+      }
+
+      await db
+        .update(projectAutomations)
+        .set({
+          lastRunAt: new Date(),
+          lastStatus: `weekly (${sitemapSummary}, drift=${driftCount})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(projectAutomations.id, automation.id));
+    }
+
+    return {
+      gscRowsUpserted: 0,
+      ga4RowsUpserted: 0,
+      bingSnapshotsUpserted: 0,
+      openPageRankDomainsUpdated: 0,
     };
   }
 

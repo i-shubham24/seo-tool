@@ -68,6 +68,16 @@ async function registerCronSchedules() {
     }
   );
 
+  // Weekly Monday 05:00 UTC project autopilot (sitemap watcher + SEO drift guard)
+  await syncQueue.upsertJobScheduler(
+    'autopilot-weekly',
+    { pattern: '0 5 * * 1', tz: 'UTC' },
+    {
+      name: 'autopilot-weekly',
+      data: { type: 'autopilot-weekly' },
+    }
+  );
+
   await Promise.all([syncQueue.close(), serpQueue.close()]);
 }
 

@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { withTenantContext } from '@seo/db';
-import { projects, seoTasks } from '@seo/db/schema';
+import { projectAutomations, projects, seoTasks } from '@seo/db/schema';
+import { submitIndexNowUrls } from '@seo/providers';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 
@@ -219,11 +220,44 @@ export async function PATCH(
           })
           .where(eq(seoTasks.id, body.id))
           .returning();
-        return row;
+
+        if (!row) {
+          throw new AuthError(404, 'Task not found');
+        }
+
+        const [automation] = await tx
+          .select({ enableIndexnowOnDone: projectAutomations.enableIndexnowOnDone })
+          .from(projectAutomations)
+          .where(eq(projectAutomations.projectId, projectId));
+
+        return {
+          row,
+          shouldPingIndexNow:
+            nextStatus === 'done' &&
+            existing.status !== 'done' &&
+            Boolean(row.targetUrl) &&
+            Boolean(automation?.enableIndexnowOnDone),
+        };
       }
     );
 
-    return NextResponse.json({ task: updated });
+    let indexNowTriggered = false;
+    const indexNowKey = process.env.INDEXNOW_KEY?.trim();
+    if (updated.shouldPingIndexNow && updated.row.targetUrl && indexNowKey) {
+      try {
+        const host = new URL(updated.row.targetUrl).hostname;
+        indexNowTriggered = true;
+        void submitIndexNowUrls({
+          host,
+          key: indexNowKey,
+          urlList: [updated.row.targetUrl],
+        }).catch(() => undefined);
+      } catch {
+        indexNowTriggered = false;
+      }
+    }
+
+    return NextResponse.json({ task: updated.row, indexNowTriggered });
   } catch (err) {
     return handleApiError(err);
   }

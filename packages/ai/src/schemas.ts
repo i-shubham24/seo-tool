@@ -13,6 +13,8 @@ export const SKILL_NAMES = [
   "internal-link-optimizer",
   "programmatic-seo-blueprint",
   "competitor-battlecard",
+  "ctr-title-meta-optimizer",
+  "content-grader-eeat",
 ] as const;
 
 export type SkillName = (typeof SKILL_NAMES)[number];
@@ -353,6 +355,46 @@ export type CompetitorBattlecardOutput = z.infer<
 >;
 
 // ---------------------------------------------------------------------------
+// 13. ctr-title-meta-optimizer.skill.md
+// ---------------------------------------------------------------------------
+export const CtrVariantSchema = z.object({
+  title: z.string().min(10).max(80),
+  metaDescription: z.string().min(40).max(175),
+  angle: z.string().min(1),
+  rationale: z.string().min(1),
+});
+
+export const CtrTitleMetaOutputSchema = z.object({
+  diagnosis: z.string().min(1),
+  variants: z.array(CtrVariantSchema).min(3).max(3),
+});
+export type CtrTitleMetaOutput = z.infer<typeof CtrTitleMetaOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// 14. content-grader-eeat.skill.md
+// ---------------------------------------------------------------------------
+export const ContentGraderEeatOutputSchema = z.object({
+  overallScore: z.number().int().min(0).max(100),
+  wordCountGap: z.number().int(),
+  missingH2Subtopics: z.array(z.string().min(1)).max(8),
+  missingEntities: z.array(z.string().min(1)).max(10),
+  eeatChecklist: z
+    .array(
+      z.object({
+        signal: z.string().min(1),
+        present: z.boolean(),
+        fix: z.string().min(1),
+      })
+    )
+    .min(3)
+    .max(8),
+  prioritizedEdits: z.array(z.string().min(1)).min(2).max(8),
+});
+export type ContentGraderEeatOutput = z.infer<
+  typeof ContentGraderEeatOutputSchema
+>;
+
+// ---------------------------------------------------------------------------
 // Canonical Skill Registry (Maps SkillName -> Schema)
 // ---------------------------------------------------------------------------
 export const SKILL_OUTPUT_SCHEMAS = {
@@ -368,6 +410,8 @@ export const SKILL_OUTPUT_SCHEMAS = {
   "internal-link-optimizer": InternalLinkOptimizerOutputSchema,
   "programmatic-seo-blueprint": ProgrammaticSeoBlueprintOutputSchema,
   "competitor-battlecard": CompetitorBattlecardOutputSchema,
+  "ctr-title-meta-optimizer": CtrTitleMetaOutputSchema,
+  "content-grader-eeat": ContentGraderEeatOutputSchema,
 } as const satisfies Record<SkillName, z.ZodTypeAny>;
 
 export type SkillOutputMap = {
@@ -383,4 +427,6 @@ export type SkillOutputMap = {
   "internal-link-optimizer": InternalLinkOptimizerOutput;
   "programmatic-seo-blueprint": ProgrammaticSeoBlueprintOutput;
   "competitor-battlecard": CompetitorBattlecardOutput;
+  "ctr-title-meta-optimizer": CtrTitleMetaOutput;
+  "content-grader-eeat": ContentGraderEeatOutput;
 };

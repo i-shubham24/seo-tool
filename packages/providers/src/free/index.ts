@@ -16,3 +16,5 @@ export * from './wikidata.js';
 export * from './gsc-inspect.js';
 export * from './seo-drift.js';
 export * from './google-ads.js';
+export * from './internal-link-graph.js';
+export * from './sitemap-watcher.js';

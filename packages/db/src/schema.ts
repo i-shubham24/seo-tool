@@ -205,6 +205,8 @@ export const projects = pgTable(
     ),
     targetCountry: char('target_country', { length: 2 }).notNull().default('US'),
     targetLanguage: text('target_language').notNull().default('en'),
+    avgConversionValueCents: integer('avg_conversion_value_cents').notNull().default(0),
+    currency: text('currency').notNull().default('USD'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -1222,4 +1224,171 @@ export const vOrgMonthlyApiSpend = pgView('v_org_monthly_api_spend', {
   cacheHitsCount: integer('cache_hits_count').notNull(),
   paidCallsCount: integer('paid_calls_count').notNull(),
   budgetUtilizationPct: numeric('budget_utilization_pct'),
+}).existing();
+
+export const projectAutomations = pgTable('project_automations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: text('organization_id')
+    .notNull()
+    .references(() => organization.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .unique()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  enableNightlySync: boolean('enable_nightly_sync').notNull().default(true),
+  enableDecayAutoTasks: boolean('enable_decay_auto_tasks').notNull().default(false),
+  enableWeeklyDriftGuard: boolean('enable_weekly_drift_guard').notNull().default(false),
+  enableSitemapWatcher: boolean('enable_sitemap_watcher').notNull().default(false),
+  enableMondayDigest: boolean('enable_monday_digest').notNull().default(false),
+  enableIndexnowOnDone: boolean('enable_indexnow_on_done').notNull().default(false),
+  sitemapUrl: text('sitemap_url'),
+  lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+  lastStatus: text('last_status'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sitemapWatchSnapshots = pgTable(
+  'sitemap_watch_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    sitemapUrl: text('sitemap_url').notNull(),
+    totalUrls: integer('total_urls').notNull().default(0),
+    urlsJson: jsonb('urls_json').notNull().default([]),
+    addedUrlsJson: jsonb('added_urls_json').notNull().default([]),
+    removedUrlsJson: jsonb('removed_urls_json').notNull().default([]),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_sitemap_watch_project').on(table.projectId, table.checkedAt),
+  ]
+);
+
+export const internalLinkSuggestions = pgTable(
+  'internal_link_suggestions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    sourceUrl: text('source_url').notNull(),
+    targetUrl: text('target_url').notNull(),
+    anchorText: text('anchor_text').notNull(),
+    targetKeyword: text('target_keyword').notNull(),
+    reason: text('reason').notNull(),
+    status: text('status').notNull().default('pending'),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_internal_links_project_status').on(
+      table.projectId,
+      table.status,
+      table.createdAt
+    ),
+  ]
+);
+
+export const contentGradeReports = pgTable(
+  'content_grade_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    targetUrl: text('target_url').notNull(),
+    targetKeyword: text('target_keyword').notNull(),
+    overallScore: integer('overall_score').notNull(),
+    wordCountGap: integer('word_count_gap').notNull().default(0),
+    missingEntitiesJson: jsonb('missing_entities_json').notNull().default([]),
+    missingH2Json: jsonb('missing_h2_json').notNull().default([]),
+    eeatChecklistJson: jsonb('eeat_checklist_json').notNull().default([]),
+    aiRecommendationsJson: jsonb('ai_recommendations_json').notNull().default([]),
+    modelUsed: text('model_used').notNull(),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_content_grade_project').on(table.projectId, table.createdAt)]
+);
+
+export const serpFeatureSnapshots = pgTable(
+  'serp_feature_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    keywordId: uuid('keyword_id').references(() => trackedKeywords.id, {
+      onDelete: 'set null',
+    }),
+    query: text('query').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    hasFeaturedSnippet: boolean('has_featured_snippet').notNull().default(false),
+    hasPaa: boolean('has_paa').notNull().default(false),
+    hasLocalPack: boolean('has_local_pack').notNull().default(false),
+    hasAiOverview: boolean('has_ai_overview').notNull().default(false),
+    clientOwnsSnippet: boolean('client_owns_snippet').notNull().default(false),
+    competitorOwnerDomain: text('competitor_owner_domain'),
+    paaQuestionsJson: jsonb('paa_questions_json').notNull().default([]),
+    capturedAt: timestamp('captured_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_serp_features_project_captured').on(table.projectId, table.capturedAt),
+  ]
+);
+
+export const cannibalizationResolutions = pgTable(
+  'cannibalization_resolutions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    query: text('query').notNull(),
+    primaryUrl: text('primary_url').notNull(),
+    baselineClicks28d: integer('baseline_clicks_28d').notNull().default(0),
+    baselineCompetingUrls: integer('baseline_competing_urls').notNull().default(2),
+    status: text('status').notNull().default('monitoring'),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_cannib_resolutions_project').on(table.projectId, table.resolvedAt),
+  ]
+);
+
+export const vGscAnomalies = pgView('v_gsc_anomalies', {
+  organizationId: text('organization_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  baselineAvgClicks: numeric('baseline_avg_clicks').notNull(),
+  recentAvgClicks: numeric('recent_avg_clicks').notNull(),
+  baselineAvgImpressions: numeric('baseline_avg_impressions').notNull(),
+  recentAvgImpressions: numeric('recent_avg_impressions').notNull(),
+  clicksZScore: numeric('clicks_z_score').notNull(),
+  impressionsZScore: numeric('impressions_z_score').notNull(),
+  baselineDays: integer('baseline_days').notNull(),
+  recentDays: integer('recent_days').notNull(),
 }).existing();

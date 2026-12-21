@@ -17,7 +17,9 @@ import {
   type BrokenLinkOutreachOutput,
   type CompetitorBattlecardOutput,
   type CompetitorGapBriefOutput,
+  type ContentGraderEeatOutput,
   type CrawlBudgetSurgeonOutput,
+  type CtrTitleMetaOutput,
   type ExecutiveMonthlyReportOutput,
   type GeoCitabilityOutput,
   type GeoSovStrategistOutput,
@@ -320,3 +322,19 @@ export const runCompetitorBattlecard = (
     output: CompetitorBattlecardOutput;
   }
 > => runSkill({ ...params, skillName: "competitor-battlecard" });
+
+export const runCtrTitleMetaOptimizer = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"ctr-title-meta-optimizer"> & {
+    output: CtrTitleMetaOutput;
+  }
+> => runSkill({ ...params, skillName: "ctr-title-meta-optimizer" });
+
+export const runContentGraderEeat = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"content-grader-eeat"> & {
+    output: ContentGraderEeatOutput;
+  }
+> => runSkill({ ...params, skillName: "content-grader-eeat" });

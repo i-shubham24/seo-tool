@@ -26,6 +26,9 @@ export const SyncJobPayloadSchema = z.discriminatedUnion('type', [
     projectId: z.string().uuid().optional(),
     organizationId: z.string().optional(),
   }),
+  z.object({
+    type: z.literal('autopilot-weekly'),
+  }),
 ]);
 
 export type SyncJobPayload = z.infer<typeof SyncJobPayloadSchema>;

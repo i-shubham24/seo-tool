@@ -35,6 +35,7 @@ import {
 import { SiteHealthAiPanels } from '@/components/projects/SiteHealthAiPanels';
 import { FreeSeoToolkitPanel } from '@/components/projects/FreeSeoToolkitPanel';
 import { IndexationAndDriftPanel } from '@/components/projects/IndexationAndDriftPanel';
+import { AutomationAndSitemapPanel } from '@/components/projects/AutomationAndSitemapPanel';
 import type {
   SiteHealthIssuesResponse,
   SiteHealthSummaryResponse,
@@ -939,6 +940,10 @@ export function SiteHealthClient({
             projectId={summary.project.id}
             defaultDomain={summary.project.normalizedDomain}
             projectName={summary.project.name}
+          />
+          <AutomationAndSitemapPanel
+            projectId={summary.project.id}
+            defaultDomain={summary.project.normalizedDomain}
           />
         </>
       )}

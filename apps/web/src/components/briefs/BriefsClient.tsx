@@ -15,6 +15,7 @@ import {
   GrowthPlaybookPanel,
   type GrowthArtifactItem,
 } from '@/components/briefs/GrowthPlaybookPanel';
+import { ContentGraderAndLinksPanel } from '@/components/briefs/ContentGraderAndLinksPanel';
 import type { AppRole } from '@seo/db/schema';
 
 export interface ContentBriefItem {
@@ -562,6 +563,12 @@ export function BriefsClient({
           )}
         </div>
       </div>
+
+      {/* M8: On-Page Content Grader, E-E-A-T & Internal Link Placement Finder */}
+      <ContentGraderAndLinksPanel
+        projectId={project.id}
+        defaultDomain={project.domain}
+      />
 
       {/* Phase 2E: Growth Skills Pack (Schema JSON-LD, Internal Links, Programmatic SEO) */}
       <GrowthPlaybookPanel

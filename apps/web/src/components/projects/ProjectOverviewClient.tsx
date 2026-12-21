@@ -17,6 +17,8 @@ import { AppShell } from '@/components/shell/AppShell';
 import { WeeklyRoadmapPanel } from '@/components/portal/WeeklyRoadmapPanel';
 import { ChartAnnotationsPanel } from '@/components/projects/ChartAnnotationsPanel';
 import { ProjectAnalyticsCharts } from '@/components/analytics/ProjectAnalyticsCharts';
+import { ProAnalyticsPanel } from '@/components/analytics/ProAnalyticsPanel';
+import { CtrOptimizerModal } from '@/components/projects/CtrOptimizerModal';
 import type { ProjectOverviewData } from '@/lib/project-overview';
 import type { AppRole } from '@seo/db/schema';
 
@@ -103,6 +105,7 @@ export function ProjectOverviewClient({
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [refreshingDecayPage, setRefreshingDecayPage] = useState<string | null>(null);
+  const [showCtrModal, setShowCtrModal] = useState(false);
   const [providerInput, setProviderInput] = useState<'google_gsc' | 'google_ga4' | 'bing_webmaster'>('google_gsc');
   const [propertyInput, setPropertyInput] = useState(data.project.gscPropertyUri ?? '');
   const [tokenInput, setTokenInput] = useState('');
@@ -545,6 +548,8 @@ export function ProjectOverviewClient({
         </div>
       </div>
 
+      <ProAnalyticsPanel projectId={data.project.id} mode={mode} />
+
       {/* Main 2-Column Bento Split */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Left/Center (~70%) */}
@@ -590,6 +595,15 @@ export function ProjectOverviewClient({
                 )}
               </div>
               <div className="flex items-center gap-2">
+                {mode === 'agency' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCtrModal(true)}
+                    className="px-2.5 py-1 rounded-lg bg-[#E85D3F] text-white text-[11px] font-medium cursor-pointer"
+                  >
+                    CTR Optimizer
+                  </button>
+                )}
                 {activeTab !== 'integrations' && (
                   <a
                     href={
@@ -1237,6 +1251,14 @@ export function ProjectOverviewClient({
           </div>
         </div>
       </div>
+
+      {mode === 'agency' && showCtrModal && (
+        <CtrOptimizerModal
+          projectId={data.project.id}
+          defaultUrl={data.project.domain}
+          onClose={() => setShowCtrModal(false)}
+        />
+      )}
     </AppShell>
   );
 }
