@@ -1,0 +1,511 @@
+{
+ "meta": {
+  "version": "0.0.199",
+  "schemaVersion": "1.32",
+  "baseUrl": "https://www.example-shop.com.au",
+  "totalPages": 5
+ },
+ "status": "completed",
+ "score": {
+  "overall": 90,
+  "grade": "A",
+  "groups": [
+   {
+    "group": "seo",
+    "name": "SEO",
+    "score": 98,
+    "passed": 524,
+    "warnings": 6,
+    "failed": 0,
+    "total": 530
+   },
+   {
+    "group": "performance",
+    "name": "Performance",
+    "score": 98,
+    "passed": 115,
+    "warnings": 5,
+    "failed": 0,
+    "total": 120
+   },
+   {
+    "group": "security",
+    "name": "Security",
+    "score": 96,
+    "passed": 85,
+    "warnings": 6,
+    "failed": 0,
+    "total": 91
+   },
+   {
+    "group": "ai",
+    "name": "Agents",
+    "score": 94,
+    "passed": 13,
+    "warnings": 3,
+    "failed": 0,
+    "total": 16
+   }
+  ],
+  "categories": [
+   {
+    "name": "Security",
+    "score": 94
+   },
+   {
+    "name": "Performance",
+    "score": 98
+   },
+   {
+    "name": "Trust",
+    "score": 83
+   },
+   {
+    "name": "Agent experience (AX)",
+    "score": 94
+   },
+   {
+    "name": "Content",
+    "score": 98
+   },
+   {
+    "name": "Structured data",
+    "score": 96
+   },
+   {
+    "name": "Accessibility",
+    "score": 100
+   },
+   {
+    "name": "Reliability",
+    "score": 100
+   },
+   {
+    "name": "On-page SEO",
+    "score": 100
+   },
+   {
+    "name": "Crawling and indexing",
+    "score": 100
+   },
+   {
+    "name": "Domain and email trust",
+    "score": 100
+   },
+   {
+    "name": "Images and media",
+    "score": 100
+   },
+   {
+    "name": "Links",
+    "score": 100
+   },
+   {
+    "name": "Mobile",
+    "score": 100
+   }
+  ],
+  "notApplicable": [
+   {
+    "name": "Commerce",
+    "reason": "Commerce is scored for ecommerce and marketplace sites; no site profile, and no ecommerce platform, product data or cart pages were found"
+   }
+  ]
+ },
+ "summary": {
+  "passed": 737,
+  "warnings": 22,
+  "failed": 0,
+  "skipped": 0
+ },
+ "issues": [
+  {
+   "ruleId": "ax/agents-md",
+   "name": "AGENTS.md",
+   "description": "Detects /AGENTS.md (and variants): plain-Markdown instructions for coding agents working against the site's repository",
+   "solution": "If the site has an associated codebase, publish an AGENTS.md at the repository root covering setup, testing, and conventions a coding agent needs to be productive. This is a recommendation only: it never affects your score.",
+   "category": "Agent experience (AX)",
+   "group": "ai",
+   "severity": "info",
+   "checks": [
+    {
+     "name": "agents-md-present",
+     "status": "warn",
+     "message": "No AGENTS.md found: this site publishes llms.txt, so consider an AGENTS.md for coding agents too",
+     "affectedPages": [],
+     "affectedPagesCount": 0,
+     "affectedPagesHasMore": false,
+     "legacyValue": "absent"
+    }
+   ]
+  },
+  {
+   "ruleId": "ax/markdown-response",
+   "name": "Markdown Response",
+   "description": "Checks whether the site serves text/markdown via content negotiation (Accept: text/markdown) or exposes a .md variant of the homepage, and flags a server error on strict Markdown negotiation. Agents increasingly prefer clean Markdown over rendered HTML",
+   "solution": "Agents and answer engines parse Markdown more reliably than rendered HTML. Serve a Markdown representation of your key pages: honor `Accept: text/markdown` via content negotiation, and/or publish a `.md` variant (e.g. /index.md). Not serving Markdown is a recommendation only and never affects your score. A 5xx in answer to `Accept: text/markdown` does affect it: that breaks every agent that asks for Markdown. Return Markdown, fall back to HTML, or answer 406 Not Acceptable instead of erroring.",
+   "category": "Agent experience (AX)",
+   "group": "ai",
+   "severity": "info",
+   "checks": [
+    {
+     "name": "markdown-response",
+     "status": "warn",
+     "message": "No Markdown response, consider honoring Accept: text/markdown or publishing a .md variant so agents get clean content",
+     "affectedPages": [],
+     "affectedPagesCount": 0,
+     "affectedPagesHasMore": false,
+     "details": {
+      "negotiatedContentType": "text/html; charset=utf-8",
+      "negotiatedStatus": 200,
+      "strictNegotiatedStatus": 200,
+      "mdVariantContentType": "text/html; charset=utf-8"
+     },
+     "legacyValue": "absent"
+    }
+   ]
+  },
+  {
+   "ruleId": "security/csp",
+   "name": "Content Security Policy",
+   "description": "Checks for Content-Security-Policy header and validates directives",
+   "solution": "CSP prevents XSS attacks by restricting which resources can load. Start with a report-only policy to identify issues. Key directives: default-src 'self', script-src (avoid 'unsafe-inline'), img-src, style-src, frame-ancestors. Use nonces or hashes instead of 'unsafe-inline' for scripts. On pages that load third-party scripts, set connect-src to the hosts the page needs so a compromised vendor script cannot send data elsewhere, and add report-to or report-uri so violations are collected. Test thoroughly as strict CSP can break functionality.",
+   "category": "Security",
+   "group": "security",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "csp-missing",
+     "status": "warn",
+     "message": "No Content-Security-Policy header",
+     "affectedPages": [
+      "https://www.example-shop.com.au/"
+     ],
+     "affectedPagesCount": 1,
+     "affectedPagesHasMore": false,
+     "details": {
+      "pageUrl": "https://www.aurextruckparts.com.au/",
+      "header": "content-security-policy"
+     },
+     "legacyValue": "Site vulnerable to XSS without CSP"
+    }
+   ]
+  },
+  {
+   "ruleId": "security/sri",
+   "name": "Subresource Integrity",
+   "description": "Checks that cross-origin scripts and stylesheets use Subresource Integrity (SRI)",
+   "solution": "Cross-origin scripts and stylesheets can be tampered with in transit or at the source (a compromised CDN or third-party host), and the browser has no way to detect it without help. Add an integrity attribute with a sha256/sha384/sha512 hash of the expected file, plus crossorigin=\"anonymous\": <script src=\"...\" integrity=\"sha384-...\" crossorigin=\"anonymous\"></script>. Most CDNs (jsDelivr, cdnjs, unpkg) publish the hash alongside the URL. This only works for pinned/versioned assets, scripts that update themselves server-side (analytics, payment SDKs, CAPTCHAs) intentionally don't support it: list such a host in the exempt_hosts option rather than pinning a hash that will go stale.",
+   "category": "Security",
+   "group": "security",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "sri",
+     "status": "warn",
+     "message": "1 cross-origin resource(s) without Subresource Integrity",
+     "affectedPages": [
+      "https://www.example-shop.com.au/",
+      "https://www.example-shop.com.au/about",
+      "https://www.example-shop.com.au/contact",
+      "https://www.example-shop.com.au/privacy",
+      "https://www.example-shop.com.au/terms"
+     ],
+     "affectedPagesCount": 5,
+     "affectedPagesHasMore": false,
+     "items": [
+      {
+       "id": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",
+       "label": "stylesheet",
+       "sourcePages": [
+        "https://www.aurextruckparts.com.au/",
+        "https://www.aurextruckparts.com.au/about",
+        "https://www.aurextruckparts.com.au/contact",
+        "https://www.aurextruckparts.com.au/privacy",
+        "https://www.aurextruckparts.com.au/terms"
+       ],
+       "siteWide": {
+        "pages": 5,
+        "of": 5
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ruleId": "content/word-count",
+   "name": "Word Count",
+   "description": "Checks content length for thin content issues",
+   "solution": "Pages with thin content (under 300 words) often struggle to rank well and are actively deindexed by Google since the June 2025 core update. Add more valuable, relevant content to thin pages,aim for at least 500 words for standard pages and 1000+ for in-depth articles. If a page can't be fleshed out, voluntarily noindex it or consolidate it into a more comprehensive resource. Trimming thin pages from your index is better than leaving low-value content for Google to penalize.",
+   "category": "Content",
+   "group": "seo",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "word-count",
+     "status": "warn",
+     "message": "Thin content: 61 to 65 words (min 300)",
+     "affectedPages": [
+      "https://www.example-shop.com.au/privacy",
+      "https://www.example-shop.com.au/terms"
+     ],
+     "affectedPagesCount": 2,
+     "affectedPagesHasMore": false,
+     "items": [
+      {
+       "id": "https://www.aurextruckparts.com.au/privacy",
+       "label": "Thin content: 61 words (min 300)"
+      },
+      {
+       "id": "https://www.aurextruckparts.com.au/terms",
+       "label": "Thin content: 65 words (min 300)"
+      }
+     ],
+     "legacyValue": "61"
+    }
+   ]
+  },
+  {
+   "ruleId": "schema/entity-local-business-per-page",
+   "name": "LocalBusiness On Every Page",
+   "description": "Finds a LocalBusiness declared in full on nearly every page rather than once and referenced",
+   "solution": "Repeating the whole LocalBusiness block on every page is the default of most page builders and most WordPress themes, and it is the reason so many local sites disagree with themselves about their own phone number: every copy is a chance to drift. Declare the business in full once, on the home page or the contact page, with an absolute @id. On every other page emit only { \"@id\": \"…\" } where the business is referenced. The markup gets smaller and the site can no longer contradict itself. See https://docs.squirrelscan.com/guides/entity-map/fixing.",
+   "category": "Structured data",
+   "group": "seo",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "entity-local-business-per-page",
+     "status": "warn",
+     "message": "Aurex Truck Parts Australia - Campbellfield Trade Counter is declared in full on 5 of 5 crawled pages",
+     "affectedPages": [
+      "https://www.example-shop.com.au/",
+      "https://www.example-shop.com.au/about",
+      "https://www.example-shop.com.au/contact",
+      "https://www.example-shop.com.au/privacy",
+      "https://www.example-shop.com.au/terms"
+     ],
+     "affectedPagesCount": 5,
+     "affectedPagesHasMore": false,
+     "items": [
+      {
+       "id": "id:https://www.aurextruckparts.com.au/#store",
+       "label": "Aurex Truck Parts Australia - Campbellfield Trade Counter (AutoPartsStore, LocalBusiness)",
+       "sourcePages": [
+        "https://www.aurextruckparts.com.au/",
+        "https://www.aurextruckparts.com.au/about",
+        "https://www.aurextruckparts.com.au/contact",
+        "https://www.aurextruckparts.com.au/privacy",
+        "https://www.aurextruckparts.com.au/terms"
+       ],
+       "meta": {
+        "types": [
+         "AutoPartsStore",
+         "LocalBusiness"
+        ],
+        "id": "https://www.aurextruckparts.com.au/#store",
+        "pages": 5,
+        "occurrences": 5
+       },
+       "siteWide": {
+        "pages": 5,
+        "of": 5
+       }
+      }
+     ],
+     "legacyValue": "100% of crawled pages"
+    }
+   ]
+  },
+  {
+   "ruleId": "perf/critical-request-chains",
+   "name": "Critical Request Chains",
+   "description": "Finds static HTML hints for render-blocking resources; it does not measure browser request dependencies",
+   "solution": "Critical request chains are sequences of dependent network requests that must complete before the page can render. Reduce chain depth by: 1) Inlining critical CSS instead of linking external files. 2) Adding async or defer to non-critical scripts. 3) Avoiding CSS @import, use <link> tags instead. 4) Using <link rel='preload'> for critical resources. 5) Reducing the number of render-blocking resources in <head>.",
+   "category": "Performance",
+   "group": "performance",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "critical-request-chains",
+     "status": "warn",
+     "message": "1 render-blocking resource hint(s) found in static HTML",
+     "affectedPages": [
+      "https://www.example-shop.com.au/",
+      "https://www.example-shop.com.au/about",
+      "https://www.example-shop.com.au/contact",
+      "https://www.example-shop.com.au/privacy",
+      "https://www.example-shop.com.au/terms"
+     ],
+     "affectedPagesCount": 5,
+     "affectedPagesHasMore": false,
+     "items": [
+      {
+       "id": "CSS: /assets/index-4mwNrLAz.css",
+       "sourcePages": [
+        "https://www.aurextruckparts.com.au/",
+        "https://www.aurextruckparts.com.au/about",
+        "https://www.aurextruckparts.com.au/contact",
+        "https://www.aurextruckparts.com.au/privacy",
+        "https://www.aurextruckparts.com.au/terms"
+       ],
+       "siteWide": {
+        "pages": 5,
+        "of": 5
+       }
+      }
+     ],
+     "details": {
+      "blockingCss": 1,
+      "blockingJs": 0,
+      "importCount": 0,
+      "preloads": 0
+     },
+     "observation": {
+      "mode": "static",
+      "applicability": "applicable",
+      "uncertainty": "Resource dependencies and actual browser request timing were not measured."
+     }
+    }
+   ]
+  },
+  {
+   "ruleId": "eeat/author-byline",
+   "name": "Author Bylines",
+   "description": "Checks for visible author names on content pages",
+   "solution": "Author bylines demonstrate experience and accountability. Show author names prominently on articles, blog posts, and expert content. Include author credentials where relevant. Link author names to bio pages. For YMYL content (health, finance), author transparency is especially important for Google's E-E-A-T assessment.",
+   "category": "Trust",
+   "group": "seo",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "author-byline",
+     "status": "warn",
+     "message": "No content pages have author attribution",
+     "affectedPages": [],
+     "affectedPagesCount": 0,
+     "affectedPagesHasMore": false,
+     "legacyValue": "Add author bylines to build E-E-A-T"
+    }
+   ]
+  },
+  {
+   "ruleId": "eeat/privacy-policy",
+   "name": "Privacy Policy",
+   "description": "Checks for privacy policy page linked from footer",
+   "solution": "A privacy policy is required by law in many jurisdictions (GDPR, CCPA) and signals trustworthiness. Link it from your footer on every page. Cover: what data you collect, how you use it, third-party sharing, user rights, and contact for privacy concerns. Keep it updated when practices change. A concrete path in `paths` that the crawl did not reach is requested once after the crawl (robots.txt and the per-host limits apply), so a policy nothing links to is found; the finding says which paths were probed. A policy your pages link to but the crawl did not fetch (an excluded path, or past the page limit) is reported as linked but not crawled rather than missing; crawl it to have it checked.",
+   "category": "Trust",
+   "group": "seo",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "privacy-linked",
+     "status": "warn",
+     "message": "Privacy policy only linked from 0% of pages",
+     "affectedPages": [],
+     "affectedPagesCount": 0,
+     "affectedPagesHasMore": false,
+     "legacyValue": "Add privacy link to footer on all pages"
+    }
+   ]
+  },
+  {
+   "ruleId": "eeat/content-dates",
+   "name": "Content Dates",
+   "description": "Checks for published and modified dates on content",
+   "solution": "Visible dates show content freshness and help users assess relevance. Include datePublished and dateModified in Article schema. Show human-readable dates on pages. Update dateModified when making significant changes. Fresh content signals ongoing maintenance and expertise. Stale dates may hurt rankings for time-sensitive topics.",
+   "category": "Trust",
+   "group": "seo",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "date-published",
+     "status": "warn",
+     "message": "No content pages have datePublished",
+     "affectedPages": [],
+     "affectedPagesCount": 0,
+     "affectedPagesHasMore": false,
+     "legacyValue": "Add dates to Article schema"
+    }
+   ]
+  },
+  {
+   "ruleId": "ax/token-weight",
+   "name": "Token Weight",
+   "description": "Estimates the LLM token cost of a page's raw HTML and reports the text-to-HTML ratio, how much of that cost is actual content versus markup, scripts, and styles",
+   "solution": "Strip or externalize inline <script>/<style> blocks, avoid deeply nested wrapper divs and long utility-class strings on content-bearing elements, and serve lean server-rendered markup rather than a client framework's verbose hydration output, especially on content pages. Consider Markdown content negotiation, which sidesteps the ratio problem by removing HTML markup from the response entirely.",
+   "category": "Agent experience (AX)",
+   "group": "ai",
+   "severity": "warning",
+   "checks": [
+    {
+     "name": "token-weight-ratio",
+     "status": "warn",
+     "message": "Visible text is under 15% of the page HTML, agents pay token cost mostly for markup, scripts, and styles",
+     "affectedPages": [
+      "https://www.example-shop.com.au/contact",
+      "https://www.example-shop.com.au/privacy",
+      "https://www.example-shop.com.au/terms"
+     ],
+     "affectedPagesCount": 3,
+     "affectedPagesHasMore": false,
+     "items": [
+      {
+       "id": "https://www.aurextruckparts.com.au/contact",
+       "label": "~7% of HTML is visible text (~3,520 est. tokens)",
+       "sourcePages": [
+        "https://www.aurextruckparts.com.au/contact"
+       ]
+      },
+      {
+       "id": "https://www.aurextruckparts.com.au/privacy",
+       "label": "~3% of HTML is visible text (~3,387 est. tokens)",
+       "sourcePages": [
+        "https://www.aurextruckparts.com.au/privacy"
+       ]
+      },
+      {
+       "id": "https://www.aurextruckparts.com.au/terms",
+       "label": "~4% of HTML is visible text (~3,415 est. tokens)",
+       "sourcePages": [
+        "https://www.aurextruckparts.com.au/terms"
+       ]
+      }
+     ],
+     "details": {
+      "textLength": 488,
+      "htmlLength": 13655
+     },
+     "legacyValue": "7"
+    }
+   ]
+  }
+ ],
+ "infoChecks": [
+  {
+   "ruleId": "ax/llms-txt",
+   "name": "llms.txt",
+   "check": "llms-txt-format",
+   "message": "Valid llms.txt format (47 links)"
+  },
+  {
+   "ruleId": "ax/llms-txt",
+   "name": "llms.txt",
+   "check": "llms-txt-present",
+   "message": "/llms.txt found (12419 bytes)"
+  }
+ ],
+ "skippedChecks": [
+  {
+   "ruleId": "content/near-duplicate",
+   "name": "Near-Duplicate Content",
+   "check": "near-duplicate",
+   "reason": "scan-truncated",
+   "outcome": "coverage_gap",
+   "pages": [],
+   "pagesCount": 0,
+   "pagesHasMore": false
+  }
+ ]
+}

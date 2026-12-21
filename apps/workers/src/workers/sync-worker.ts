@@ -7,6 +7,7 @@ import {
 } from '@seo/db';
 import {
   agencyIntegrations,
+  clientReports,
   apiUsageLedger,
   bingBacklinkSnapshots,
   ga4DailyMetrics,
@@ -17,6 +18,7 @@ import {
   projectIntegrations,
   projects,
   seoDriftBaselines,
+  seoTasks,
   sitemapWatchSnapshots,
 } from '@seo/db/schema';
 import {
@@ -32,7 +34,100 @@ import {
   resolveProjectCredential,
   type SeoContract,
 } from '@seo/providers';
-import { SyncJobPayloadSchema, type SyncJobPayload } from '../queues.js';
+import {
+  SyncJobPayloadSchema,
+  type ReportJobPayload,
+  type SyncJobPayload,
+} from '../queues.js';
+import { previousWeekRange, sendCriticalDriftAlert } from '../digest-delivery.js';
+
+export interface SyncWorkerDeps {
+  /** Enqueues a report-queue job (Monday digest). Injected so tests need no Redis. */
+  enqueueReport?: (payload: ReportJobPayload) => Promise<unknown>;
+}
+import {
+  buildDecayTaskCopy,
+  DECAY_DEFAULTS,
+  dedupeDecayCandidates,
+  detectDecayingPages,
+  type PageClickWindow,
+} from '../decay-detection.js';
+
+/**
+ * M9 nightly content-decay autopilot: compares GSC page clicks over the latest
+ * 28 days against the prior 28 days (anchored on the newest synced GSC date,
+ * since GSC lags ~3 days) and creates deduped `content_decay` draft tasks.
+ * Returns the number of tasks created.
+ */
+export async function createDecayTasksForProject(
+  db: Database,
+  project: { id: string; organizationId: string },
+  now: Date = new Date()
+): Promise<number> {
+  const [anchorRow] = await db
+    .select({ maxDate: sql<string | null>`MAX(${gscDailyMetrics.metricDate})` })
+    .from(gscDailyMetrics)
+    .where(eq(gscDailyMetrics.projectId, project.id));
+  if (!anchorRow?.maxDate) return 0;
+  const anchor = sql`${anchorRow.maxDate}::date`;
+
+  const rows = await db
+    .select({
+      page: gscDailyMetrics.page,
+      recentClicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}) FILTER (WHERE ${gscDailyMetrics.metricDate} > ${anchor} - 28), 0)::int`,
+      priorClicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}) FILTER (WHERE ${gscDailyMetrics.metricDate} <= ${anchor} - 28), 0)::int`,
+    })
+    .from(gscDailyMetrics)
+    .where(
+      and(
+        eq(gscDailyMetrics.projectId, project.id),
+        sql`${gscDailyMetrics.metricDate} > ${anchor} - 56`
+      )
+    )
+    .groupBy(gscDailyMetrics.page);
+
+  const candidates = detectDecayingPages(
+    rows.map((r): PageClickWindow => ({
+      page: r.page,
+      recentClicks: Number(r.recentClicks),
+      priorClicks: Number(r.priorClicks),
+    }))
+  );
+  if (candidates.length === 0) return 0;
+
+  const since = new Date(now.getTime() - DECAY_DEFAULTS.dedupeDays * 24 * 60 * 60 * 1000);
+  const existing = await db
+    .select({ targetUrl: seoTasks.targetUrl, createdAt: seoTasks.createdAt })
+    .from(seoTasks)
+    .where(
+      and(
+        eq(seoTasks.projectId, project.id),
+        eq(seoTasks.source, 'content_decay'),
+        sql`${seoTasks.createdAt} >= ${since.toISOString()}`
+      )
+    );
+
+  const fresh = dedupeDecayCandidates(candidates, existing, now);
+  for (const c of fresh) {
+    const copy = buildDecayTaskCopy(c);
+    await db.insert(seoTasks).values({
+      organizationId: project.organizationId,
+      projectId: project.id,
+      title: copy.title,
+      description: copy.description,
+      category: 'content',
+      priority: c.dropPct >= 0.5 ? 'high' : 'medium',
+      status: 'todo',
+      effort: 'medium',
+      source: 'content_decay',
+      targetUrl: c.page,
+      weekBucket: 'next_week',
+      // Draft: agency reviews before it is shown in the client portal.
+      clientVisible: false,
+    });
+  }
+  return fresh.length;
+}
 
 function isoDateDaysAgo(days: number): string {
   const d = new Date();
@@ -459,9 +554,80 @@ async function syncOpenPageRankDomains(
 
 export async function processSyncJob(
   rawPayload: unknown,
-  db: Database = getAdminDb()
+  db: Database = getAdminDb(),
+  deps: SyncWorkerDeps = {}
 ): Promise<SyncWorkerResult> {
   const payload: SyncJobPayload = SyncJobPayloadSchema.parse(rawPayload);
+
+  if (payload.type === 'monday-digest') {
+    // M9: Monday 08:00 UTC — draft a weekly report per opted-in project and queue
+    // PDF generation; the report worker then delivers it (webhook + email).
+    const { periodStart, periodEnd } = previousWeekRange();
+    const rows = await db
+      .select({ id: projects.id, organizationId: projects.organizationId })
+      .from(projectAutomations)
+      .innerJoin(projects, eq(projects.id, projectAutomations.projectId))
+      .where(and(eq(projects.isActive, true), eq(projectAutomations.enableMondayDigest, true)));
+
+    let queued = 0;
+    for (const proj of rows) {
+      // Idempotent: one weekly digest report per project per period.
+      const [existing] = await db
+        .select({ id: clientReports.id })
+        .from(clientReports)
+        .where(
+          and(
+            eq(clientReports.projectId, proj.id),
+            eq(clientReports.reportType, 'weekly'),
+            eq(clientReports.periodEnd, periodEnd)
+          )
+        )
+        .limit(1);
+      if (existing) continue;
+
+      const [draft] = await db
+        .insert(clientReports)
+        .values({
+          organizationId: proj.organizationId,
+          projectId: proj.id,
+          reportType: 'weekly',
+          title: `Weekly SEO Progress Report (${periodStart} to ${periodEnd})`,
+          periodStart,
+          periodEnd,
+          aiExecutiveSummary: 'Generating executive narrative and PDF snapshot...',
+          metricsSnapshotJson: {},
+          publishedToClient: false,
+        })
+        .returning({ id: clientReports.id });
+      if (!draft) continue;
+
+      if (!deps.enqueueReport) {
+        throw new Error('monday-digest requires an enqueueReport dependency');
+      }
+      await deps.enqueueReport({
+        reportId: draft.id,
+        projectId: proj.id,
+        organizationId: proj.organizationId,
+        reportType: 'weekly',
+        periodStart,
+        periodEnd,
+        regenerateNarrative: true,
+        deliverDigest: true,
+      });
+      queued += 1;
+      await db
+        .update(projectAutomations)
+        .set({ lastRunAt: new Date(), lastStatus: `digest queued (${periodEnd})`, updatedAt: new Date() })
+        .where(eq(projectAutomations.projectId, proj.id));
+    }
+    console.info(`[sync-worker] monday-digest queued ${queued} report(s)`);
+    return {
+      gscRowsUpserted: 0,
+      ga4RowsUpserted: 0,
+      bingSnapshotsUpserted: 0,
+      openPageRankDomainsUpdated: 0,
+    };
+  }
 
   if (payload.type === 'sync-project-all') {
     const projectRes = await syncSingleProject(
@@ -546,15 +712,17 @@ export async function processSyncJob(
             urlsJson: diff.urls,
             addedUrlsJson: diff.addedUrls,
             removedUrlsJson: diff.removedUrls,
+            brokenSampleJson: diff.brokenSample,
             checkedAt: new Date(),
           });
-          sitemapSummary = `urls=${diff.totalUrls}`;
+          sitemapSummary = `urls=${diff.totalUrls}, broken=${diff.brokenSample.length}/${diff.checkedSampleSize}`;
         } catch {
           sitemapSummary = 'sitemap_err';
         }
       }
 
       let driftCount = 0;
+      const criticalFindings: Array<{ url: string; messages: string[] }> = [];
       if (automation.enableWeeklyDriftGuard) {
         const baselines = await db
           .select()
@@ -568,6 +736,10 @@ export async function processSyncJob(
             captured.contract
           );
           if (findings.length > 0) driftCount += 1;
+          const critical = findings.filter((f) => f.severity === 'critical');
+          if (critical.length > 0) {
+            criticalFindings.push({ url: b.targetUrl, messages: critical.map((f) => f.message) });
+          }
           await db
             .update(seoDriftBaselines)
             .set({
@@ -581,11 +753,29 @@ export async function processSyncJob(
         }
       }
 
+      if (criticalFindings.length > 0) {
+        try {
+          const [meta] = await db
+            .select({ name: projects.name })
+            .from(projects)
+            .where(eq(projects.id, project.id));
+          await sendCriticalDriftAlert(db, {
+            projectId: project.id,
+            organizationId: project.organizationId,
+            projectName: meta?.name ?? project.normalizedDomain,
+            domain: project.normalizedDomain,
+            findings: criticalFindings,
+          });
+        } catch (err) {
+          console.error('[sync-worker] critical drift alert failed', project.id, err);
+        }
+      }
+
       await db
         .update(projectAutomations)
         .set({
           lastRunAt: new Date(),
-          lastStatus: `weekly (${sitemapSummary}, drift=${driftCount})`,
+          lastStatus: `weekly (${sitemapSummary}, drift=${driftCount}, critical=${criticalFindings.length})`,
           updatedAt: new Date(),
         })
         .where(eq(projectAutomations.id, automation.id));
@@ -614,6 +804,30 @@ export async function processSyncJob(
     totalGsc += res.gscRowsUpserted;
     totalGa4 += res.ga4RowsUpserted;
     totalBing += res.bingSnapshotsUpserted;
+  }
+
+  // M9: auto-create deduped content_decay draft tasks after the nightly sync.
+  const decayProjects = await db
+    .select({ id: projects.id, organizationId: projects.organizationId })
+    .from(projectAutomations)
+    .innerJoin(projects, eq(projects.id, projectAutomations.projectId))
+    .where(and(eq(projects.isActive, true), eq(projectAutomations.enableDecayAutoTasks, true)));
+  for (const proj of decayProjects) {
+    try {
+      const created = await createDecayTasksForProject(db, proj);
+      if (created > 0) {
+        await db
+          .update(projectAutomations)
+          .set({
+            lastRunAt: new Date(),
+            lastStatus: `nightly (decay_tasks=${created})`,
+            updatedAt: new Date(),
+          })
+          .where(eq(projectAutomations.projectId, proj.id));
+      }
+    } catch (err) {
+      console.error('[sync-worker] decay autopilot failed', proj.id, err);
+    }
   }
 
   return {

@@ -10,6 +10,7 @@ import {
   FileText,
   Loader2,
 } from 'lucide-react';
+import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import {
   GrowthPlaybookPanel,
@@ -178,69 +179,13 @@ export function BriefsClient({
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
     >
-      {/* Header & Sub-Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/agency/projects/${project.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Overview
-          </Link>
-          <div>
-            <h1 className="text-base font-semibold text-[#111827]">
-              {project.name} — Content Briefs & CORE-EEAT Optimizer
-            </h1>
-            <p className="text-xs text-[#6B7280]">{project.domain}</p>
-          </div>
-        </div>
-
-        <div className="inline-flex flex-wrap sm:flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
-          <Link
-            href={`/agency/projects/${project.id}`}
-            className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Overview
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/health`}
-            className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Site Health
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/competitors`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Competitors & Gap
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/backlinks`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Backlinks
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/geo`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            AI Visibility
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/briefs`}
-            className="px-3 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] font-medium whitespace-nowrap"
-          >
-            Content Briefs
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/reports`}
-            className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Reports
-          </Link>
-        </div>
-      </div>
+            <ProjectHeader
+        projectId={project.id}
+        projectName={project.name}
+        domain={project.domain}
+        title="Content"
+        description="Content briefs, on-page grading and internal link suggestions."
+      />
 
       {/* Generate Brief Bar */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 mb-5">
@@ -302,7 +247,7 @@ export function BriefsClient({
           <button
             type="submit"
             disabled={submitting || polling}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium hover:opacity-95 cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
           >
             {submitting || polling ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -330,7 +275,7 @@ export function BriefsClient({
         <div className="xl:col-span-4 bg-white border border-[#E6E8EC] rounded-2xl p-5">
           <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
             <h2 className="text-sm font-semibold text-[#111827]">
-              Generated Briefs
+              Briefs
             </h2>
             <span className="text-xs text-[#6B7280] tabular-nums">
               {filteredBriefs.length} saved
@@ -444,7 +389,7 @@ export function BriefsClient({
                     0 && (
                     <div className="mt-4">
                       <h3 className="text-xs font-semibold text-[#111827] mb-1.5">
-                        Recommended Title Tags
+                        Recommended title tags
                       </h3>
                       <ul className="space-y-1 text-xs text-[#374151]">
                         {selectedBrief.structuredBriefJson.recommendedTitleTags.map(
@@ -466,7 +411,7 @@ export function BriefsClient({
                     0 && (
                     <div className="mt-4">
                       <h3 className="text-xs font-semibold text-[#111827] mb-1.5">
-                        Required Semantic Entities
+                        Entities to cover
                       </h3>
                       <div className="flex flex-wrap gap-1.5">
                         {selectedBrief.structuredBriefJson.requiredEntities.map(
@@ -487,7 +432,7 @@ export function BriefsClient({
                   selectedBrief.structuredBriefJson.outlineH2H3.length > 0 && (
                     <div className="mt-4">
                       <h3 className="text-xs font-semibold text-[#111827] mb-2">
-                        Structured H2 / H3 Outline
+                        Outline (H2 / H3)
                       </h3>
                       <div className="space-y-2.5">
                         {selectedBrief.structuredBriefJson.outlineH2H3.map(
@@ -521,7 +466,7 @@ export function BriefsClient({
                     0 && (
                     <div className="mt-4">
                       <h3 className="text-xs font-semibold text-[#111827] mb-2">
-                        CORE-EEAT Quality Checklist
+                        E-E-A-T checklist
                       </h3>
                       <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-xs text-[#374151]">
                         {selectedBrief.structuredBriefJson.coreEeatChecklist.map(
@@ -545,7 +490,7 @@ export function BriefsClient({
                 <div className="flex items-center gap-2 mb-2">
                   <FileText className="w-4 h-4 text-[#4F7CAC]" />
                   <h3 className="text-xs font-semibold text-[#111827]">
-                    Analyzed Top SERP URLs ({selectedBrief.serpUrlsJson.length})
+                    SERP results analyzed ({selectedBrief.serpUrlsJson.length})
                   </h3>
                 </div>
                 <ul className="space-y-1 text-xs text-[#4F7CAC] mb-4">

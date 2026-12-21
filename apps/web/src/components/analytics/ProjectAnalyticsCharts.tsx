@@ -91,6 +91,8 @@ export function ProjectAnalyticsCharts({
     shortDate: d.date.slice(5),
   }));
 
+  const sparse = trendData.length < 7;
+
   const annotationDates = new Set(
     annotations.map((a) => a.annotationDate.slice(5))
   );
@@ -123,11 +125,18 @@ export function ProjectAnalyticsCharts({
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-sm font-semibold text-[#111827]">
-              Organic Search Performance (28 Days)
+              Organic search performance
             </h2>
-            <p className="text-xs text-[#6B7280] mt-0.5">
-              Clicks, impressions, and average ranking position with annotation markers
-            </p>
+            <div className="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-[#6B7280]">
+              <LegendDot color={accent} label="Clicks (left axis)" />
+              <LegendDot color="#4F7CAC" label="Impressions (right axis)" />
+              {showPosition && <LegendDot color="#10B981" label="Avg position" dashed />}
+              {sparse && (
+                <span className="text-[#B45309]">
+                  Only {trendData.length} day{trendData.length === 1 ? '' : 's'} synced so far
+                </span>
+              )}
+            </div>
           </div>
           <label className="inline-flex items-center gap-1.5 text-xs text-[#374151] cursor-pointer">
             <input
@@ -135,7 +144,7 @@ export function ProjectAnalyticsCharts({
               checked={showPosition}
               onChange={(e) => setShowPosition(e.target.checked)}
             />
-            Show Avg Position
+            Show position
           </label>
         </div>
 
@@ -146,60 +155,80 @@ export function ProjectAnalyticsCharts({
         ) : (
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={trendData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+              <ComposedChart data={trendData} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
                 <defs>
                   <linearGradient id="clicksFillGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor={accent} stopOpacity={0.28} />
                     <stop offset="95%" stopColor={accent} stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="#F3F4F6" strokeDasharray="3 3" />
-                <XAxis dataKey="shortDate" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                <YAxis
-                  yAxisId="right"
-                  orientation="right"
-                  reversed={showPosition}
+                <CartesianGrid stroke="var(--chart-grid, #F3F4F6)" vertical={false} />
+                <XAxis
+                  dataKey="shortDate"
                   tick={{ fontSize: 11, fill: '#6B7280' }}
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={24}
                 />
-                <Tooltip />
+                <YAxis
+                  yAxisId="clicks"
+                  tick={{ fontSize: 11, fill: '#6B7280' }}
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                  width={40}
+                />
+                <YAxis
+                  yAxisId="impressions"
+                  orientation="right"
+                  tick={{ fontSize: 11, fill: '#6B7280' }}
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                  width={44}
+                />
+                {/* Position gets its own hidden, inverted axis: rank 1 sits at the top. */}
+                <YAxis yAxisId="position" hide reversed domain={[1, 'dataMax + 2']} />
+                <Tooltip content={<TrendTooltip accent={accent} />} />
                 {[...annotationDates].map((sd) => (
                   <ReferenceLine
                     key={sd}
-                    yAxisId="left"
+                    yAxisId="clicks"
                     x={sd}
-                    stroke="#E85D3F"
+                    stroke="#9CA3AF"
                     strokeDasharray="3 3"
                   />
                 ))}
                 <Area
-                  yAxisId="left"
+                  yAxisId="clicks"
                   type="monotone"
                   dataKey="clicks"
                   name="Clicks"
                   stroke={accent}
                   strokeWidth={2.25}
                   fill="url(#clicksFillGrad)"
+                  dot={sparse ? { r: 3.5, fill: accent, strokeWidth: 0 } : false}
+                  activeDot={{ r: 4 }}
                 />
                 <Line
-                  yAxisId="right"
+                  yAxisId="impressions"
                   type="monotone"
                   dataKey="impressions"
                   name="Impressions"
                   stroke="#4F7CAC"
                   strokeWidth={2}
-                  dot={false}
+                  dot={sparse ? { r: 3, fill: '#4F7CAC', strokeWidth: 0 } : false}
                 />
                 {showPosition && (
                   <Line
-                    yAxisId="right"
+                    yAxisId="position"
                     type="monotone"
                     dataKey="avgPosition"
-                    name="Avg Pos"
+                    name="Avg position"
                     stroke="#10B981"
                     strokeWidth={1.75}
                     strokeDasharray="4 3"
-                    dot={false}
+                    dot={sparse ? { r: 3, fill: '#10B981', strokeWidth: 0 } : false}
                   />
                 )}
               </ComposedChart>
@@ -216,7 +245,7 @@ export function ProjectAnalyticsCharts({
             accentColor={accent}
             subtitle={
               extra?.liveSourceNote ??
-              'Target countries & synced geographic performance'
+              'Search Console clicks by country, last 28 days.'
             }
           />
         </div>
@@ -224,10 +253,10 @@ export function ProjectAnalyticsCharts({
         <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-[#111827]">
-              Traffic Channels & Devices
+              Channels & devices
             </h3>
             <p className="text-xs text-[#6B7280] mt-0.5">
-              Organic, Paid Search, Direct &amp; device split
+              GA4 sessions, last 28 days
             </p>
           </div>
 
@@ -253,7 +282,7 @@ export function ProjectAnalyticsCharts({
             </div>
           ) : (
             <div className="h-36 flex items-center justify-center text-xs text-[#6B7280] bg-[#FAFAFB] rounded-xl border border-dashed border-[#E6E8EC]">
-              Connect GA4 to unlock channel donut
+              Connect GA4 to see channel and device split.
             </div>
           )}
 
@@ -288,143 +317,193 @@ export function ProjectAnalyticsCharts({
         </div>
       </div>
 
-      {/* 3. Top Queries, Top Pages & Competitor Authority Bar Charts */}
+      {/* 3. Top queries, top pages and authority benchmark */}
       <div className="grid lg:grid-cols-3 gap-4">
+        <RankedList
+          title="Top queries"
+          caption="Last 28 days · by impressions"
+          emptyText="Query data appears after the first Search Console sync."
+          color="#4F7CAC"
+          rows={(extra?.topQueries ?? []).slice(0, 6).map((q) => ({
+            key: q.query,
+            label: q.query,
+            value: q.impressions,
+            meta: `${q.clicks.toLocaleString()} clicks · pos ${q.avgPosition.toFixed(1)}`,
+          }))}
+        />
+        <RankedList
+          title="Top landing pages"
+          caption="Last 28 days · by impressions"
+          emptyText="Page data appears after the first Search Console sync."
+          color={accent}
+          rows={(extra?.topPages ?? []).slice(0, 6).map((p) => ({
+            key: p.page,
+            label: shortPath(p.page),
+            title: p.page,
+            value: p.impressions,
+            meta: `${p.clicks.toLocaleString()} clicks · pos ${p.avgPosition.toFixed(1)}`,
+          }))}
+        />
         <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
-          <h3 className="text-sm font-semibold text-[#111827] mb-3">
-            Top Search Queries (Impressions)
-          </h3>
-          {extra && extra.topQueries.length > 0 ? (
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={extra.topQueries.slice(0, 6).map((q) => ({
-                    ...q,
-                    shortQuery:
-                      q.query.length > 22 ? `${q.query.slice(0, 21)}…` : q.query,
-                  }))}
-                  layout="vertical"
-                  margin={{ top: 0, right: 14, left: 6, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="#F3F4F6" strokeDasharray="3 3" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                  <YAxis
-                    type="category"
-                    dataKey="shortQuery"
-                    width={132}
-                    tick={{ fontSize: 11, fill: '#6B7280' }}
-                  />
-                  <Tooltip
-                    formatter={(val: number) => [val.toLocaleString(), 'Impressions']}
-                    labelFormatter={(_, payload) =>
-                      (payload?.[0]?.payload as { query?: string } | undefined)?.query ?? ''
-                    }
-                  />
-                  <Bar dataKey="impressions" name="Impressions" fill="#4F7CAC" radius={[0, 6, 6, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <p className="text-xs text-[#6B7280] py-8 text-center">No query data synced yet.</p>
-          )}
-        </div>
-
-        <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
-          <h3 className="text-sm font-semibold text-[#111827] mb-3">
-            Top Landing Pages (Impressions)
-          </h3>
-          {extra && extra.topPages.length > 0 ? (
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={extra.topPages.slice(0, 6).map((p) => ({
-                    ...p,
-                    shortPath: (() => {
-                      try {
-                        const path = new URL(p.page).pathname;
-                        return path === '/'
-                          ? '/'
-                          : path.length > 20
-                            ? `…${path.slice(-19)}`
-                            : path;
-                      } catch {
-                        return p.page.slice(-20);
-                      }
-                    })(),
-                  }))}
-                  layout="vertical"
-                  margin={{ top: 0, right: 14, left: 6, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="#F3F4F6" strokeDasharray="3 3" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 11, fill: '#6B7280' }} />
-                  <YAxis
-                    type="category"
-                    dataKey="shortPath"
-                    width={126}
-                    tick={{ fontSize: 11, fill: '#6B7280' }}
-                  />
-                  <Tooltip
-                    formatter={(val: number) => [val.toLocaleString(), 'Impressions']}
-                    labelFormatter={(_, payload) =>
-                      (payload?.[0]?.payload as { page?: string } | undefined)?.page ?? ''
-                    }
-                  />
-                  <Bar dataKey="impressions" name="Impressions" fill={accent} radius={[0, 6, 6, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <p className="text-xs text-[#6B7280] py-8 text-center">No page data synced yet.</p>
-          )}
-        </div>
-
-        <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
-          <h3 className="text-sm font-semibold text-[#111827] mb-3">
-            Domain Authority Benchmark (OPR)
-          </h3>
-          {authChartData.length > 0 ? (
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={authChartData.map((d) => ({
-                    ...d,
-                    shortDomain:
-                      d.domain.length > 11 ? `${d.domain.slice(0, 10)}…` : d.domain,
-                  }))}
-                  margin={{ top: 4, right: 8, left: -18, bottom: 18 }}
-                >
-                  <CartesianGrid stroke="#F3F4F6" strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="shortDomain"
-                    interval={0}
-                    angle={-24}
-                    textAnchor="end"
-                    height={46}
-                    tick={{ fontSize: 11, fill: '#6B7280' }}
-                  />
-                  <YAxis domain={[0, 10]} tick={{ fontSize: 11, fill: '#6B7280' }} />
-                  <Tooltip
-                    formatter={(val: number) => [val.toFixed(2), 'OpenPageRank']}
-                    labelFormatter={(_, payload) =>
-                      (payload?.[0]?.payload as { fullDomain?: string } | undefined)
-                        ?.fullDomain ?? ''
-                    }
-                  />
-                  <Bar dataKey="score" name="OpenPageRank" radius={[6, 6, 0, 0]}>
-                    {authChartData.map((d, i) => (
-                      <Cell key={i} fill={d.isClient ? accent : '#4F7CAC'} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
+          <h3 className="text-sm font-semibold text-[#111827]">Authority vs. competitors</h3>
+          <p className="text-[11px] text-[#6B7280] mt-0.5 mb-4">OpenPageRank, 0–10 scale</p>
+          {authChartData.length === 0 ? (
             <p className="text-xs text-[#6B7280] py-8 text-center">
-              Authority scores appear after OpenPageRank sync.
+              Scores appear after the monthly OpenPageRank sync.
             </p>
+          ) : (
+            <ul className="space-y-3">
+              {[...authChartData]
+                .sort((x, y) => y.score - x.score)
+                .map((d) => (
+                  <li key={d.fullDomain}>
+                    <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                      <span
+                        className={`truncate ${d.isClient ? 'font-semibold text-[#111827]' : 'text-[#374151]'}`}
+                        title={d.fullDomain}
+                      >
+                        {d.fullDomain.replace(/^www\./, '')}
+                        {d.isClient && (
+                          <span className="ml-1.5 text-[10px] font-medium text-[#6B7280]">You</span>
+                        )}
+                      </span>
+                      <span className="tabular-nums font-medium text-[#111827]">{d.score.toFixed(2)}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#F3F4F6] overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${(d.score / 10) * 100}%`,
+                          backgroundColor: d.isClient ? accent : '#94A3B8',
+                        }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              {authChartData.length === 1 && (
+                <li className="text-[11px] text-[#6B7280] pt-1">
+                  Add competitors on the Keywords tab to compare authority.
+                </li>
+              )}
+            </ul>
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function shortPath(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.pathname === '/' ? u.hostname.replace(/^www\./, '') + '/' : u.pathname;
+  } catch {
+    return url;
+  }
+}
+
+function LegendDot({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span
+        className="inline-block w-3 h-0.5 rounded-full"
+        style={
+          dashed
+            ? { backgroundImage: `linear-gradient(90deg, ${color} 60%, transparent 0)`, backgroundSize: '4px 2px' }
+            : { backgroundColor: color }
+        }
+      />
+      {label}
+    </span>
+  );
+}
+
+interface TrendTooltipProps {
+  accent: string;
+  active?: boolean;
+  label?: string;
+  payload?: Array<{ dataKey?: string | number; value?: number }>;
+}
+
+function TrendTooltip({ accent, active, label, payload }: TrendTooltipProps) {
+  if (!active || !payload?.length) return null;
+  const get = (k: string) => payload.find((p) => p.dataKey === k)?.value;
+  const clicks = get('clicks');
+  const impressions = get('impressions');
+  const position = get('avgPosition');
+  const ctr = clicks !== undefined && impressions ? (clicks / impressions) * 100 : null;
+  return (
+    <div className="rounded-xl border border-[#E6E8EC] bg-white px-3 py-2 text-xs shadow-lg tabular-nums min-w-[150px]">
+      <div className="font-semibold text-[#111827] mb-1">{label}</div>
+      {clicks !== undefined && (
+        <Row color={accent} name="Clicks" value={clicks.toLocaleString()} />
+      )}
+      {impressions !== undefined && (
+        <Row color="#4F7CAC" name="Impressions" value={impressions.toLocaleString()} />
+      )}
+      {ctr !== null && <Row color="#9CA3AF" name="CTR" value={`${ctr.toFixed(2)}%`} />}
+      {position !== undefined && (
+        <Row color="#10B981" name="Avg position" value={position.toFixed(1)} />
+      )}
+    </div>
+  );
+}
+
+function Row({ color, name, value }: { color: string; name: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-0.5">
+      <span className="inline-flex items-center gap-1.5 text-[#6B7280]">
+        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+        {name}
+      </span>
+      <span className="font-medium text-[#111827]">{value}</span>
+    </div>
+  );
+}
+
+function RankedList({
+  title,
+  caption,
+  emptyText,
+  color,
+  rows,
+}: {
+  title: string;
+  caption: string;
+  emptyText: string;
+  color: string;
+  rows: Array<{ key: string; label: string; title?: string; value: number; meta: string }>;
+}) {
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
+      <h3 className="text-sm font-semibold text-[#111827]">{title}</h3>
+      <p className="text-[11px] text-[#6B7280] mt-0.5 mb-4">{caption}</p>
+      {rows.length === 0 ? (
+        <p className="text-xs text-[#6B7280] py-8 text-center">{emptyText}</p>
+      ) : (
+        <ul className="space-y-3">
+          {rows.map((r) => (
+            <li key={r.key}>
+              <div className="flex items-baseline justify-between gap-3 text-xs mb-1">
+                <span className="truncate text-[#111827]" title={r.title ?? r.label}>
+                  {r.label}
+                </span>
+                <span className="tabular-nums font-medium text-[#111827] shrink-0">
+                  {r.value.toLocaleString()}
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-[#F3F4F6] overflow-hidden">
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${(r.value / max) * 100}%`, backgroundColor: color }}
+                />
+              </div>
+              <div className="text-[10px] text-[#9CA3AF] mt-1 tabular-nums">{r.meta}</div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

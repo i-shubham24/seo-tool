@@ -185,6 +185,28 @@ describe('SquirrelScan Audit Adapter, Fingerprinting, Diff & SSRF Guard', () => 
     expect(isPrivateOrReservedIp('::1')).toBe(true);
     expect(isPrivateOrReservedIp('93.184.216.34')).toBe(false);
 
+    // IPv6: public global unicast is allowed (dual-stack sites must not be rejected)
+    expect(isPrivateOrReservedIp('2606:4700::6810:84e5')).toBe(false);
+    expect(isPrivateOrReservedIp('2a00:1450:4001:80b::200e')).toBe(false);
+    // NAT64 64:ff9b::/96 is judged by its embedded IPv4 (hex and dotted forms)
+    expect(isPrivateOrReservedIp('64:ff9b::401d:1141')).toBe(false); // 64.29.17.65
+    expect(isPrivateOrReservedIp('64:ff9b::93.184.216.34')).toBe(false);
+    expect(isPrivateOrReservedIp('64:ff9b::7f00:1')).toBe(true); // 127.0.0.1
+    expect(isPrivateOrReservedIp('64:ff9b::a9fe:a9fe')).toBe(true); // 169.254.169.254
+    expect(isPrivateOrReservedIp('64:ff9b:1::a00:1')).toBe(true); // local-use NAT64
+    // IPv4-mapped and 6to4 also unwrap to the embedded IPv4
+    expect(isPrivateOrReservedIp('::ffff:10.0.0.1')).toBe(true);
+    expect(isPrivateOrReservedIp('::ffff:7f00:1')).toBe(true);
+    expect(isPrivateOrReservedIp('::ffff:93.184.216.34')).toBe(false);
+    expect(isPrivateOrReservedIp('2002:c0a8:0101::1')).toBe(true); // 192.168.1.1
+    // Always-blocked ranges
+    expect(isPrivateOrReservedIp('::')).toBe(true);
+    expect(isPrivateOrReservedIp('fd00::1')).toBe(true);
+    expect(isPrivateOrReservedIp('fe80::1%eth0')).toBe(true);
+    expect(isPrivateOrReservedIp('ff02::1')).toBe(true);
+    expect(isPrivateOrReservedIp('2001:db8::1')).toBe(true);
+    expect(isPrivateOrReservedIp('2001:0:4136:e378::1')).toBe(true); // Teredo
+
     await expect(
       validateAuditTargetDomain('acmedental.example.com', { skipDnsLookup: true })
     ).resolves.toBe('acmedental.example.com');

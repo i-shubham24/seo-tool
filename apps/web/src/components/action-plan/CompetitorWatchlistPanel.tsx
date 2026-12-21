@@ -117,7 +117,7 @@ export function CompetitorWatchlistPanel({ projectId }: { projectId: string }) {
       <div className="border-b border-[#E6E8EC] pb-3">
         <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
           <Eye className="w-4 h-4 text-[#E85D3F]" />
-          Competitor Change Watchlist
+          Competitor watchlist
         </h2>
         <p className="text-xs text-[#6B7280] mt-0.5">
           Track key competitor pages for title, H1, schema, or content updates (also receives live ChangeDetection.io webhooks).
@@ -154,7 +154,7 @@ export function CompetitorWatchlistPanel({ projectId }: { projectId: string }) {
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
         >
           <Plus className="w-3.5 h-3.5" />
           {submitting ? 'Adding...' : 'Watch Page'}
@@ -202,7 +202,7 @@ export function CompetitorWatchlistPanel({ projectId }: { projectId: string }) {
 
       {snapshots.length > 0 && (
         <div className="pt-2 border-t border-[#E6E8EC] space-y-1.5">
-          <h3 className="text-xs font-semibold text-[#111827]">Recent Snapshot Log</h3>
+          <h3 className="text-xs font-semibold text-[#111827]">Recent snapshots</h3>
           <div className="divide-y divide-[#F3F4F6]">
             {snapshots.slice(0, 8).map((s) => (
               <div

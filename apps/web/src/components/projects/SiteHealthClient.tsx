@@ -26,7 +26,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { ProjectHeader } from '@/components/shell/ProjectHeader';
+import { AuditFixList } from './AuditFixList';
 import { AppShell } from '@/components/shell/AppShell';
+import { Select } from '@/components/ui/Select';
 import {
   CwvAndBotLogsPanel,
   type BotLogAnalysisItem,
@@ -90,6 +93,9 @@ const TONE_CLASSES = {
   neutral: 'bg-[#F3F4F6] text-[#6B7280]',
 };
 
+type HealthView = 'audit' | 'performance' | 'indexing' | 'tools';
+const HEALTH_VIEWS: HealthView[] = ['audit', 'performance', 'indexing', 'tools'];
+
 export function SiteHealthClient({
   mode,
   user,
@@ -102,6 +108,17 @@ export function SiteHealthClient({
   const accent =
     mode === 'portal' ? organization.primaryColor || '#E85D3F' : '#E85D3F';
 
+  const [view, setView] = useState<HealthView>('audit');
+  useEffect(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get('view') as HealthView | null;
+      if (v && HEALTH_VIEWS.includes(v) && (mode === 'agency' || v === 'audit' || v === 'performance')) {
+        setView(v);
+      }
+    } catch {
+      // ignore
+    }
+  }, [mode]);
   const [summary, setSummary] = useState<SiteHealthSummaryResponse>(initialSummary);
   const [issuesData, setIssuesData] = useState<SiteHealthIssuesResponse>(initialIssues);
   const [loadingIssues, setLoadingIssues] = useState(false);
@@ -255,6 +272,31 @@ export function SiteHealthClient({
   const primaryCwv = summary.cwvSnapshot?.primary ?? null;
   const cwvPages = summary.cwvSnapshot?.pages ?? [];
   const totalPages = Math.max(1, Math.ceil(issuesData.total / pageSize));
+  const healthViews: Array<{ key: HealthView; label: string }> =
+    mode === 'agency'
+      ? [
+          { key: 'audit', label: 'Audit' },
+          { key: 'performance', label: 'Performance' },
+          { key: 'indexing', label: 'Indexing & monitoring' },
+          { key: 'tools', label: 'Tools' },
+        ]
+      : [
+          { key: 'audit', label: 'Audit' },
+          { key: 'performance', label: 'Performance' },
+        ];
+
+  function selectView(next: HealthView) {
+    setView(next);
+    try {
+      const url = new URL(window.location.href);
+      if (next === 'audit') url.searchParams.delete('view');
+      else url.searchParams.set('view', next);
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // URL sync is a convenience only
+    }
+  }
+
   const basePath =
     mode === 'agency'
       ? `/agency/projects/${summary.project.id}`
@@ -275,100 +317,28 @@ export function SiteHealthClient({
       }}
     >
       {/* Header & Project Sub-Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={basePath}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Overview
-          </Link>
-          <div>
-            <h1 className="text-base font-semibold text-[#111827]">
-              {summary.project.name} — Site Health & GEO
-            </h1>
-            <p className="text-xs text-[#6B7280]">{summary.project.domain}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
-            <Link
-              href={basePath}
-              className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              Overview
-            </Link>
-            <Link
-              href={`${basePath}/health`}
-              className="px-3 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] font-medium whitespace-nowrap"
-            >
-              Site Health
-            </Link>
-            {mode === 'agency' ? (
-              <>
-                <Link
-                  href={`/agency/projects/${summary.project.id}/competitors`}
-                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Competitors &amp; Gap
-                </Link>
-                <Link
-                  href={`/agency/projects/${summary.project.id}/action-plan`}
-                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Action Plan
-                </Link>
-                <Link
-                  href={`/agency/projects/${summary.project.id}/backlinks`}
-                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Backlinks
-                </Link>
-                <Link
-                  href={`/agency/projects/${summary.project.id}/geo`}
-                  className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  AI Visibility
-                </Link>
-                <Link
-                  href={`/agency/projects/${summary.project.id}/briefs`}
-                  className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Content Briefs
-                </Link>
-                <Link
-                  href={`/agency/projects/${summary.project.id}/reports`}
-                  className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-                >
-                  Reports
-                </Link>
-              </>
-            ) : (
-              <Link
-                href={`/portal/projects/${summary.project.id}/reports`}
-                className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-              >
-                Reports
-              </Link>
-            )}
-          </div>
-
-          {mode === 'agency' && (
+      <ProjectHeader
+        mode={mode}
+        projectId={summary.project.id}
+        projectName={summary.project.name}
+        domain={summary.project.domain}
+        title="Site Health"
+        description="Technical audit results, Core Web Vitals, crawler activity and indexation."
+        actions={
+          mode === 'agency' ? (
             <button
               type="button"
               disabled={isRunning}
               onClick={() => setShowAuditModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-white cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-white cursor-pointer disabled:opacity-60 whitespace-nowrap"
               style={{ backgroundColor: accent }}
             >
               <Play className="w-3.5 h-3.5" />
-              <span>{isRunning ? 'Audit Running...' : 'Run Technical Audit'}</span>
+              <span>{isRunning ? 'Audit running…' : 'Run audit'}</span>
             </button>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* Status & Failed-Run Banners */}
       {isRunning && (
@@ -401,6 +371,32 @@ export function SiteHealthClient({
         </div>
       )}
 
+      {/* Section views: keeps one page from stacking every tool at once */}
+      <div className="mb-5 flex max-w-full overflow-x-auto no-scrollbar">
+        <div
+          role="tablist"
+          aria-label="Site health views"
+          className="inline-flex bg-white border border-[#E6E8EC] rounded-xl p-1 text-xs font-medium whitespace-nowrap"
+        >
+          {healthViews.map((v) => (
+            <button
+              key={v.key}
+              type="button"
+              role="tab"
+              aria-selected={view === v.key}
+              onClick={() => selectView(v.key)}
+              className={`px-3.5 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                view === v.key ? 'bg-[#111827] text-white' : 'text-[#6B7280] hover:text-[#111827]'
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {view === 'audit' && (
+        <>
       {/* KPI & Regression Diff Strip */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         <div>
@@ -494,7 +490,7 @@ export function SiteHealthClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-semibold text-[#111827]">
-                Health & GEO Score Trend
+                Health score trend
               </h2>
               <div className="flex items-center gap-4 text-xs">
                 <span className="inline-flex items-center gap-1.5">
@@ -552,12 +548,17 @@ export function SiteHealthClient({
             )}
           </div>
 
-          {/* Filterable Issue Explorer Table */}
+          <AuditFixList
+            projectId={summary.project.id}
+            refreshKey={summary.latestRunStatus?.status === 'completed' ? String(latest?.healthScore ?? '') + String(summary.latestRunStatus?.status) : summary.latestRunStatus?.status}
+          />
+
+          {/* Filterable Issues Table */}
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6E8EC]">
               <div>
                 <h2 className="text-sm font-semibold text-[#111827]">
-                  Issue Explorer ({issuesData.total})
+                  Issues ({issuesData.total})
                 </h2>
                 <p className="text-xs text-[#6B7280]">
                   Filter findings by severity, category, or crawl-to-crawl diff status
@@ -565,52 +566,54 @@ export function SiteHealthClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Filter by severity"
+                <Select
+                  ariaLabel="Filter by severity"
                   value={severity}
-                  onChange={(e) => {
-                    setSeverity(e.target.value);
+                  onChange={(v) => {
+                    setSeverity(v);
                     setPage(1);
                   }}
-                  className="text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl px-2.5 py-1.5"
-                >
-                  <option value="">All Severities</option>
-                  <option value="critical">Critical</option>
-                  <option value="warning">Warning</option>
-                  <option value="info">Info</option>
-                </select>
+                  options={[
+                    { value: '', label: 'All Severities' },
+                    { value: 'critical', label: 'Critical' },
+                    { value: 'warning', label: 'Warning' },
+                    { value: 'info', label: 'Info' },
+                  ]}
+                  size="sm"
+                  className="w-36"
+                />
 
-                <select
-                  aria-label="Filter by category"
+                <Select
+                  ariaLabel="Filter by category"
                   value={category}
-                  onChange={(e) => {
-                    setCategory(e.target.value);
+                  onChange={(v) => {
+                    setCategory(v);
                     setPage(1);
                   }}
-                  className="text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl px-2.5 py-1.5"
-                >
-                  <option value="">All Categories</option>
-                  {issuesData.categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: 'All Categories' },
+                    ...issuesData.categories.map((cat) => ({ value: cat, label: cat })),
+                  ]}
+                  size="sm"
+                  className="w-36"
+                />
 
-                <select
-                  aria-label="Filter by diff status"
+                <Select
+                  ariaLabel="Filter by diff status"
                   value={diffStatus}
-                  onChange={(e) => {
-                    setDiffStatus(e.target.value);
+                  onChange={(v) => {
+                    setDiffStatus(v);
                     setPage(1);
                   }}
-                  className="text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl px-2.5 py-1.5"
-                >
-                  <option value="">All Diff States</option>
-                  <option value="new">New</option>
-                  <option value="persisting">Persisting</option>
-                  <option value="fixed">Fixed</option>
-                </select>
+                  options={[
+                    { value: '', label: 'All Diff States' },
+                    { value: 'new', label: 'New' },
+                    { value: 'persisting', label: 'Persisting' },
+                    { value: 'fixed', label: 'Fixed' },
+                  ]}
+                  size="sm"
+                  className="w-36"
+                />
 
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -914,7 +917,7 @@ export function SiteHealthClient({
         </div>
       </div>
 
-      {/* Agency-Only AI Technical Fix Prioritizer & GEO Citability Audit */}
+      {/* Agency-Only Fix prioritizer & GEO Citability Audit */}
       {mode === 'agency' && (
         <SiteHealthAiPanels
           projectId={summary.project.id}
@@ -922,24 +925,23 @@ export function SiteHealthClient({
         />
       )}
 
-      {/* Phase 2D: Multi-Template Core Web Vitals & Search/AI Bot Log Analyzer */}
-      <CwvAndBotLogsPanel
-        mode={mode}
-        projectId={summary.project.id}
-        initialCwvSnapshots={initialCwvSnapshots}
-        initialLogAnalyses={initialLogAnalyses}
-      />
+        </>
+      )}
 
-      {mode === 'agency' && (
+      {view === 'performance' && (
+        <CwvAndBotLogsPanel
+          mode={mode}
+          projectId={summary.project.id}
+          initialCwvSnapshots={initialCwvSnapshots}
+          initialLogAnalyses={initialLogAnalyses}
+        />
+      )}
+
+      {mode === 'agency' && view === 'indexing' && (
         <>
           <IndexationAndDriftPanel
             projectId={summary.project.id}
             defaultDomain={summary.project.normalizedDomain}
-          />
-          <FreeSeoToolkitPanel
-            projectId={summary.project.id}
-            defaultDomain={summary.project.normalizedDomain}
-            projectName={summary.project.name}
           />
           <AutomationAndSitemapPanel
             projectId={summary.project.id}
@@ -948,12 +950,20 @@ export function SiteHealthClient({
         </>
       )}
 
+      {mode === 'agency' && view === 'tools' && (
+        <FreeSeoToolkitPanel
+          projectId={summary.project.id}
+          defaultDomain={summary.project.normalizedDomain}
+          projectName={summary.project.name}
+        />
+      )}
+
       {/* Agency-Only Modal: Run Technical Audit */}
       {mode === 'agency' && showAuditModal && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-md p-6">
             <h3 className="text-base font-semibold mb-1">
-              Run Technical & GEO Audit
+              Run site audit
             </h3>
             <p className="text-xs text-[#6B7280] mb-4">
               Runs full technical &amp; GEO site crawl on{' '}

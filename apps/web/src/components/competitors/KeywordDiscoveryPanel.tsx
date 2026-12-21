@@ -204,14 +204,14 @@ export function KeywordDiscoveryPanel({
 
   return (
     <div className="space-y-5">
-      {/* Free Keyword Explorer ($0 Engine) */}
+      {/* Free Keyword explorer ($0 Engine) */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
             <Search className="w-4 h-4 text-[#E85D3F]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                Keyword Explorer
+                Keyword explorer
               </h2>
               <p className="text-[11px] text-[#6B7280]">
                 Google Suggest A–Z + question/comparison fan-out matched against Search Console
@@ -263,7 +263,7 @@ export function KeywordDiscoveryPanel({
           <button
             type="submit"
             disabled={expanding || !seed.trim()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E85D3F] hover:bg-[#D64E31] text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {expanding ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -434,7 +434,7 @@ export function KeywordDiscoveryPanel({
           <div className="flex items-center gap-2">
             <FolderKanban className="w-4 h-4 text-[#4F7CAC]" />
             <h2 className="text-sm font-semibold text-[#111827]">
-              AI Topic Clusters & Pillar Architecture
+              Topic clusters
             </h2>
           </div>
           <span className="text-[11px] text-[#6B7280] tabular-nums">

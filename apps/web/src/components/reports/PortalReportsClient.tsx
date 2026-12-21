@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowLeft, Download, FileText } from 'lucide-react';
+import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import type { AppRole } from '@seo/db/schema';
 
@@ -63,44 +64,14 @@ export function PortalReportsClient({
       user={user}
       activeOrgId={organization.id}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/portal/projects/${project.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Overview
-          </Link>
-          <div>
-            <h1 className="text-base font-semibold text-[#111827]">
-              {project.name} — Published Reports
-            </h1>
-            <p className="text-xs text-[#6B7280]">{project.domain}</p>
-          </div>
-        </div>
-
-        <div className="inline-flex rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
-          <Link
-            href={`/portal/projects/${project.id}`}
-            className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Overview
-          </Link>
-          <Link
-            href={`/portal/projects/${project.id}/health`}
-            className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Site Health
-          </Link>
-          <Link
-            href={`/portal/projects/${project.id}/reports`}
-            className="px-3 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] font-medium whitespace-nowrap"
-          >
-            Reports
-          </Link>
-        </div>
-      </div>
+      <ProjectHeader
+        mode="portal"
+        projectId={project.id}
+        projectName={project.name}
+        domain={project.domain}
+        title="Reports"
+        description="Progress reports published by your SEO team."
+      />
 
       {reports.length === 0 ? (
         <div className="bg-white border border-[#E6E8EC] rounded-2xl p-10 text-center text-sm text-[#6B7280]">

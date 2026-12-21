@@ -16,6 +16,8 @@ import {
   growthPlaybookArtifacts,
   keywordClusters,
   organizationAlertSettings,
+  cmsPublishLog,
+  projectCmsConnections,
   projectIntegrations,
   projects,
   trackedKeywords,
@@ -662,6 +664,82 @@ describe('PostgreSQL 16 Row-Level Security (seo_app_user)', () => {
             .delete(organizationAlertSettings)
             .where(eq(organizationAlertSettings.id, alertRow.id));
         }
+      );
+    }
+  });
+
+  it('12. project_cms_connections: super_admin-only writes, analyst read-only, clients see nothing (M10)', async () => {
+    const enc = { encryptedCredentials: 'c2VjcmV0', encryptionIv: 'aXY=', encryptionAuthTag: 'dGFn' };
+
+    // agency_analyst cannot create a connection
+    await expect(
+      withTenantContext({ orgId: ORG_A, userId: USER_ANALYST, role: 'agency_analyst' }, async (tx) => {
+        await tx.insert(projectCmsConnections).values({
+          organizationId: ORG_A,
+          projectId: PROJECT_A1,
+          cmsType: 'wordpress',
+          siteUrl: 'https://acmedental.example.com',
+          ...enc,
+        });
+      })
+    ).rejects.toThrow();
+
+    const [row] = await withTenantContext(
+      { orgId: ORG_A, userId: 'user-super-admin', role: 'agency_super_admin' },
+      async (tx) =>
+        tx
+          .insert(projectCmsConnections)
+          .values({
+            organizationId: ORG_A,
+            projectId: PROJECT_A1,
+            cmsType: 'wordpress',
+            siteUrl: 'https://acmedental.example.com',
+            ...enc,
+          })
+          .onConflictDoUpdate({ target: projectCmsConnections.projectId, set: { siteUrl: 'https://acmedental.example.com' } })
+          .returning({ id: projectCmsConnections.id })
+    );
+    expect(row?.id).toBeTruthy();
+    if (!row?.id) return;
+
+    try {
+      const analystView = await withTenantContext(
+        { orgId: ORG_A, userId: USER_ANALYST, role: 'agency_analyst' },
+        async (tx) => tx.select().from(projectCmsConnections).where(eq(projectCmsConnections.id, row.id))
+      );
+      expect(analystView).toHaveLength(1);
+
+      const analystUpdate = await withTenantContext(
+        { orgId: ORG_A, userId: USER_ANALYST, role: 'agency_analyst' },
+        async (tx) =>
+          tx
+            .update(projectCmsConnections)
+            .set({ siteUrl: 'https://evil.example.com' })
+            .where(eq(projectCmsConnections.id, row.id))
+            .returning({ id: projectCmsConnections.id })
+      );
+      expect(analystUpdate).toHaveLength(0);
+
+      for (const role of ['client_admin', 'client_viewer'] as const) {
+        const rows = await withTenantContext({ orgId: ORG_A, userId: USER_VIEWER, role }, async (tx) =>
+          tx.select().from(projectCmsConnections)
+        );
+        expect(rows).toHaveLength(0);
+        const logs = await withTenantContext({ orgId: ORG_A, userId: USER_VIEWER, role }, async (tx) =>
+          tx.select().from(cmsPublishLog)
+        );
+        expect(logs).toHaveLength(0);
+      }
+
+      const orgBView = await withTenantContext(
+        { orgId: ORG_B, userId: 'user-analyst-b', role: 'agency_analyst' },
+        async (tx) => tx.select().from(projectCmsConnections).where(eq(projectCmsConnections.id, row.id))
+      );
+      expect(orgBView).toHaveLength(0);
+    } finally {
+      await withTenantContext(
+        { orgId: ORG_A, userId: 'user-super-admin', role: 'agency_super_admin' },
+        async (tx) => tx.delete(projectCmsConnections).where(eq(projectCmsConnections.id, row.id))
       );
     }
   });

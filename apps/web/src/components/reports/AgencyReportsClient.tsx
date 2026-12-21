@@ -14,6 +14,7 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react';
+import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import { ShareLinksPanel } from '@/components/reports/ShareLinksPanel';
 import type { AppRole } from '@seo/db/schema';
@@ -253,85 +254,23 @@ export function AgencyReportsClient({
       user={user}
       activeOrgId={organization.id}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/agency/projects/${project.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Overview
-          </Link>
-          <div>
-            <h1 className="text-base font-semibold text-[#111827]">
-              {project.name} — White-Label Client Reports
-            </h1>
-            <p className="text-xs text-[#6B7280]">{project.domain}</p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
-            <Link
-              href={`/agency/projects/${project.id}`}
-              className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              Overview
-            </Link>
-            <Link
-              href={`/agency/projects/${project.id}/health`}
-              className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              Site Health
-            </Link>
-            <Link
-              href={`/agency/projects/${project.id}/competitors`}
-              className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              Competitors &amp; Gap
-            </Link>
-            <Link
-              href={`/agency/projects/${project.id}/action-plan`}
-              className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              Action Plan
-            </Link>
-            <Link
-              href={`/agency/projects/${project.id}/backlinks`}
-              className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              Backlinks
-            </Link>
-            <Link
-              href={`/agency/projects/${project.id}/geo`}
-              className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              AI Visibility
-            </Link>
-            <Link
-              href={`/agency/projects/${project.id}/briefs`}
-              className="px-3 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-            >
-              Content Briefs
-            </Link>
-            <Link
-              href={`/agency/projects/${project.id}/reports`}
-              className="px-3 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] font-medium whitespace-nowrap"
-            >
-              Reports
-            </Link>
-          </div>
-
+      <ProjectHeader
+        projectId={project.id}
+        projectName={project.name}
+        domain={project.domain}
+        title="Reports"
+        description="Draft, publish and share white-label client reports."
+        actions={
           <button
             type="button"
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Generate Report</span>
+            <span>New report</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {statusMsg && (
         <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[#EFF6FF] border border-[#DBEAFE] text-xs text-[#1E40AF] flex items-center gap-2">
@@ -522,10 +461,10 @@ export function AgencyReportsClient({
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-md p-6">
             <h3 className="text-base font-semibold text-[#111827] mb-1">
-              Generate Weekly or Monthly Client Report
+              New client report
             </h3>
             <p className="text-xs text-[#6B7280] mb-4">
-              Auto-includes live GSC, GA4, Authority, CWV metrics plus client-visible <strong>Done This Week</strong> &amp; <strong>Planned Next Week</strong> sprint tasks inside a white-label PDF.
+              Auto-includes live GSC, GA4, Authority, CWV metrics plus client-visible <strong>Done this week</strong> &amp; <strong>Planned next week</strong> sprint tasks inside a white-label PDF.
             </p>
             <form onSubmit={handleGenerate} className="space-y-3">
               <div className="grid grid-cols-2 gap-2">

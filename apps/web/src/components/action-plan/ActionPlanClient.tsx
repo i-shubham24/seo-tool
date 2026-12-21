@@ -16,6 +16,9 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import { ProjectHeader } from '@/components/shell/ProjectHeader';
+import { CmsPublishingPanel, type PublishPayload } from './CmsPublishingPanel';
+import { Select } from '@/components/ui/Select';
 import { AppShell } from '@/components/shell/AppShell';
 import { CompetitorWatchlistPanel } from '@/components/action-plan/CompetitorWatchlistPanel';
 import type { AppRole } from '@seo/db/schema';
@@ -39,6 +42,8 @@ export interface SeoTaskRow {
   clientVisible: boolean;
   completedAt: string | null;
   createdAt: string;
+  approvalStatus?: string;
+  publishPayloadJson?: PublishPayload | null;
 }
 
 export interface BattlecardRow {
@@ -184,7 +189,7 @@ export function ActionPlanClient({
   initialTasks,
   initialBattlecards,
 }: Props) {
-  const [tab, setTab] = useState<'sprint' | 'battlecard' | 'radar' | 'watchlist'>('sprint');
+  const [tab, setTab] = useState<'sprint' | 'battlecard' | 'radar' | 'watchlist' | 'publishing'>('sprint');
   const [tasks, setTasks] = useState<SeoTaskRow[]>(initialTasks);
   const [battlecards, setBattlecards] = useState<BattlecardRow[]>(initialBattlecards);
   const [selectedComp, setSelectedComp] = useState(
@@ -321,40 +326,31 @@ export function ActionPlanClient({
       activeOrgId={organization.id}
       defaultProjectId={project.id}
     >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
-            href={`/agency/projects/${project.id}`}
-            className="inline-flex items-center gap-1.5 text-xs text-[#6B7280] hover:text-[#111827] mb-1"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to {project.name} Overview</span>
-          </Link>
-          <h1 className="text-xl font-semibold text-[#111827]">
-            Weekly Action Plan &amp; Deep Competitor Battlecards
-          </h1>
-          <p className="text-xs text-[#6B7280] mt-0.5">
-            Track this week&apos;s done work, plan next week&apos;s sprint (auto-syncs into Weekly Reports &amp; Team Lead Portal), and diagnose why competitors outrank {project.normalizedDomain}.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={`/api/agency/projects/${project.id}/export?type=tasks`}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E6E8EC] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151]"
-          >
-            Export CSV
-          </a>
-          <button
-            type="button"
-            onClick={() => setShowAddTask(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Weekly Task</span>
-          </button>
-        </div>
-      </div>
+      <ProjectHeader
+        projectId={project.id}
+        projectName={project.name}
+        domain={project.normalizedDomain}
+        title="Action Plan"
+        description="This week's sprint, next week's plan, and why competitors outrank you."
+        actions={
+          <>
+            <a
+              href={`/api/agency/projects/${project.id}/export?type=tasks`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E6E8EC] bg-white hover:bg-[#F9FAFB] text-xs font-medium text-[#374151]"
+            >
+              Export CSV
+            </a>
+            <button
+              type="button"
+              onClick={() => setShowAddTask(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add task</span>
+            </button>
+          </>
+        }
+      />
 
       {message && (
         <div className="mb-4 px-4 py-2.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-xs text-[#065F46]">
@@ -368,7 +364,7 @@ export function ActionPlanClient({
       )}
 
       {/* Tabs */}
-      <div className="max-w-full overflow-x-auto mb-5">
+      <div className="max-w-full overflow-x-auto no-scrollbar mb-5">
         <div className="inline-flex bg-white border border-[#E6E8EC] rounded-xl p-1 text-xs font-medium whitespace-nowrap">
           <button
             type="button"
@@ -409,18 +405,38 @@ export function ActionPlanClient({
           >
             <span>Watchlist</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('publishing')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg cursor-pointer whitespace-nowrap ${
+              tab === 'publishing' ? 'bg-[#111827] text-white' : 'text-[#6B7280]'
+            }`}
+          >
+            <span>Publishing</span>
+          </button>
         </div>
       </div>
 
       {tab === 'watchlist' && <CompetitorWatchlistPanel projectId={project.id} />}
+
+      {tab === 'publishing' && (
+        <CmsPublishingPanel
+          projectId={project.id}
+          projectDomain={project.normalizedDomain}
+          tasks={tasks}
+          onTaskUpdated={(taskId, patch) =>
+            setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, ...patch } : t)))
+          }
+        />
+      )}
 
       {/* TAB 1: WEEKLY SPRINT */}
       {tab === 'sprint' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {[
             { label: 'This Week (In Progress / Todo)', rows: thisWeekTasks, empty: 'No open tasks scheduled for this week.' },
-            { label: 'Planned Next Week', rows: nextWeekTasks, empty: 'Add upcoming priorities for next week’s Team Lead report.' },
-            { label: 'Done This Week', rows: doneTasks, empty: 'Mark completed tasks Done to auto-populate Weekly Reports.' },
+            { label: 'Planned next week', rows: nextWeekTasks, empty: 'Add upcoming priorities for next week’s Team Lead report.' },
+            { label: 'Done this week', rows: doneTasks, empty: 'Mark completed tasks Done to auto-populate Weekly Reports.' },
           ].map((col) => (
             <div key={col.label} className="bg-white border border-[#E6E8EC] rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between border-b border-[#E6E8EC] pb-2">
@@ -462,27 +478,35 @@ export function ActionPlanClient({
                         <p className="text-[11px] text-[#6B7280] truncate">{task.targetUrl}</p>
                       )}
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E6E8EC]">
-                        <select
+                        <Select
+                          size="sm"
+                          ariaLabel="Task status"
                           value={task.status}
-                          onChange={(e) => updateTask(task.id, { status: e.target.value })}
-                          className="text-[11px] px-2 py-1 rounded-lg border border-[#E6E8EC] bg-white"
-                        >
-                          <option value="todo">Todo</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="done">Done</option>
-                          <option value="deferred">Deferred</option>
-                        </select>
+                          onChange={(v) => updateTask(task.id, { status: v })}
+                          className="w-28"
+                          buttonClassName="h-7 text-[11px]"
+                          options={[
+                            { value: 'todo', label: 'Todo' },
+                            { value: 'in_progress', label: 'In progress' },
+                            { value: 'done', label: 'Done' },
+                            { value: 'deferred', label: 'Deferred' },
+                          ]}
+                        />
                         <div className="flex items-center gap-1.5">
                           {task.status !== 'done' && (
-                            <select
+                            <Select
+                              size="sm"
+                              ariaLabel="Week"
                               value={task.weekBucket}
-                              onChange={(e) => updateTask(task.id, { weekBucket: e.target.value })}
-                              className="text-[11px] px-2 py-1 rounded-lg border border-[#E6E8EC] bg-white"
-                            >
-                              <option value="this_week">This Week</option>
-                              <option value="next_week">Next Week</option>
-                              <option value="backlog">Backlog</option>
-                            </select>
+                              onChange={(v) => updateTask(task.id, { weekBucket: v })}
+                              className="w-28"
+                              buttonClassName="h-7 text-[11px]"
+                              options={[
+                                { value: 'this_week', label: 'This week' },
+                                { value: 'next_week', label: 'Next week' },
+                                { value: 'backlog', label: 'Backlog' },
+                              ]}
+                            />
                           )}
                           <button
                             type="button"
@@ -508,29 +532,25 @@ export function ActionPlanClient({
         <div className="space-y-4">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-[#111827]">Deep Competitor Battlecard</h2>
+              <h2 className="text-sm font-semibold text-[#111827]">Competitor battlecard</h2>
               <p className="text-xs text-[#6B7280]">
                 Compares live on-page structure, schema, OpenPageRank authority, mobile Core Web Vitals, and Search Console opportunities.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <Select
+                ariaLabel="Competitor"
                 value={selectedComp}
-                onChange={(e) => setSelectedComp(e.target.value)}
-                className="px-3 py-2 text-xs border border-[#E6E8EC] rounded-xl bg-white"
-              >
-                {competitors.length === 0 && <option value="">No competitors added</option>}
-                {competitors.map((c) => (
-                  <option key={c.id} value={c.competitorDomain}>
-                    {c.normalizedDomain}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedComp}
+                className="min-w-[200px]"
+                placeholder="No competitors added"
+                options={competitors.map((c) => ({ value: c.competitorDomain, label: c.normalizedDomain }))}
+              />
               <button
                 type="button"
                 disabled={runningBattlecard || !selectedComp}
                 onClick={runBattlecard}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 {runningBattlecard ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Swords className="w-3.5 h-3.5" />}
                 <span>{runningBattlecard ? 'Analyzing...' : 'Run Battlecard'}</span>
@@ -628,10 +648,10 @@ export function ActionPlanClient({
                 </div>
               </div>
 
-              {/* Why They Outrank Us */}
+              {/* Why they outrank you */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
-                  <h3 className="text-sm font-semibold text-[#111827]">Why They Outrank Us</h3>
+                  <h3 className="text-sm font-semibold text-[#111827]">Why they outrank you</h3>
                   {(activeCard.aiAnalysisJson.whyTheyOutrankUs ?? []).map((g, i) => (
                     <div key={i} className="p-3 rounded-xl border border-[#E6E8EC] bg-[#FAFAFB] space-y-1 text-xs">
                       <div className="flex items-center justify-between">
@@ -647,7 +667,7 @@ export function ActionPlanClient({
 
                 {/* Recommended This-Week Action Tasks */}
                 <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
-                  <h3 className="text-sm font-semibold text-[#111827]">Recommended Tasks for This Week</h3>
+                  <h3 className="text-sm font-semibold text-[#111827]">Recommended tasks this week</h3>
                   {(activeCard.aiAnalysisJson.weeklyActionTasks ?? []).map((t, i) => (
                     <div key={i} className="p-3 rounded-xl border border-[#E6E8EC] bg-[#FAFAFB] space-y-2 text-xs">
                       <div className="flex items-start justify-between gap-2">
@@ -701,7 +721,7 @@ export function ActionPlanClient({
             <>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="bg-white border border-[#E6E8EC] rounded-2xl p-4 space-y-2.5">
-                  <h3 className="text-sm font-semibold text-[#111827]">Striking-Distance Quick Wins (Pos #4–#25)</h3>
+                  <h3 className="text-sm font-semibold text-[#111827]">Quick wins (positions 4–25)</h3>
                   {radar.strikingDistance.length === 0 ? (
                     <p className="text-xs text-[#6B7280] py-4">No striking-distance queries detected yet.</p>
                   ) : (
@@ -730,7 +750,7 @@ export function ActionPlanClient({
                               clientVisible: true,
                             })
                           }
-                          className="shrink-0 px-2.5 py-1 rounded-lg bg-[#E85D3F] text-white text-[10px] font-medium cursor-pointer"
+                          className="shrink-0 px-2.5 py-1 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-[10px] font-medium cursor-pointer"
                         >
                           + Task
                         </button>
@@ -740,7 +760,7 @@ export function ActionPlanClient({
                 </div>
 
                 <div className="bg-white border border-[#E6E8EC] rounded-2xl p-4 space-y-2.5">
-                  <h3 className="text-sm font-semibold text-[#111827]">Low-CTR Title/Meta Opportunities</h3>
+                  <h3 className="text-sm font-semibold text-[#111827]">Low-CTR titles & descriptions</h3>
                   {radar.lowCtrOpportunities.length === 0 ? (
                     <p className="text-xs text-[#6B7280] py-4">No low-CTR queries above threshold yet.</p>
                   ) : (
@@ -783,7 +803,7 @@ export function ActionPlanClient({
                 <div className="bg-white border border-[#E6E8EC] rounded-2xl p-4 space-y-2.5">
                   <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
                     <TrendingDown className="w-4 h-4 text-[#B91C1C]" />
-                    <span>7-Day Rank Drops</span>
+                    <span>Rank drops (7 days)</span>
                   </h3>
                   {radar.rankDrops.length === 0 ? (
                     <p className="text-xs text-[#6B7280] py-3">No significant rank drops in the past 7 days.</p>
@@ -799,7 +819,7 @@ export function ActionPlanClient({
                 <div className="bg-white border border-[#E6E8EC] rounded-2xl p-4 space-y-2.5">
                   <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
                     <TrendingUp className="w-4 h-4 text-[#059669]" />
-                    <span>7-Day Rank Wins</span>
+                    <span>Rank gains (7 days)</span>
                   </h3>
                   {radar.rankWins.length === 0 ? (
                     <p className="text-xs text-[#6B7280] py-3">No significant rank jumps recorded yet.</p>
@@ -831,33 +851,51 @@ export function ActionPlanClient({
       {showAddTask && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-md p-6">
-            <h3 className="text-base font-semibold text-[#111827] mb-3">Add Weekly SEO Task</h3>
+            <h3 className="text-base font-semibold text-[#111827] mb-3">Add task</h3>
             <form onSubmit={handleCreateTaskSubmit} className="space-y-3 text-xs">
               <div>
                 <label className="block font-medium text-[#374151] mb-1">Task Title</label>
                 <input required value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="e.g., Rewrite meta titles for Volvo truck filter pages" className="w-full px-3 py-2 border border-[#E6E8EC] rounded-xl" />
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="px-2 py-2 border border-[#E6E8EC] rounded-xl bg-white">
-                  <option value="on_page">On-Page</option>
-                  <option value="technical">Technical</option>
-                  <option value="content">Content</option>
-                  <option value="backlinks">Backlinks</option>
-                  <option value="cwv">Core Web Vitals</option>
-                  <option value="geo">AI / GEO</option>
-                  <option value="competitor_gap">Competitor Gap</option>
-                </select>
-                <select value={newPriority} onChange={(e) => setNewPriority(e.target.value)} className="px-2 py-2 border border-[#E6E8EC] rounded-xl bg-white">
-                  <option value="critical">Critical</option>
-                  <option value="high">High</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </select>
-                <select value={newBucket} onChange={(e) => setNewBucket(e.target.value as 'this_week' | 'next_week' | 'backlog')} className="px-2 py-2 border border-[#E6E8EC] rounded-xl bg-white">
-                  <option value="this_week">This Week</option>
-                  <option value="next_week">Next Week</option>
-                  <option value="backlog">Backlog</option>
-                </select>
+                <Select
+                  ariaLabel="Category"
+                  value={newCategory}
+                  onChange={setNewCategory}
+                  className="w-full"
+                  options={[
+                    { value: 'on_page', label: 'On-page' },
+                    { value: 'technical', label: 'Technical' },
+                    { value: 'content', label: 'Content' },
+                    { value: 'backlinks', label: 'Backlinks' },
+                    { value: 'cwv', label: 'Core Web Vitals' },
+                    { value: 'geo', label: 'AI / GEO' },
+                    { value: 'competitor_gap', label: 'Competitor gap' },
+                  ]}
+                />
+                <Select
+                  ariaLabel="Priority"
+                  value={newPriority}
+                  onChange={setNewPriority}
+                  className="w-full"
+                  options={[
+                    { value: 'critical', label: 'Critical' },
+                    { value: 'high', label: 'High' },
+                    { value: 'medium', label: 'Medium' },
+                    { value: 'low', label: 'Low' },
+                  ]}
+                />
+                <Select
+                  ariaLabel="Week"
+                  value={newBucket}
+                  onChange={(v) => setNewBucket(v as 'this_week' | 'next_week' | 'backlog')}
+                  className="w-full"
+                  options={[
+                    { value: 'this_week', label: 'This week' },
+                    { value: 'next_week', label: 'Next week' },
+                    { value: 'backlog', label: 'Backlog' },
+                  ]}
+                />
               </div>
               <input value={newUrl} onChange={(e) => setNewUrl(e.target.value)} placeholder="Target URL (optional)" className="w-full px-3 py-2 border border-[#E6E8EC] rounded-xl" />
               <div className="grid grid-cols-2 gap-2">

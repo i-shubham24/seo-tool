@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { AiBudgetExceededError, runCtrTitleMetaOptimizer } from '@seo/ai';
-import { withTenantContext } from '@seo/db';
+import { getAdminDb, withTenantContext } from '@seo/db';
 import { projects } from '@seo/db/schema';
-import { fetchOnPageSnapshot } from '@seo/providers';
+import { fetchOnPageSnapshot, lookupSerpWithWaterfall } from '@seo/providers';
 import { createWebAiBudgetChecker, createWebAiLedgerWriter } from '@/lib/ai-web-ledger';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
@@ -15,7 +15,25 @@ const ctrOptimizeSchema = z.object({
   impressions: z.number().nonnegative().optional(),
   ctrPct: z.number().nonnegative().optional(),
   avgPosition: z.number().nonnegative().optional(),
+  includeCompetitorSerp: z.boolean().default(true),
 });
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+interface CompetitorSerpRow {
+  rank: number;
+  url: string;
+  domain: string;
+  title: string;
+  description: string;
+  isClient: boolean;
+}
 
 export async function POST(
   req: Request,
@@ -37,6 +55,7 @@ export async function POST(
             name: projects.name,
             normalizedDomain: projects.normalizedDomain,
             targetCountry: projects.targetCountry,
+            targetLanguage: projects.targetLanguage,
           })
           .from(projects)
           .where(eq(projects.id, projectId));
@@ -51,7 +70,47 @@ export async function POST(
       throw new AiBudgetExceededError(project.organizationId, remaining);
     }
 
-    const liveSnap = await fetchOnPageSnapshot(body.targetUrl);
+    // Competitor SERP comparison via the 3-step waterfall:
+    // global_serp_cache ($0) -> OpenSERP ($0) -> budget-gated, ledger-logged Serper.
+    let competitorSerp: CompetitorSerpRow[] = [];
+    let competitorSerpSource: string | null = null;
+    let competitorSerpError: string | null = null;
+    const serpPromise = body.includeCompetitorSerp
+      ? lookupSerpWithWaterfall({
+          db: getAdminDb(),
+          organizationId: project.organizationId,
+          projectId: project.id,
+          userId: ctx.user.id,
+          callerRole: ctx.role,
+          query: body.targetQuery,
+          country: project.targetCountry,
+          language: project.targetLanguage,
+          depth: 10,
+        }).then(
+          (r) => {
+            const clientHost = project.normalizedDomain.toLowerCase().replace(/^www\./, '');
+            competitorSerpSource = r.cacheHit ? `cache (${r.provider})` : r.provider;
+            competitorSerp = r.data.slice(0, 10).map((row) => {
+              const domain = hostOf(row.url);
+              return {
+                rank: row.rank,
+                url: row.url,
+                domain,
+                title: row.title,
+                description: row.description,
+                isClient: domain === clientHost || domain.endsWith(`.${clientHost}`),
+              };
+            });
+          },
+          (err: unknown) => {
+            competitorSerpError =
+              err instanceof Error ? err.message.slice(0, 200) : 'SERP lookup failed';
+          }
+        )
+      : Promise.resolve();
+
+    const [liveSnap] = await Promise.all([fetchOnPageSnapshot(body.targetUrl), serpPromise]);
+    const competitorRows = competitorSerp.filter((r) => !r.isClient).slice(0, 5);
 
     const res = await runCtrTitleMetaOptimizer({
       organizationId: project.organizationId,
@@ -69,6 +128,18 @@ export async function POST(
         currentTitle: liveSnap.title,
         currentMetaDescription: liveSnap.metaDescription,
         h1Texts: liveSnap.h1Texts.slice(0, 3),
+        competitorSerpSnippets: competitorRows.map((r) => ({
+          rank: r.rank,
+          domain: r.domain,
+          title: r.title,
+          description: r.description,
+        })),
+        pixelLimits: {
+          desktopTitlePx: 600,
+          mobileTitlePx: 700,
+          desktopDescriptionPx: 920,
+          mobileDescriptionPx: 680,
+        },
       },
       ledgerWriter: createWebAiLedgerWriter(),
       budgetChecker,
@@ -79,6 +150,9 @@ export async function POST(
       currentMetaDescription: liveSnap.metaDescription,
       modelUsed: res.modelId,
       result: res.output,
+      competitorSerp,
+      competitorSerpSource,
+      competitorSerpError,
     });
   } catch (err) {
     return handleApiError(err);

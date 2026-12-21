@@ -833,6 +833,7 @@ export const seoTasks = pgTable(
       onDelete: 'set null',
     }),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
+    publishPayloadJson: jsonb('publish_payload_json'),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     createdByUserId: text('created_by_user_id').references(() => user.id, {
       onDelete: 'set null',
@@ -1263,6 +1264,7 @@ export const sitemapWatchSnapshots = pgTable(
     urlsJson: jsonb('urls_json').notNull().default([]),
     addedUrlsJson: jsonb('added_urls_json').notNull().default([]),
     removedUrlsJson: jsonb('removed_urls_json').notNull().default([]),
+    brokenSampleJson: jsonb('broken_sample_json').notNull().default([]),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -1347,6 +1349,9 @@ export const serpFeatureSnapshots = pgTable(
     hasPaa: boolean('has_paa').notNull().default(false),
     hasLocalPack: boolean('has_local_pack').notNull().default(false),
     hasAiOverview: boolean('has_ai_overview').notNull().default(false),
+    hasSitelinks: boolean('has_sitelinks').notNull().default(false),
+    clientHasSitelinks: boolean('client_has_sitelinks').notNull().default(false),
+    clientCitedInAiOverview: boolean('client_cited_in_ai_overview').notNull().default(false),
     clientOwnsSnippet: boolean('client_owns_snippet').notNull().default(false),
     competitorOwnerDomain: text('competitor_owner_domain'),
     paaQuestionsJson: jsonb('paa_questions_json').notNull().default([]),
@@ -1392,3 +1397,68 @@ export const vGscAnomalies = pgView('v_gsc_anomalies', {
   baselineDays: integer('baseline_days').notNull(),
   recentDays: integer('recent_days').notNull(),
 }).existing();
+
+// ---------------------------------------------------------------------------
+// M10 — Optional CMS auto-publish (WordPress & Shopify)
+// ---------------------------------------------------------------------------
+
+export const projectCmsConnections = pgTable('project_cms_connections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: text('organization_id')
+    .notNull()
+    .references(() => organization.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .unique()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  cmsType: text('cms_type').notNull().$type<'wordpress' | 'shopify'>(),
+  siteUrl: text('site_url').notNull(),
+  accountLabel: text('account_label'),
+  seoPlugin: text('seo_plugin').notNull().default('none').$type<'none' | 'yoast' | 'rankmath'>(),
+  encryptedCredentials: text('encrypted_credentials').notNull(),
+  encryptionIv: text('encryption_iv').notNull(),
+  encryptionAuthTag: text('encryption_auth_tag').notNull(),
+  status: text('status').notNull().default('active').$type<'active' | 'error' | 'disabled'>(),
+  lastVerifiedAt: timestamp('last_verified_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  createdByUserId: text('created_by_user_id').references(() => user.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cmsPublishLog = pgTable(
+  'cms_publish_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id').references(() => projectCmsConnections.id, {
+      onDelete: 'set null',
+    }),
+    taskId: uuid('task_id').references(() => seoTasks.id, { onDelete: 'set null' }),
+    cmsType: text('cms_type').notNull().$type<'wordpress' | 'shopify'>(),
+    targetUrl: text('target_url').notNull(),
+    cmsObjectType: text('cms_object_type'),
+    cmsObjectId: text('cms_object_id'),
+    changesJson: jsonb('changes_json').notNull().default([]),
+    status: text('status').notNull().$type<'published' | 'failed'>(),
+    errorMessage: text('error_message'),
+    approvalBasis: text('approval_basis')
+      .notNull()
+      .$type<'client_approved' | 'super_admin_override'>(),
+    annotationId: uuid('annotation_id').references(() => projectAnnotations.id, {
+      onDelete: 'set null',
+    }),
+    publishedByUserId: text('published_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_cms_publish_log_project').on(table.projectId, table.createdAt)]
+);

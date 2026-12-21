@@ -159,7 +159,7 @@ export function CwvAndBotLogsPanel({
           <div className="flex items-center gap-2">
             <Gauge className="w-4 h-4 text-[#E85D3F]" />
             <h2 className="text-sm font-semibold text-[#111827]">
-              Multi-Template Core Web Vitals
+              Core Web Vitals by template
             </h2>
           </div>
           {mode === 'agency' && (
@@ -237,7 +237,7 @@ export function CwvAndBotLogsPanel({
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-[#4F7CAC]" />
             <h2 className="text-sm font-semibold text-[#111827]">
-              Crawler Log Activity
+              Crawler activity
             </h2>
           </div>
           {mode === 'agency' && (
@@ -245,7 +245,7 @@ export function CwvAndBotLogsPanel({
               type="button"
               disabled={planningAi || (!latestLog && cwvRows.length === 0)}
               onClick={handleAiPlan}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-50"
             >
               {planningAi ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

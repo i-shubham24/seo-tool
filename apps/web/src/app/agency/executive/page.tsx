@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation';
-import { and, asc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, sql } from 'drizzle-orm';
 import { getAdminDb } from '@seo/db';
 import {
   agencyIntegrations,
+  auditRuns,
   apiUsageLedger,
   ga4DailyMetrics,
   gscDailyMetrics,
@@ -17,6 +18,7 @@ import {
 } from '@/components/agency/ExecutiveRollupClient';
 import { isAgencyRole } from '@/lib/auth-permissions';
 import { requireSession } from '@/lib/rbac';
+import { getCrawlQueue } from '@/lib/queues';
 
 export const dynamic = 'force-dynamic';
 
@@ -142,6 +144,27 @@ export default async function ExecutiveRollupPage() {
     };
   });
 
+  // Live engine checks: a worker heartbeat (BullMQ) and the most recent real audit.
+  let workerCount = 0;
+  try {
+    workerCount = await Promise.race([
+      getCrawlQueue().getWorkersCount(),
+      new Promise<number>((resolve) => setTimeout(() => resolve(0), 1500)),
+    ]);
+  } catch {
+    workerCount = 0;
+  }
+  const [lastAudit] = await getAdminDb()
+    .select({
+      status: auditRuns.status,
+      completedAt: auditRuns.completedAt,
+      errorMessage: auditRuns.errorMessage,
+    })
+    .from(auditRuns)
+    .where(eq(auditRuns.organizationId, ctx.orgId))
+    .orderBy(desc(auditRuns.createdAt))
+    .limit(1);
+
   const hasGoogle = sharedInts.some((i) => i.provider === 'google' && i.status === 'connected');
   const hasBing = sharedInts.some((i) => i.provider === 'bing' && i.status === 'connected');
 
@@ -200,6 +223,34 @@ export default async function ExecutiveRollupPage() {
       detail: process.env.SERPER_API_KEY?.trim()
         ? 'Live SERP fallback configured'
         : 'Optional paid fallback',
+    },
+    {
+      name: 'Background workers',
+      tier: 'Free',
+      configured: workerCount > 0,
+      detail:
+        workerCount > 0
+          ? `${workerCount} worker${workerCount === 1 ? '' : 's'} online (audits, syncs, digests run on schedule)`
+          : 'Not running: audits stay queued and nightly syncs never run. Start with pnpm --filter @seo/workers dev',
+    },
+    {
+      name: 'SquirrelScan site crawler',
+      tier: 'Free',
+      configured: lastAudit?.status === 'completed',
+      detail: lastAudit
+        ? lastAudit.status === 'completed'
+          ? `Last real audit ${lastAudit.completedAt ? new Date(lastAudit.completedAt).toLocaleDateString() : ''}`
+          : `Last audit ${lastAudit.status}${lastAudit.errorMessage ? `: ${lastAudit.errorMessage.slice(0, 90)}` : ''}`
+        : 'No audit has run yet',
+    },
+    {
+      name: 'Digest email (Resend)',
+      tier: 'Free',
+      configured: Boolean(process.env.RESEND_API_KEY?.trim() && process.env.DIGEST_EMAIL_FROM?.trim()),
+      detail:
+        process.env.RESEND_API_KEY?.trim() && process.env.DIGEST_EMAIL_FROM?.trim()
+          ? 'Monday digests are emailed with the PDF attached'
+          : 'Add RESEND_API_KEY and DIGEST_EMAIL_FROM to email digests (webhook delivery works without it)',
     },
     {
       name: 'Google Business Profile (Maps)',

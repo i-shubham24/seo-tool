@@ -49,6 +49,10 @@ services:
   openserp:
     image: karust/openserp:latest
     restart: unless-stopped
+    # Without an explicit command the image prints CLI help and exits (restart loop).
+    command: ["serve", "-a", "0.0.0.0", "-p", "7000"]
+    ports:
+      - "127.0.0.1:7000:7000"
     networks:
       - seo_internal
 

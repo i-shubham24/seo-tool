@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { z } from 'zod';
 import {
   AuditBlockedError,
@@ -22,6 +25,31 @@ import run2Fixture from '../../test/fixtures/squirrelscan-run2.json' with { type
 import skippedFixture from '../../test/fixtures/squirrelscan-skipped.json' with { type: 'json' };
 
 const SQUIRREL_TIMEOUT_MS = 600_000;
+
+/**
+ * Resolves the native `squirrel` binary without a shell (safe argv, works on Windows,
+ * where spawn() cannot run npm's .cmd shims). Order: SQUIRREL_BIN, the installer's
+ * native locations (same as the official npm wrapper), then `squirrel` on PATH.
+ */
+export function resolveSquirrelBinary(): string {
+  const override = process.env.SQUIRREL_BIN?.trim();
+  if (override) return override;
+  const home = homedir();
+  const win = process.platform === 'win32';
+  const exe = win ? 'squirrel.exe' : 'squirrel';
+  // The pinned npm package (apps/workers dependency) ships the native binary in-repo.
+  const repoLocal = [
+    join(process.cwd(), 'node_modules', 'squirrelscan', 'bin', exe),
+    join(process.cwd(), 'apps', 'workers', 'node_modules', 'squirrelscan', 'bin', exe),
+  ];
+  const candidates = [
+    ...repoLocal,
+    ...(win
+      ? [join(home, 'AppData', 'Local', 'squirrel', 'bin', exe), join(home, '.local', 'bin', exe)]
+      : [join(home, '.local', 'bin', exe), '/usr/local/bin/squirrel', '/opt/homebrew/bin/squirrel']),
+  ];
+  return candidates.find((c) => existsSync(c)) ?? 'squirrel';
+}
 
 const RawSquirrelIssueSchema = z
   .object({
@@ -76,10 +104,131 @@ function mapSquirrelSeverity(rawSeverity: string): AuditSeverity {
 /**
  * Isolates raw SquirrelScan JSON parsing into a single pure adapter function.
  */
+// ---------------------------------------------------------------------------
+// Real SquirrelScan CLI report format (schemaVersion 1.x, CLI >= 0.0.19x)
+// ---------------------------------------------------------------------------
+const V1CheckSchema = z
+  .object({
+    name: z.string(),
+    status: z.string(),
+    message: z.string().optional().default(''),
+    affectedPages: z.array(z.string()).optional().default([]),
+    affectedPagesCount: z.number().optional().default(0),
+  })
+  .passthrough();
+
+const V1ReportSchema = z
+  .object({
+    meta: z.object({ schemaVersion: z.string(), totalPages: z.number().optional().default(0) }).passthrough(),
+    score: z
+      .object({
+        overall: z.number(),
+        groups: z.array(z.object({ group: z.string(), score: z.number() }).passthrough()).optional().default([]),
+        categories: z.array(z.object({ name: z.string(), score: z.number() })).optional().default([]),
+      })
+      .passthrough(),
+    issues: z
+      .array(
+        z
+          .object({
+            ruleId: z.string(),
+            name: z.string().optional(),
+            description: z.string().optional(),
+            solution: z.string().optional(),
+            category: z.string().optional().default('Technical'),
+            severity: z.string().optional().default('info'),
+            checks: z.array(V1CheckSchema).optional().default([]),
+          })
+          .passthrough()
+      )
+      .optional()
+      .default([]),
+    infoChecks: z.array(z.object({ ruleId: z.string(), check: z.string() }).passthrough()).optional().default([]),
+    skippedChecks: z.array(z.object({ ruleId: z.string() }).passthrough()).optional().default([]),
+  })
+  .passthrough();
+
+/** Max per-page issue rows stored for one check, so huge sites don't flood the table. */
+const MAX_PAGES_PER_CHECK = 50;
+
+function slugCategory(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\(.*?\)/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+}
+
+function isV1Report(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const r = raw as { meta?: { schemaVersion?: unknown }; score?: unknown };
+  return typeof r.meta?.schemaVersion === 'string' && typeof r.score === 'object' && r.score !== null;
+}
+
+function mapV1Report(rawJson: unknown, fallbackDomain: string): NormalizedAuditResult {
+  const r = V1ReportSchema.parse(rawJson);
+  const issues: NormalizedAuditIssue[] = [];
+  let orphanPagesCount = 0;
+  let llmsMissing = false;
+
+  for (const issue of r.issues) {
+    for (const check of issue.checks) {
+      if (check.status === 'pass') continue;
+      const severity: AuditSeverity =
+        check.status === 'fail'
+          ? mapSquirrelSeverity(issue.severity) === 'info'
+            ? 'warning'
+            : 'critical'
+          : mapSquirrelSeverity(issue.severity);
+      if (/orphan/i.test(issue.ruleId)) orphanPagesCount += check.affectedPagesCount;
+      if (issue.ruleId === 'ax/llms-txt' && /present/.test(check.name)) llmsMissing = true;
+
+      const pages = check.affectedPages.length > 0 ? check.affectedPages : [`https://${fallbackDomain}/`];
+      for (const url of pages.slice(0, MAX_PAGES_PER_CHECK)) {
+        const ruleId = `${issue.ruleId}#${check.name}`;
+        issues.push(
+          NormalizedAuditIssueSchema.parse({
+            ruleId,
+            category: slugCategory(issue.category) || 'technical',
+            severity,
+            url,
+            title: check.message || issue.name || issue.ruleId,
+            description: issue.description,
+            recommendation: issue.solution,
+            fingerprintHash: computeIssueFingerprint(ruleId, url),
+            metadata: {
+              rule: issue.ruleId,
+              check: check.name,
+              affectedPagesCount: check.affectedPagesCount,
+            },
+          })
+        );
+      }
+    }
+  }
+
+  const llmsPresent = r.infoChecks.some((c) => c.ruleId === 'ax/llms-txt' && /present/.test(c.check));
+  const aiGroup = r.score.groups.find((g) => g.group === 'ai');
+  const skippedRuleIds = [...new Set(r.skippedChecks.map((c) => c.ruleId))];
+
+  return NormalizedAuditResultSchema.parse({
+    pagesCrawled: r.meta.totalPages,
+    healthScore: Math.round(r.score.overall),
+    geoScore: aiGroup ? Math.round(aiGroup.score) : null,
+    orphanPagesCount,
+    hasLlmsTxt: llmsPresent ? true : llmsMissing ? false : null,
+    skippedRulesCount: skippedRuleIds.length,
+    skippedRuleIds,
+    categoryScores: Object.fromEntries(r.score.categories.map((c) => [slugCategory(c.name), Math.round(c.score)])),
+    issues,
+  });
+}
+
 export function mapSquirrelJsonToNormalized(
   rawJson: unknown,
   fallbackDomain: string
 ): NormalizedAuditResult {
+  if (isV1Report(rawJson)) return mapV1Report(rawJson, fallbackDomain);
   const parsed = RawSquirrelReportSchema.parse(rawJson);
 
   const rawIssues = parsed.issues ?? parsed.findings ?? [];
@@ -179,7 +328,7 @@ export class SquirrelScanProvider implements AuditProvider {
       stdout: string;
       stderr: string;
     }>((resolve, reject) => {
-      const child = spawn('squirrel', args, {
+      const child = spawn(resolveSquirrelBinary(), args, {
         shell: false,
         env: {
           ...process.env,
@@ -209,7 +358,7 @@ export class SquirrelScanProvider implements AuditProvider {
         clearTimeout(timeoutTimer);
         reject(
           new AuditExecutionError(
-            `Failed to spawn squirrel CLI: ${err.message}`,
+            `Failed to start the SquirrelScan CLI (${err.message}). Install it with \"pnpm --filter @seo/workers install\" or set SQUIRREL_BIN.`,
             null
           )
         );

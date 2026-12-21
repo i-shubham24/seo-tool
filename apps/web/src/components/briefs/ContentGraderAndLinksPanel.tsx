@@ -48,6 +48,7 @@ export function ContentGraderAndLinksPanel({
   const [targetKeyword, setTargetKeyword] = useState('');
   const [grading, setGrading] = useState(false);
   const [reports, setReports] = useState<ContentGradeRow[]>([]);
+  const [comparedNote, setComparedNote] = useState<string | null>(null);
 
   const [links, setLinks] = useState<LinkSuggestionRow[]>([]);
   const [generatingLinks, setGeneratingLinks] = useState(false);
@@ -86,11 +87,31 @@ export function ContentGraderAndLinksPanel({
           targetKeyword: targetKeyword.trim(),
         }),
       });
-      const j = (await res.json()) as { error?: string };
+      const j = (await res.json()) as {
+        error?: string;
+        competitorsUsed?: string[];
+        competitorSource?: string;
+        serpError?: string | null;
+      };
       if (!res.ok) {
         setErrMsg(j.error ?? 'Content grading failed.');
         return;
       }
+      const used = j.competitorsUsed ?? [];
+      const hosts = used.map((u) => {
+        try {
+          return new URL(u).hostname.replace(/^www\./, '');
+        } catch {
+          return u;
+        }
+      });
+      setComparedNote(
+        used.length === 0
+          ? 'No competitor pages could be fetched — graded against best practice only.'
+          : `Compared against ${used.length} ${
+              j.competitorSource === 'live_serp' ? 'live top-ranking' : 'saved competitor'
+            } page${used.length === 1 ? '' : 's'}: ${hosts.join(', ')}`
+      );
       await loadAll();
     } finally {
       setGrading(false);
@@ -165,12 +186,14 @@ export function ContentGraderAndLinksPanel({
           <button
             type="submit"
             disabled={grading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
           >
             {grading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {grading ? 'Grading...' : 'Grade Page'}
           </button>
         </form>
+
+        {comparedNote && <p className="text-[11px] text-[#6B7280]">{comparedNote}</p>}
 
         {latest && (
           <div className="grid lg:grid-cols-3 gap-4 pt-2">
@@ -264,7 +287,7 @@ export function ContentGraderAndLinksPanel({
             type="button"
             disabled={generatingLinks}
             onClick={() => void handleGenerateLinks()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
           >
             {generatingLinks && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {generatingLinks ? 'Analyzing...' : 'Find Internal Link Opportunities'}

@@ -68,6 +68,8 @@ h1, h2, h3 {
  * Dark Mode Token Overrides (activated via html.dark)
  * ============================================================================ */
 html.dark {
+  --chart-grid: #1f2937;
+  --map-stroke: #0f172a;
   --bg-canvas: #0b0f17;
   --bg-surface: #111827;
   --border-hairline: #243044;
@@ -276,4 +278,32 @@ html.dark .text-\[\#92400E\] {
 /* White-text buttons stay readable on accent backgrounds */
 html.dark .bg-\[\#E85D3F\] {
   color: #ffffff !important;
+}
+
+/* Horizontal tab strips scroll on narrow screens without a visible scrollbar */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Native selects: consistent chevron and padding instead of the raw OS control */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+  background-size: 12px;
+  padding-right: 1.9rem !important;
+  cursor: pointer;
+}
+select:focus-visible {
+  outline: 2px solid rgba(232, 93, 63, 0.35);
+  outline-offset: 1px;
+}
+html.dark select option {
+  background-color: #111827;
+  color: #f3f4f6;
 }

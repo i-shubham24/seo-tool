@@ -23,7 +23,11 @@ export default function LoginPage() {
         password,
       });
       if (res.error) {
-        setError(res.error.message ?? 'Invalid credentials');
+        setError(
+          (res.error.status ?? 0) >= 500
+            ? 'Sign-in service is unavailable right now. Please try again shortly.'
+            : res.error.message ?? 'Invalid credentials'
+        );
         setLoading(false);
         return;
       }
@@ -47,7 +51,7 @@ export default function LoginPage() {
               AssignXperts SEO
             </h1>
             <p className="text-xs text-[#6B7280]">
-              Agency Workspace &amp; White-Label Client Portal
+              Agency workspace &amp; client portal
             </p>
           </div>
         </div>

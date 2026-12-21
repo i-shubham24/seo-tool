@@ -17,6 +17,10 @@ export const SerperResponseSchema = z.object({
         link: z.string().url(),
         title: z.string(),
         snippet: z.string().optional().default(''),
+        sitelinks: z
+          .array(z.object({ title: z.string(), link: z.string().optional() }))
+          .optional()
+          .default([]),
       })
     )
     .default([]),
@@ -54,6 +58,17 @@ export const SerperResponseSchema = z.object({
       type: z.string().optional(),
     })
     .optional(),
+  // Present only when Google rendered an AI Overview for the query (0 extra credits).
+  aiOverview: z
+    .object({
+      snippet: z.string().optional(),
+      references: z
+        .array(z.object({ link: z.string().optional(), title: z.string().optional() }))
+        .optional()
+        .default([]),
+    })
+    .passthrough()
+    .optional(),
 });
 
 export type SerperOrganicItem = z.infer<typeof SerperResponseSchema>['organic'][number];
@@ -63,33 +78,52 @@ export interface SerperFeatureSummary {
   hasPaa: boolean;
   hasLocalPack: boolean;
   hasAiOverview: boolean;
+  hasSitelinks: boolean;
+  clientHasSitelinks: boolean;
+  clientCitedInAiOverview: boolean;
   clientOwnsSnippet: boolean;
   competitorOwnerDomain: string | null;
   paaQuestions: string[];
+}
+
+function hostOf(link: string | undefined | null): string | null {
+  if (!link) return null;
+  try {
+    return new URL(link).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+function isClientHost(host: string | null, cleanClient: string | undefined): boolean {
+  if (!host || !cleanClient) return false;
+  return host === cleanClient || host.endsWith(`.${cleanClient}`);
 }
 
 export function extractSerpFeatures(
   rawParsed: z.infer<typeof SerperResponseSchema>,
   clientNormalizedDomain?: string
 ): SerperFeatureSummary {
-  const answerLink = rawParsed.answerBox?.link ?? null;
-  let ownerDomain: string | null = null;
-  if (answerLink) {
-    try {
-      ownerDomain = new URL(answerLink).hostname.toLowerCase().replace(/^www\./, '');
-    } catch {
-      ownerDomain = null;
-    }
-  }
+  const ownerDomain = hostOf(rawParsed.answerBox?.link);
   const cleanClient = clientNormalizedDomain?.toLowerCase().replace(/^www\./, '');
   const clientOwnsSnippet = Boolean(cleanClient && ownerDomain && ownerDomain === cleanClient);
+
+  const organicWithSitelinks = rawParsed.organic.filter((o) => (o.sitelinks?.length ?? 0) > 0);
+  const clientHasSitelinks = organicWithSitelinks.some((o) =>
+    isClientHost(hostOf(o.link), cleanClient)
+  );
+  const aiRefs = rawParsed.aiOverview?.references ?? [];
+  const clientCitedInAiOverview = aiRefs.some((r) => isClientHost(hostOf(r.link), cleanClient));
 
   return {
     hasFeaturedSnippet: Boolean(rawParsed.answerBox),
     hasPaa: (rawParsed.peopleAlsoAsk?.length ?? 0) > 0,
     hasLocalPack: (rawParsed.places?.length ?? 0) > 0,
-    // Serper surfaces AI Overview / Knowledge Graph summaries via answerBox/knowledgeGraph
-    hasAiOverview: Boolean(rawParsed.knowledgeGraph && rawParsed.answerBox),
+    // Only flag an AI Overview when Serper actually returned one — never infer it.
+    hasAiOverview: Boolean(rawParsed.aiOverview),
+    hasSitelinks: organicWithSitelinks.length > 0,
+    clientHasSitelinks,
+    clientCitedInAiOverview,
     clientOwnsSnippet,
     competitorOwnerDomain: !clientOwnsSnippet ? ownerDomain : null,
     paaQuestions: (rawParsed.peopleAlsoAsk ?? []).map((p) => p.question).slice(0, 6),

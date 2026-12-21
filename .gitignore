@@ -28,3 +28,6 @@ tmp/
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Client deliverables (contain client audit data)
+exports/

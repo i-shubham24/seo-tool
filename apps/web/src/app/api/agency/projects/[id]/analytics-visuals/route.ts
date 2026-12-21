@@ -136,15 +136,20 @@ export async function GET(
       }
     }
 
-    const countries = [...countriesMap.values()];
+    // GA4 reports unknown geography as "(not set)"; it is not a country.
+    const countries = [...countriesMap.values()].filter(
+      (c) => !/^\(not set\)$|^unknown$|^zzz$/i.test(String(c.country).trim())
+    );
     const payload = {
       channels,
       countries,
       devices,
       liveSourceNote:
-        notes.length > 0
-          ? `${notes.join(' + ')} (last 28 days, cached 15m)`
-          : 'Synced PostgreSQL target market snapshot',
+        notes.length > 1
+          ? 'Search Console clicks and GA4 sessions by country, last 28 days.'
+          : notes.length === 1 && notes[0]?.includes('GA4')
+            ? 'GA4 sessions by country, last 28 days.'
+            : 'Search Console clicks by country, last 28 days.',
     };
 
     breakdownCache.set(projectId, {

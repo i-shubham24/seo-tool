@@ -23,6 +23,7 @@ import {
 import { domainCacheHash, validateHttpTargetUrl } from '@seo/providers';
 import { createDbBudgetChecker, createDbLedgerWriter } from '../ai-ledger.js';
 import { ReportJobPayloadSchema, type ReportJobPayload } from '../queues.js';
+import { deliverWeeklyDigest, type DeliveryResult } from '../digest-delivery.js';
 
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
@@ -394,6 +395,7 @@ export interface ReportWorkerResult {
   pdfStoragePath: string;
   confidentialityLeaks: string[];
   publishedToClient: boolean;
+  digestDelivery?: DeliveryResult;
 }
 
 export async function processReportJob(
@@ -808,10 +810,19 @@ export async function processReportJob(
   // Unused import guard for projectCompetitors if needed later
   void projectCompetitors;
 
+  let digestDelivery: DeliveryResult | undefined;
+  if (payload.deliverDigest) {
+    digestDelivery = await deliverWeeklyDigest(db, {
+      projectId: payload.projectId,
+      reportId: payload.reportId,
+    });
+  }
+
   return {
     reportId: payload.reportId,
     pdfStoragePath,
     confidentialityLeaks: aiRes.confidentialityLeaks,
     publishedToClient: false,
+    ...(digestDelivery ? { digestDelivery } : {}),
   };
 }

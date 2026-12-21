@@ -13,7 +13,9 @@ import {
   Mail,
   Search,
 } from 'lucide-react';
+import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
+import { Select } from '@/components/ui/Select';
 import type { AppRole } from '@seo/db/schema';
 
 export interface OutreachProspectRow {
@@ -240,75 +242,13 @@ export function BacklinkEngineClient({
       user={user}
       activeOrgId={organization.id}
     >
-      {/* Header & Sub-Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/agency/projects/${project.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Overview
-          </Link>
-          <div>
-            <h1 className="text-base font-semibold text-[#111827]">
-              {project.name} — $0 Backlink Footprint & Broken-Link Outreach
-            </h1>
-            <p className="text-xs text-[#6B7280]">{project.domain}</p>
-          </div>
-        </div>
-
-        <div className="inline-flex max-w-full overflow-x-auto flex-nowrap rounded-xl bg-white border border-[#E6E8EC] p-0.5 text-xs">
-          <Link
-            href={`/agency/projects/${project.id}`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Overview
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/health`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Site Health
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/competitors`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Competitors &amp; Gap
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/action-plan`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Action Plan
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/backlinks`}
-            className="px-2.5 py-1 rounded-lg bg-[#F3F4F6] text-[#111827] font-medium whitespace-nowrap"
-          >
-            Backlinks
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/geo`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            AI Visibility
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/briefs`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Content Briefs
-          </Link>
-          <Link
-            href={`/agency/projects/${project.id}/reports`}
-            className="px-2.5 py-1 rounded-lg text-[#6B7280] hover:text-[#111827] whitespace-nowrap"
-          >
-            Reports
-          </Link>
-        </div>
-      </div>
+            <ProjectHeader
+        projectId={project.id}
+        projectName={project.name}
+        domain={project.domain}
+        title="Backlinks"
+        description="Referring domains, competitor broken links and outreach pitches."
+      />
 
       {/* Authority Summary Strip */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -344,14 +284,14 @@ export function BacklinkEngineClient({
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Left: Common Crawl Footprint + Competitor Broken Link Scanner */}
+        {/* Left: Referring domains (Common Crawl) + Competitor Broken Link Scanner */}
         <div className="xl:col-span-7 space-y-5">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
               <div className="flex items-center gap-2">
                 <Globe className="w-4 h-4 text-[#4F7CAC]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
-                  Common Crawl Footprint
+                  Referring domains (Common Crawl)
                 </h2>
               </div>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669]">
@@ -438,7 +378,7 @@ export function BacklinkEngineClient({
               <div className="flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-[#E85D3F]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
-                  Competitor Broken-Link Prospects
+                  Broken-link prospects
                 </h2>
               </div>
               <span className="text-[11px] text-[#6B7280]">14d Cached</span>
@@ -455,7 +395,7 @@ export function BacklinkEngineClient({
               <button
                 type="submit"
                 disabled={scanLoading || !scanDomain.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-50"
               >
                 {scanLoading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -522,7 +462,7 @@ export function BacklinkEngineClient({
             <div className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-[#E85D3F]" />
               <h2 className="text-sm font-semibold text-[#111827]">
-                Outreach Pipeline ({prospects.length})
+                Outreach pipeline ({prospects.length})
               </h2>
             </div>
           </div>
@@ -569,22 +509,25 @@ export function BacklinkEngineClient({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E8EC]">
-                    <select
-                      aria-label="Outreach status"
+                    <Select
+                      ariaLabel="Outreach status"
                       value={p.status}
-                      onChange={(e) =>
+                      onChange={(v) =>
                         void handleStatusChange(
                           p.id,
-                          e.target.value as OutreachProspectRow['status']
+                          v as OutreachProspectRow['status']
                         )
                       }
-                      className="px-2 py-1 rounded-lg border border-[#E6E8EC] bg-white text-[11px]"
-                    >
-                      <option value="new">New</option>
-                      <option value="pitched">Pitched</option>
-                      <option value="won">Won</option>
-                      <option value="dismissed">Dismissed</option>
-                    </select>
+                      options={[
+                        { value: 'new', label: 'New' },
+                        { value: 'pitched', label: 'Pitched' },
+                        { value: 'won', label: 'Won' },
+                        { value: 'dismissed', label: 'Dismissed' },
+                      ]}
+                      size="sm"
+                      className="w-28"
+                      buttonClassName="h-7 px-2 rounded-lg text-[11px]"
+                    />
 
                     <div className="flex items-center gap-1.5">
                       <a

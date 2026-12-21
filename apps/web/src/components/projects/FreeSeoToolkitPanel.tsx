@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Activity, Copy, Check, Globe, Send } from 'lucide-react';
+import { Select } from '@/components/ui/Select';
 
 interface CruxMetricView {
   p75: number | null;
@@ -189,7 +190,7 @@ export function FreeSeoToolkitPanel({
     <div className="mt-5 bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-5">
       <div className="border-b border-[#E6E8EC] pb-3">
         <h2 className="text-sm font-semibold text-[#111827]">
-          Open SEO Toolkit (CrUX · Wikidata Schema · IndexNow)
+          Free SEO tools
         </h2>
         <p className="text-xs text-[#6B7280] mt-0.5">
           Pull real Chrome field Core Web Vitals, build verified JSON-LD <code>sameAs</code> entity links, and ping search engines instantly after publishing fixes.
@@ -208,22 +209,27 @@ export function FreeSeoToolkitPanel({
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-[#111827] flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-[#E85D3F]" />
-              Chrome UX Field CWV
+              Chrome UX field data
             </h3>
-            <select
+            <Select
+              ariaLabel="CrUX form factor"
               value={cruxFormFactor}
-              onChange={(e) => setCruxFormFactor(e.target.value as 'PHONE' | 'DESKTOP')}
-              className="text-[11px] px-2 py-1 rounded-lg border border-[#E6E8EC] bg-white"
-            >
-              <option value="PHONE">Mobile</option>
-              <option value="DESKTOP">Desktop</option>
-            </select>
+              onChange={(v) => setCruxFormFactor(v as 'PHONE' | 'DESKTOP')}
+              options={[
+                { value: 'PHONE', label: 'Mobile' },
+                { value: 'DESKTOP', label: 'Desktop' },
+              ]}
+              size="sm"
+              className="w-24"
+              buttonClassName="h-7 px-2 rounded-lg text-[11px]"
+              menuClassName="left-auto right-0"
+            />
           </div>
           <button
             type="button"
             onClick={() => void runCrux()}
             disabled={cruxLoading}
-            className="w-full px-3 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+            className="w-full px-3 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
           >
             {cruxLoading ? 'Checking CrUX...' : 'Check 28d Field Data'}
           </button>
@@ -269,7 +275,7 @@ export function FreeSeoToolkitPanel({
         >
           <h3 className="text-xs font-semibold text-[#111827] flex items-center gap-1.5">
             <Globe className="w-3.5 h-3.5 text-[#4F7CAC]" />
-            Wikidata Entity Schema
+            Wikidata entity schema
           </h3>
           <div className="flex gap-1.5">
             <input
@@ -282,7 +288,7 @@ export function FreeSeoToolkitPanel({
             <button
               type="submit"
               disabled={entityLoading}
-              className="px-3 py-1.5 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+              className="px-3 py-1.5 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
             >
               {entityLoading ? '...' : 'Find'}
             </button>
@@ -326,14 +332,14 @@ export function FreeSeoToolkitPanel({
           )}
         </form>
 
-        {/* 3. IndexNow Instant Ping */}
+        {/* 3. IndexNow ping */}
         <form
           onSubmit={(e) => void runIndexNow(e)}
           className="p-4 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-2.5"
         >
           <h3 className="text-xs font-semibold text-[#111827] flex items-center gap-1.5">
             <Send className="w-3.5 h-3.5 text-[#059669]" />
-            IndexNow Instant Ping
+            IndexNow ping
           </h3>
           <input
             type="text"
@@ -352,7 +358,7 @@ export function FreeSeoToolkitPanel({
           <button
             type="submit"
             disabled={indexNowLoading}
-            className="w-full px-3 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+            className="w-full px-3 py-2 rounded-xl bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
           >
             {indexNowLoading ? 'Submitting...' : 'Ping Search Engines'}
           </button>
@@ -369,7 +375,7 @@ export function FreeSeoToolkitPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-semibold text-[#111827]">
-              Local SEO &amp; Service-Area Schema Generator
+              LocalBusiness schema generator
             </h3>
             <p className="text-[11px] text-[#6B7280]">
               Generate copy-ready <code>LocalBusiness</code> JSON-LD for Google Maps / local pack alignment (NAP consistency).
@@ -382,7 +388,7 @@ export function FreeSeoToolkitPanel({
               setLocalSchemaCopied(true);
               setTimeout(() => setLocalSchemaCopied(false), 1600);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E85D3F] text-white text-xs font-medium cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer"
           >
             {localSchemaCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             {localSchemaCopied ? 'Copied' : 'Copy LocalBusiness JSON-LD'}

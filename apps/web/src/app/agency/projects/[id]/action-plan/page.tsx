@@ -87,6 +87,7 @@ export default async function AgencyActionPlanPage({
     ...t,
     completedAt: t.completedAt ? t.completedAt.toISOString() : null,
     createdAt: t.createdAt.toISOString(),
+    publishPayloadJson: (t.publishPayloadJson as SeoTaskRow['publishPayloadJson']) ?? null,
   }));
 
   const formattedBattlecards: BattlecardRow[] = state.battlecards.map((b) => ({

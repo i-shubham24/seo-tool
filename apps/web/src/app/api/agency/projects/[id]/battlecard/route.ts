@@ -212,7 +212,7 @@ export async function POST(
       gscTopOpportunities: tenantState.topGscOpportunities,
     };
 
-    // 4. Gemini AI "Why They Outrank Us" + Weekly Action Tasks
+    // 4. Gemini AI "Why they outrank you" + Weekly Action Tasks
     const aiResult = await runCompetitorBattlecard({
       organizationId: ctx.orgId,
       projectId,

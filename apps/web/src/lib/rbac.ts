@@ -19,6 +19,15 @@ export class AuthError extends Error {
   }
 }
 
+/** A valid, authorized request that cannot be completed as sent (HTTP 400). */
+export class BadRequestError extends Error {
+  readonly status = 400;
+  constructor(message: string) {
+    super(message);
+    this.name = 'BadRequestError';
+  }
+}
+
 export interface SessionContext {
   user: {
     id: string;
@@ -160,6 +169,9 @@ export async function getTenantDb(req?: Request): Promise<{
 export function handleApiError(err: unknown): NextResponse {
   if (err instanceof AuthError) {
     return NextResponse.json({ error: err.message }, { status: err.status });
+  }
+  if (err instanceof BadRequestError) {
+    return NextResponse.json({ error: err.message }, { status: 400 });
   }
   if (err instanceof ForbiddenRoleError) {
     return NextResponse.json({ error: err.message }, { status: 403 });

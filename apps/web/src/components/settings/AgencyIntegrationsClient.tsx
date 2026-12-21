@@ -209,11 +209,11 @@ export function AgencyIntegrationsClient({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Agency Hub
+            Projects
           </Link>
           <div>
             <h1 className="text-base font-semibold text-[#111827]">
-              Shared Agency Integrations
+              Integrations
             </h1>
             <p className="text-xs text-[#6B7280]">
               Connect Google and Bing once for all agency projects (AES-256-GCM encrypted, zero client visibility)
@@ -245,7 +245,7 @@ export function AgencyIntegrationsClient({
           <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#E6E8EC]">
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                Shared Google Connections (GSC + GA4)
+                Google Search Console &amp; GA4
               </h2>
               <p className="text-[11px] text-[#6B7280] mt-0.5">
                 Internal agency use — keep Google Auth Platform set to Internal or In production to avoid 7-day token expiry.
@@ -373,13 +373,13 @@ export function AgencyIntegrationsClient({
           )}
         </div>
 
-        {/* Shared Bing Webmaster Key */}
+        {/* Bing Webmaster Tools */}
         <div className="xl:col-span-5 bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
           <div className="pb-3 border-b border-[#E6E8EC] flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-[#4F7CAC]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
-                Shared Bing Webmaster Key
+                Bing Webmaster Tools
               </h2>
               <p className="text-[11px] text-[#6B7280]">
                 Single agency-wide API key for Bing referring domain snapshots
@@ -475,7 +475,7 @@ export function AgencyIntegrationsClient({
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-lg p-6">
             <h3 className="text-base font-semibold text-[#111827] mb-1">
-              Add Google Service Account JSON
+              Add service account
             </h3>
             <p className="text-xs text-[#6B7280] mb-4">
               Never expires every 7 days. Invite the generated <code>client_email</code> to each client&apos;s Search Console and GA4 property.

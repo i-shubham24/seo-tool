@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   BarChart3,
   Bell,
+  Building2,
+  Check,
   ChevronDown,
   ChevronRight,
   Compass,
@@ -14,12 +16,16 @@ import {
   FileText,
   Globe,
   KeyRound,
+  Link2,
+  ListChecks,
   LogOut,
   Menu,
   Moon,
+  PenLine,
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -29,7 +35,22 @@ import type { AppRole } from '@seo/db/schema';
 export interface NavItem {
   label: string;
   href: string;
-  icon: 'overview' | 'seo' | 'rankings' | 'health' | 'reports' | 'settings';
+  icon:
+    | 'overview'
+    | 'seo'
+    | 'rankings'
+    | 'health'
+    | 'reports'
+    | 'settings'
+    | 'keywords'
+    | 'tasks'
+    | 'links'
+    | 'ai'
+    | 'content';
+  /** Section heading this item sits under in the sidebar. */
+  group?: string;
+  /** Requires a project to be selected; disabled hint shown otherwise. */
+  needsProject?: boolean;
 }
 
 interface AppShellProps {
@@ -57,6 +78,11 @@ const iconMap = {
   health: ShieldCheck,
   reports: FileText,
   settings: Settings,
+  keywords: Search,
+  tasks: ListChecks,
+  links: Link2,
+  ai: Sparkles,
+  content: PenLine,
 };
 
 export function AppShell({
@@ -74,7 +100,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [sourcesOpen, setSourcesOpen] = useState(true);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [switchingOrg, setSwitchingOrg] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
@@ -99,91 +125,56 @@ export function AppShell({
   const currentProjectId = projectIdMatch?.[1] ?? null;
   const effectiveProjectId = currentProjectId ?? defaultProjectId ?? null;
 
+  const projectHref = (slug: string) =>
+    effectiveProjectId ? `/agency/projects/${effectiveProjectId}${slug}` : '/agency';
+
   const navItems: NavItem[] =
     mode === 'agency'
       ? [
-          { label: 'Agency Overview', href: '/agency', icon: 'overview' },
-          { label: 'Executive Rollup', href: '/agency/executive', icon: 'rankings' },
-          {
-            label: 'Site Health & GEO',
-            href: effectiveProjectId
-              ? `/agency/projects/${effectiveProjectId}/health`
-              : '/agency?tab=projects',
-            icon: 'health',
-          },
-          {
-            label: 'Keywords & Competitors',
-            href: effectiveProjectId
-              ? `/agency/projects/${effectiveProjectId}/competitors`
-              : '/agency?tab=research',
-            icon: 'rankings',
-          },
-          {
-            label: 'Action Plan & Weekly',
-            href: effectiveProjectId
-              ? `/agency/projects/${effectiveProjectId}/action-plan`
-              : '/agency?tab=projects',
-            icon: 'reports',
-          },
-          {
-            label: 'Backlinks & Outreach',
-            href: effectiveProjectId
-              ? `/agency/projects/${effectiveProjectId}/backlinks`
-              : '/agency?tab=research',
-            icon: 'seo',
-          },
-          {
-            label: 'AI Visibility (GEO)',
-            href: effectiveProjectId
-              ? `/agency/projects/${effectiveProjectId}/geo`
-              : '/agency?tab=research',
-            icon: 'seo',
-          },
-          {
-            label: 'Content Briefs',
-            href: effectiveProjectId
-              ? `/agency/projects/${effectiveProjectId}/briefs`
-              : '/agency?tab=projects',
-            icon: 'seo',
-          },
-          {
-            label: 'Reports',
-            href: effectiveProjectId
-              ? `/agency/projects/${effectiveProjectId}/reports`
-              : '/agency?tab=projects',
-            icon: 'reports',
-          },
-          {
-            label: 'Shared Integrations',
-            href: '/agency/settings/integrations',
-            icon: 'settings',
-          },
-          { label: 'Client Portal Preview', href: '/portal', icon: 'overview' },
+          { label: 'Projects', href: '/agency', icon: 'overview', group: 'Workspace' },
+          { label: 'Executive Rollup', href: '/agency/executive', icon: 'rankings', group: 'Workspace' },
+          { label: 'Overview', href: projectHref(''), icon: 'seo', group: 'Project', needsProject: true },
+          { label: 'Site Health', href: projectHref('/health'), icon: 'health', group: 'Project', needsProject: true },
+          { label: 'Keywords', href: projectHref('/competitors'), icon: 'keywords', group: 'Project', needsProject: true },
+          { label: 'Action Plan', href: projectHref('/action-plan'), icon: 'tasks', group: 'Project', needsProject: true },
+          { label: 'Backlinks', href: projectHref('/backlinks'), icon: 'links', group: 'Project', needsProject: true },
+          { label: 'AI Visibility', href: projectHref('/geo'), icon: 'ai', group: 'Project', needsProject: true },
+          { label: 'Content', href: projectHref('/briefs'), icon: 'content', group: 'Project', needsProject: true },
+          { label: 'Reports', href: projectHref('/reports'), icon: 'reports', group: 'Project', needsProject: true },
+          { label: 'Integrations', href: '/agency/settings/integrations', icon: 'settings', group: 'Settings' },
+          { label: 'Client Portal Preview', href: '/portal', icon: 'overview', group: 'Settings' },
         ]
       : [
           { label: 'All Projects', href: '/portal', icon: 'overview' },
           {
             label: 'Overview',
-            href: effectiveProjectId
-              ? `/portal/projects/${effectiveProjectId}`
-              : '/portal',
+            href: effectiveProjectId ? `/portal/projects/${effectiveProjectId}` : '/portal',
             icon: 'rankings',
+            needsProject: true,
           },
           {
             label: 'Site Health',
-            href: effectiveProjectId
-              ? `/portal/projects/${effectiveProjectId}/health`
-              : '/portal',
+            href: effectiveProjectId ? `/portal/projects/${effectiveProjectId}/health` : '/portal',
             icon: 'health',
+            needsProject: true,
           },
           {
             label: 'Reports',
-            href: effectiveProjectId
-              ? `/portal/projects/${effectiveProjectId}/reports`
-              : '/portal',
+            href: effectiveProjectId ? `/portal/projects/${effectiveProjectId}/reports` : '/portal',
             icon: 'reports',
+            needsProject: true,
           },
         ];
+
+  function isActive(item: NavItem): boolean {
+    if (item.needsProject && !effectiveProjectId) return false;
+    if (item.href === '/agency' || item.href === '/portal') return pathname === item.href;
+    const projectBase = `/${mode}/projects/${effectiveProjectId}`;
+    if (item.href === projectBase) return pathname === projectBase;
+    return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  }
+
+  const isAgencyUser = user.role === 'agency_super_admin' || user.role === 'agency_analyst';
 
   async function handleOrgSwitch(orgId: string) {
     setSwitchingOrg(true);
@@ -230,7 +221,7 @@ export function AppShell({
 
       {/* Left Navigation Sidebar (drawer on mobile, fixed rail on desktop) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[248px] border-r border-[#E6E8EC] bg-[#F6F7F9] flex flex-col justify-between px-3.5 py-5 transition-transform duration-200 lg:static lg:translate-x-0 lg:w-[236px] lg:shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[248px] border-r border-[#E6E8EC] bg-[#F6F7F9] flex flex-col justify-between px-3.5 py-5 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:w-[236px] lg:shrink-0 overflow-y-auto no-scrollbar ${
           mobileNavOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'
         }`}
       >
@@ -273,29 +264,51 @@ export function AppShell({
           </div>
 
           {/* Primary Navigation */}
-          <nav className="space-y-1">
-            {navItems.map((item) => {
+          <nav className="space-y-0.5">
+            {navItems.map((item, idx) => {
               const Icon = iconMap[item.icon];
-              const active =
-                item.href === pathname ||
-                (item.href === '/agency' && pathname === '/agency') ||
-                (item.href === '/portal' && pathname === '/portal');
-
+              const active = isActive(item);
+              const disabled = item.needsProject && !effectiveProjectId;
+              const showGroup = item.group && item.group !== navItems[idx - 1]?.group;
               return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors ${
-                    active && item.href.indexOf('?') === -1
-                      ? 'bg-white text-[#111827] border border-[#E6E8EC] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'
-                      : 'text-[#6B7280] hover:text-[#111827] hover:bg-white/60'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </Link>
+                <div key={item.label}>
+                  {showGroup && (
+                    <div
+                      className={`px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF] ${
+                        idx === 0 ? '' : 'pt-4'
+                      }`}
+                    >
+                      {item.group}
+                    </div>
+                  )}
+                  <Link
+                    href={item.href}
+                    onClick={() => setMobileNavOpen(false)}
+                    aria-current={active ? 'page' : undefined}
+                    title={disabled ? 'Open a project first' : undefined}
+                    className={`flex items-center gap-2.5 px-3 py-[7px] rounded-xl text-[13px] font-medium transition-colors ${
+                      active
+                        ? 'bg-white text-[#111827] border border-[#E6E8EC] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'
+                        : disabled
+                          ? 'text-[#9CA3AF] border border-transparent hover:bg-white/60'
+                          : 'text-[#6B7280] border border-transparent hover:text-[#111827] hover:bg-white/60'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                </div>
               );
             })}
+            {mode === 'portal' && isAgencyUser && (
+              <Link
+                href="/agency"
+                className="mt-4 flex items-center gap-2.5 px-3 py-[7px] rounded-xl text-[13px] font-medium text-[#6B7280] border border-dashed border-[#E6E8EC] hover:text-[#111827] hover:bg-white/60"
+              >
+                <ChevronRight className="w-4 h-4 shrink-0 rotate-180" />
+                <span className="truncate">Back to agency workspace</span>
+              </Link>
+            )}
           </nav>
 
           {/* Collapsible Data Sources Tree (Agency Workspace only) */}
@@ -416,27 +429,32 @@ export function AppShell({
             {mode === 'agency' &&
               user.role === 'agency_super_admin' &&
               organizations.length > 0 && (
-                <select
-                  aria-label="Switch Organization"
-                  value={activeOrgId}
+                <OrgSwitcher
+                  organizations={organizations}
+                  activeOrgId={activeOrgId}
                   disabled={switchingOrg}
-                  onChange={(e) => handleOrgSwitch(e.target.value)}
-                  className="text-xs font-medium bg-white border border-[#E6E8EC] rounded-full px-3 py-1.5 text-[#111827] focus:outline-none max-w-[180px]"
-                >
-                  {organizations.map((org) => (
-                    <option key={org.id} value={org.id}>
-                      {org.name}
-                    </option>
-                  ))}
-                </select>
+                  onSelect={handleOrgSwitch}
+                />
               )}
 
-            {mode === 'agency' && (
-              <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#FFF4ED] text-[#C2410C] border border-[#FED7AA] whitespace-nowrap">
-                <ShieldCheck className="w-3 h-3" />
-                Sandbox Mode
-              </span>
-            )}
+            {mode === 'agency' &&
+              (process.env.NEXT_PUBLIC_DATA_MODE === 'live' ? (
+                <span
+                  title="Paid SEO data (DataForSEO) is live and counts against the monthly budget cap."
+                  className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] whitespace-nowrap"
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  Live data
+                </span>
+              ) : (
+                <span
+                  title="DataForSEO is in sandbox: keyword volumes, difficulty and rankings are sample data, not real."
+                  className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#FFF4ED] text-[#C2410C] border border-[#FED7AA] whitespace-nowrap"
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  Sandbox data
+                </span>
+              ))}
 
             <button
               type="button"
@@ -460,21 +478,18 @@ export function AppShell({
             {showAlerts && (
               <div className="absolute right-0 top-12 w-72 bg-white border border-[#E6E8EC] rounded-2xl shadow-lg p-4 z-40 text-xs">
                 <div className="font-semibold text-[#111827] mb-1.5">
-                  Workspace Status
+                  Notifications
                 </div>
                 <ul className="space-y-1.5 text-[#4B5563]">
                   <li>
                     <span className="font-medium text-[#111827]">Role:</span>{' '}
-                    {user.role}
+                    {user.role.replace(/_/g, ' ')}
                   </li>
                   <li>
-                    <span className="font-medium text-[#111827]">Isolation:</span>{' '}
-                    PostgreSQL RLS active
+                    <span className="font-medium text-[#111827]">Organization:</span>{' '}
+                    {brandName}
                   </li>
-                  <li>
-                    <span className="font-medium text-[#111827]">Sync Engine:</span>{' '}
-                    BullMQ workers connected
-                  </li>
+                  <li className="text-[#6B7280]">No new alerts.</li>
                 </ul>
               </div>
             )}
@@ -502,6 +517,100 @@ export function AppShell({
 
         <main className="flex-1 min-w-0 p-4 lg:p-6 overflow-x-hidden">{children}</main>
       </div>
+    </div>
+  );
+}
+
+function OrgSwitcher({
+  organizations,
+  activeOrgId,
+  disabled,
+  onSelect,
+}: {
+  organizations: Array<{ id: string; name: string; slug: string }>;
+  activeOrgId: string;
+  disabled?: boolean;
+  onSelect: (orgId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const active = organizations.find((o) => o.id === activeOrgId) ?? organizations[0];
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Switch organization"
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-2 h-9 pl-2.5 pr-2 rounded-full bg-white border border-[#E6E8EC] text-xs font-medium text-[#111827] hover:bg-[#F9FAFB] cursor-pointer disabled:opacity-60 max-w-[200px]"
+      >
+        <span className="w-5 h-5 rounded-full bg-[#F3F4F6] flex items-center justify-center shrink-0">
+          <Building2 className="w-3 h-3 text-[#6B7280]" />
+        </span>
+        <span className="truncate hidden sm:inline">{active?.name}</span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-[#6B7280] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          aria-label="Organizations"
+          className="absolute right-0 top-11 z-50 w-64 bg-white border border-[#E6E8EC] rounded-2xl shadow-lg p-1.5"
+        >
+          <div className="px-2.5 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+            Client organizations
+          </div>
+          <div className="max-h-72 overflow-y-auto">
+            {organizations.map((org) => {
+              const selected = org.id === active?.id;
+              return (
+                <button
+                  key={org.id}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    setOpen(false);
+                    if (!selected) onSelect(org.id);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-[13px] cursor-pointer ${
+                    selected ? 'bg-[#F3F4F6] text-[#111827] font-medium' : 'text-[#374151] hover:bg-[#F9FAFB]'
+                  }`}
+                >
+                  <span className="w-7 h-7 rounded-lg bg-[#111827] text-white text-[11px] font-semibold flex items-center justify-center shrink-0">
+                    {org.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{org.name}</span>
+                    <span className="block truncate text-[11px] text-[#9CA3AF]">{org.slug}</span>
+                  </span>
+                  {selected && <Check className="w-4 h-4 text-[#E85D3F] shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

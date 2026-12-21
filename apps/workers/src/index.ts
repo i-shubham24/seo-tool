@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Worker } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import { closeDbPools } from '@seo/db';
 import {
   QUEUE_NAMES,
@@ -78,17 +78,36 @@ async function registerCronSchedules() {
     }
   );
 
+  // Monday 08:00 UTC weekly digest (PDF + webhook/email) for opted-in projects
+  await syncQueue.upsertJobScheduler(
+    'monday-digest',
+    { pattern: '0 8 * * 1', tz: 'UTC' },
+    {
+      name: 'monday-digest',
+      data: { type: 'monday-digest' },
+    }
+  );
+
   await Promise.all([syncQueue.close(), serpQueue.close()]);
 }
 
 async function main() {
   const connection = getRedisConnection();
 
+  const digestReportQueue = new Queue<ReportJobPayload>(QUEUE_NAMES.REPORT, { connection });
+
   const syncWorker = new Worker<SyncJobPayload>(
     QUEUE_NAMES.SYNC,
     async (job) => {
       log('info', 'Processing sync job', { jobId: job.id, name: job.name, data: job.data });
-      const result = await processSyncJob(job.data);
+      const result = await processSyncJob(job.data, undefined, {
+        enqueueReport: (payload) =>
+          digestReportQueue.add('report-weekly-digest', payload, {
+            jobId: `weekly-digest-${payload.reportId}`,
+            attempts: 2,
+            backoff: { type: 'exponential', delay: 60_000 },
+          }),
+      });
       log('info', 'Completed sync job', { jobId: job.id, result });
       return result;
     },
@@ -220,6 +239,7 @@ async function main() {
       contentWorker.close(),
       reportWorker.close(),
       serpQueue.close(),
+      digestReportQueue.close(),
     ]);
     await closeRedisConnection();
     await closeDbPools();
