@@ -150,6 +150,9 @@ export interface AuditRunInput {
   criticalCount: number;
   newIssuesCount: number;
   fixedIssuesCount: number;
+  /** Distinct audit rules still failing (what the fix list shows). */
+  distinctProblems?: number;
+  distinctCritical?: number;
   completedAt: Date | string | null;
   createdAt: Date | string;
   errorMessage?: string | null;
@@ -179,17 +182,23 @@ export function deriveAudit(runs: AuditRunInput[], now: Date): Insight[] {
   const delta = prev && prev.healthScore !== null ? cur.healthScore! - prev.healthScore : null;
   const occurredAt = iso(cur.completedAt, now);
 
-  if (cur.criticalCount > 0 || (delta !== null && delta <= -5)) {
+  const critical = cur.distinctCritical ?? cur.criticalCount;
+  const criticalLabel = cur.distinctCritical !== undefined ? 'critical problem' : 'critical issue';
+  const fixListNote =
+    cur.distinctProblems !== undefined ? ` The fix list groups them into ${plural(cur.distinctProblems, 'problem')}.` : '';
+  if (critical > 0 || (delta !== null && delta <= -5)) {
     out.push({
       id: 'audit-score',
       kind: 'audit_score',
-      severity: cur.criticalCount > 0 ? 'critical' : 'warning',
+      severity: critical > 0 ? 'critical' : 'warning',
       audience: 'all',
       title:
         delta !== null && delta < 0
           ? `Site health dropped ${Math.abs(delta)} points to ${cur.healthScore}`
-          : `Site health is ${cur.healthScore}/100 with ${plural(cur.criticalCount, 'critical issue')}`,
-      detail: `${plural(cur.newIssuesCount, 'new issue')}, ${plural(cur.fixedIssuesCount, 'fixed issue')} since the last audit.`,
+          : `Site health is ${cur.healthScore}/100 with ${plural(critical, criticalLabel)}`,
+      detail: prev
+        ? `${plural(cur.newIssuesCount, 'new page-level finding')}, ${plural(cur.fixedIssuesCount, 'fixed finding')} since the last audit.${fixListNote}`
+        : `First full audit: ${plural(cur.newIssuesCount, 'page-level finding')}.${fixListNote}`,
       section: 'health',
       occurredAt,
     });

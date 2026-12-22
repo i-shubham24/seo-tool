@@ -28,12 +28,6 @@ const breakdownCache = new Map<
   }
 >();
 
-function isoDaysAgo(days: number): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
-}
-
 export async function GET(
   req: Request,
   context: { params: Promise<{ id: string }> }
@@ -55,8 +49,10 @@ export async function GET(
       });
     }
 
-    const startDate = isoDaysAgo(30);
-    const endDate = isoDaysAgo(2);
+    // Same windows as the Google screens: Search Console's last 28 days end on the
+    // latest day with data; GA4's end yesterday in the property's own time zone.
+    const gscStart = dbData.gscRange.start;
+    const gscEnd = dbData.gscRange.end;
 
     let channels: Array<{ key: string; sessions: number; conversions: number }> = [];
     const countriesMap = new Map<
@@ -80,8 +76,8 @@ export async function GET(
           const gsc = await fetchGscBreakdowns({
             gscPropertyUri: dbData.project.gscPropertyUri,
             accessToken: cred.accessToken,
-            startDate,
-            endDate,
+            startDate: gscStart,
+            endDate: gscEnd,
           });
           for (const c of gsc.countries) {
             countriesMap.set(c.key.toLowerCase(), {
@@ -108,8 +104,8 @@ export async function GET(
           const ga4 = await fetchGa4Breakdowns({
             ga4PropertyId: dbData.project.ga4PropertyId,
             accessToken: cred.accessToken,
-            startDate,
-            endDate,
+            startDate: '28daysAgo',
+            endDate: 'yesterday',
           });
           channels = ga4.channels;
           for (const c of ga4.countries) {

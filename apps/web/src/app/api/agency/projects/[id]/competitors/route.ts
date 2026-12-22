@@ -3,6 +3,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { withTenantContext } from '@seo/db';
 import { projectCompetitors, projects } from '@seo/db/schema';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
+import { maxActiveCompetitors } from '@/lib/limits';
 import {
   addCompetitorSchema,
   deleteByIdSchema,
@@ -29,7 +30,7 @@ export async function GET(
           .orderBy(asc(projectCompetitors.competitorDomain))
     );
 
-    return NextResponse.json({ competitors: rows });
+    return NextResponse.json({ competitors: rows, maxCompetitors: maxActiveCompetitors() });
   } catch (err) {
     return handleApiError(err);
   }
@@ -73,8 +74,9 @@ export async function POST(
               eq(projectCompetitors.isActive, true)
             )
           );
-        if (existing.length >= 5) {
-          throw new AuthError(403, 'V1 supports up to 5 active competitors per project');
+        const limit = maxActiveCompetitors();
+        if (existing.length >= limit) {
+          throw new AuthError(403, `This project already tracks ${limit} competitors, the maximum. Remove one to add another.`);
         }
 
         const [row] = await tx

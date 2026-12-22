@@ -11,6 +11,7 @@ import {
   ga4DailyMetrics,
   globalDomainCache,
   gscDailyMetrics,
+  gscSiteDaily,
   organization,
   projectCompetitors,
   projects,
@@ -495,7 +496,7 @@ export async function processReportJob(
   const prevStart = shiftDays(prevEnd, -(spanDays - 1));
 
   // GSC aggregates
-  const [gscCurr] = await db
+  const [gscCurrQuery] = await db
     .select({
       clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
       impressions: sql<number>`COALESCE(SUM(${gscDailyMetrics.impressions}), 0)::int`,
@@ -510,7 +511,26 @@ export async function processReportJob(
       )
     );
 
-  const [gscPrev] = await db
+  const [gscCurrSite] = await db
+    .select({
+      rows: sql<number>`COUNT(*)::int`,
+      clicks: sql<number>`COALESCE(SUM(${gscSiteDaily.clicks}), 0)::int`,
+      impressions: sql<number>`COALESCE(SUM(${gscSiteDaily.impressions}), 0)::int`,
+      weightedPos: sql<number>`COALESCE(SUM(${gscSiteDaily.avgPosition} * ${gscSiteDaily.impressions}), 0)::float8`,
+    })
+    .from(gscSiteDaily)
+    .where(
+      and(
+        eq(gscSiteDaily.projectId, project.id),
+        eq(gscSiteDaily.country, '*'),
+        gte(gscSiteDaily.metricDate, payload.periodStart),
+        lte(gscSiteDaily.metricDate, payload.periodEnd)
+      )
+    );
+  // Property totals include anonymised queries; fall back to the query-level sum.
+  const gscCurr = gscCurrSite && gscCurrSite.rows > 0 ? gscCurrSite : gscCurrQuery;
+
+  const [gscPrevQuery] = await db
     .select({
       clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
       impressions: sql<number>`COALESCE(SUM(${gscDailyMetrics.impressions}), 0)::int`,
@@ -524,6 +544,25 @@ export async function processReportJob(
         lte(gscDailyMetrics.metricDate, prevEnd)
       )
     );
+
+  const [gscPrevSite] = await db
+    .select({
+      rows: sql<number>`COUNT(*)::int`,
+      clicks: sql<number>`COALESCE(SUM(${gscSiteDaily.clicks}), 0)::int`,
+      impressions: sql<number>`COALESCE(SUM(${gscSiteDaily.impressions}), 0)::int`,
+      weightedPos: sql<number>`COALESCE(SUM(${gscSiteDaily.avgPosition} * ${gscSiteDaily.impressions}), 0)::float8`,
+    })
+    .from(gscSiteDaily)
+    .where(
+      and(
+        eq(gscSiteDaily.projectId, project.id),
+        eq(gscSiteDaily.country, '*'),
+        gte(gscSiteDaily.metricDate, prevStart),
+        lte(gscSiteDaily.metricDate, prevEnd)
+      )
+    );
+  // Property totals include anonymised queries; fall back to the query-level sum.
+  const gscPrev = gscPrevSite && gscPrevSite.rows > 0 ? gscPrevSite : gscPrevQuery;
 
   const clicks = gscCurr?.clicks ?? 0;
   const prevClicks = gscPrev?.clicks ?? 0;

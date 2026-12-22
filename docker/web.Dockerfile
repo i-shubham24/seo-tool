@@ -43,6 +43,9 @@ RUN mkdir -p /app/apps/web/public
 ENV NODE_ENV=production
 ENV SKIP_ENV_VALIDATION=1
 ENV NEXT_OUTPUT_STANDALONE=true
+# Baked into the UI's Live/Sandbox data badge at build time (not a secret).
+ARG DATAFORSEO_ENV=sandbox
+ENV DATAFORSEO_ENV=${DATAFORSEO_ENV}
 
 RUN pnpm --filter @seo/web... build
 

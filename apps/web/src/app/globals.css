@@ -68,27 +68,27 @@ h1, h2, h3 {
  * Dark Mode Token Overrides (activated via html.dark)
  * ============================================================================ */
 html.dark {
-  --chart-grid: #1f2937;
-  --map-stroke: #0f172a;
-  --bg-canvas: #0b0f17;
-  --bg-surface: #111827;
-  --border-hairline: #243044;
-  --text-primary: #f3f4f6;
-  --text-secondary: #94a3b8;
+  --chart-grid: #30302e;
+  --map-stroke: #1f1e1d;
+  --bg-canvas: #1f1e1d;
+  --bg-surface: #262624;
+  --border-hairline: #3a3935;
+  --text-primary: #f5f4ef;
+  --text-secondary: #a8a59c;
   color-scheme: dark;
 }
 
 /* Canvas & Surfaces */
 html.dark body,
 html.dark .bg-\[\#F6F7F9\] {
-  background-color: #0b0f17 !important;
-  color: #f3f4f6;
+  background-color: #1f1e1d !important;
+  color: #f5f4ef;
 }
 
 html.dark .bg-white,
 html.dark .bg-white\/95,
 html.dark .bg-white\/90 {
-  background-color: #111827 !important;
+  background-color: #262624 !important;
 }
 
 html.dark .bg-white\/70,
@@ -97,26 +97,26 @@ html.dark .bg-white\/60 {
 }
 
 html.dark .bg-\[\#FFFDFC\] {
-  background-color: #151e2e !important;
+  background-color: #2a2927 !important;
 }
 
 html.dark .hover\:bg-white\/70:hover,
 html.dark .hover\:bg-white\/60:hover,
 html.dark .hover\:bg-white:hover,
 html.dark .hover\:bg-\[\#FAFAFB\]:hover {
-  background-color: #1b2434 !important;
+  background-color: #30302e !important;
 }
 
 html.dark .bg-\[\#FAFAFB\],
 html.dark .bg-\[\#F9FAFB\],
 html.dark .hover\:bg-\[\#F9FAFB\]:hover {
-  background-color: #0f1623 !important;
+  background-color: #1c1b1a !important;
 }
 
 html.dark .bg-\[\#F3F4F6\],
 html.dark .hover\:bg-\[\#F3F4F6\]:hover,
 html.dark .hover\:bg-\[\#E5E7EB\]:hover {
-  background-color: #1f2937 !important;
+  background-color: #30302e !important;
 }
 
 /* Borders & Dividers (Tailwind v4 uses > :not(:last-child) for divide-y) */
@@ -126,75 +126,75 @@ html.dark .border-\[\#F3F4F6\],
 html.dark .border-\[\#D1D5DB\],
 html.dark .divide-\[\#F3F4F6\] > *,
 html.dark .divide-\[\#E6E8EC\] > * {
-  border-color: #243044 !important;
+  border-color: #3a3935 !important;
 }
 
 html.dark .border-\[\#111827\] {
-  border-color: #cbd5e1 !important;
+  border-color: #d6d3cb !important;
 }
 
 /* SVG Chart Grids, Gauge Tracks & Recharts Tooltips */
 html.dark [stroke="#F3F4F6"] {
-  stroke: #243044 !important;
+  stroke: #3a3935 !important;
 }
 html.dark [stroke="#D1D5DB"] {
-  stroke: #334155 !important;
+  stroke: #4a4945 !important;
 }
 html.dark [stroke="#FFFFFF"] {
-  stroke: #111827 !important;
+  stroke: #262624 !important;
 }
 html.dark .recharts-default-tooltip {
-  background-color: #111827 !important;
-  border-color: #2b374b !important;
-  color: #f3f4f6 !important;
+  background-color: #262624 !important;
+  border-color: #44433f !important;
+  color: #f5f4ef !important;
   border-radius: 12px !important;
 }
 html.dark .recharts-tooltip-label {
-  color: #f3f4f6 !important;
+  color: #f5f4ef !important;
 }
 html.dark .recharts-cartesian-grid line {
-  stroke: #243044 !important;
+  stroke: #3a3935 !important;
 }
 html.dark .recharts-cartesian-axis-tick text {
-  fill: #94a3b8 !important;
+  fill: #a8a59c !important;
 }
 html.dark .recharts-cartesian-axis-line,
 html.dark .recharts-cartesian-axis-tick-line {
-  stroke: #334155 !important;
+  stroke: #4a4945 !important;
 }
 
 /* Typography */
 html.dark .text-\[\#111827\],
 html.dark .text-\[\#1F2937\],
 html.dark .hover\:text-\[\#111827\]:hover {
-  color: #f3f4f6 !important;
+  color: #f5f4ef !important;
 }
 
 html.dark .text-\[\#374151\],
 html.dark .text-\[\#4B5563\] {
-  color: #cbd5e1 !important;
+  color: #d6d3cb !important;
 }
 
 html.dark .text-\[\#6B7280\] {
-  color: #94a3b8 !important;
+  color: #a8a59c !important;
 }
 
 html.dark .text-\[\#9CA3AF\],
 html.dark .placeholder\:text-\[\#9CA3AF\]::placeholder {
-  color: #64748b !important;
+  color: #7d7a72 !important;
 }
 
 /* Keep dark primary CTAs crisp & visible in Dark Mode */
 html.dark button.bg-\[\#111827\],
 html.dark a.bg-\[\#111827\] {
   background-color: #e5e7eb !important;
-  color: #0b0f17 !important;
+  color: #1f1e1d !important;
 }
 
 html.dark button.bg-\[\#111827\]:hover,
 html.dark a.bg-\[\#111827\]:hover {
   background-color: #f9fafb !important;
-  color: #0b0f17 !important;
+  color: #1f1e1d !important;
 }
 
 /* Form Controls */
@@ -202,9 +202,9 @@ html.dark input,
 html.dark select,
 html.dark textarea,
 html.dark option {
-  background-color: #0f1623 !important;
-  border-color: #2b374b !important;
-  color: #f3f4f6 !important;
+  background-color: #1c1b1a !important;
+  border-color: #44433f !important;
+  color: #f5f4ef !important;
 }
 
 /* Status Tints & Alerts */
@@ -304,6 +304,29 @@ select:focus-visible {
   outline-offset: 1px;
 }
 html.dark select option {
-  background-color: #111827;
-  color: #f3f4f6;
+  background-color: #262624;
+  color: #f5f4ef;
+}
+
+/* Dark mode uses warm neutral greys (like the Claude app) instead of blue-tinted slate. */
+html.dark {
+  --color-slate-100: #f5f4ef;
+  --color-slate-200: #e8e6dc;
+  --color-slate-300: #d6d3cb;
+  --color-slate-400: #a8a59c;
+  --color-slate-500: #87847c;
+  --color-slate-600: #5e5c57;
+  --color-slate-700: #44433f;
+  --color-slate-800: #3a3935;
+  --color-slate-900: #262624;
+  --color-slate-950: #1f1e1d;
+}
+
+/* Avatars and logo marks set near-black inline; in dark mode use a warm grey chip. */
+html.dark [style*="background-color:#111827"],
+html.dark [style*="background-color: #111827"],
+html.dark [style*="background-color: rgb(17, 24, 39)"],
+html.dark div.bg-\[\#111827\],
+html.dark span.bg-\[\#111827\] {
+  background-color: #3a3935 !important;
 }

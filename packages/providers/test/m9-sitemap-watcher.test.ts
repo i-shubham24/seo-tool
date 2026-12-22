@@ -98,3 +98,21 @@ describe('M9 Sitemap Watcher', () => {
     expect(calls.some((c) => c.includes('127.0.0.1'))).toBe(false);
   });
 });
+
+import { normalizeOpenSerpItem } from '../src/sidecars/openserp.js';
+describe('OpenSERP v2.1 result normalisation', () => {
+  it('replaces opaque Google goto redirects with the result domain and keeps the snippet', () => {
+    const n = normalizeOpenSerpItem({
+      rank: 1,
+      url: 'https://www.google.com/goto?url=CAESewHEIkXX',
+      title: 'Truck Parts in Melbourne',
+      snippet: 'Find and compare truck parts',
+      domain: 'yellowpages.com.au',
+    });
+    expect(n).toEqual({ rank: 1, url: 'https://yellowpages.com.au/', title: 'Truck Parts in Melbourne', description: 'Find and compare truck parts' });
+  });
+  it('unwraps classic /url?q= redirects and leaves normal URLs alone', () => {
+    expect(normalizeOpenSerpItem({ rank: 2, url: 'https://www.google.com.au/url?q=https://a.com/x', title: 't' }).url).toBe('https://a.com/x');
+    expect(normalizeOpenSerpItem({ rank: 3, url: 'https://b.com/y', title: 't', description: 'd' })).toMatchObject({ url: 'https://b.com/y', description: 'd' });
+  });
+});

@@ -213,7 +213,7 @@ export function WorldTrafficMap({
             aria-label="Traffic by country map"
             onMouseLeave={() => setHoveredId(null)}
           >
-            <path d={GRATICULE} fill="none" className="stroke-[#EEF0F3] dark:stroke-[#1f2937]" strokeWidth={0.5} />
+            <path d={GRATICULE} fill="none" className="stroke-[#EEF0F3] dark:stroke-[#30302e]" strokeWidth={0.5} />
             {COUNTRY_PATHS.map((c) => {
               const row = rowById.get(c.id);
               const intensity = row ? 0.25 + 0.75 * Math.sqrt(row.weight / maxWeight) : 0;
@@ -226,7 +226,7 @@ export function WorldTrafficMap({
                   className={
                     row
                       ? 'cursor-pointer'
-                      : 'fill-[#E5E7EB] dark:fill-[#243042] stroke-white dark:stroke-[#0f172a]'
+                      : 'fill-[#E5E7EB] dark:fill-[#3a3935] stroke-white dark:stroke-[#1f1e1d]'
                   }
                   style={
                     row

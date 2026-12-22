@@ -1,7 +1,13 @@
 import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { withTenantContext } from '@seo/db';
 import { auditIssues, auditRuns, projects } from '@seo/db/schema';
-import type { CwvSnapshot } from '@seo/providers';
+import {
+  effectiveAuditSeverity,
+  normalizeAuditFixes,
+  sanitizeAuditReportCopy,
+  type CwvSnapshot,
+} from '@seo/providers';
+import { isAgencyRole } from './auth-permissions';
 import { AuthError, type SessionContext } from './rbac';
 
 export interface SiteHealthHistoryItem {
@@ -298,17 +304,22 @@ export async function loadSiteHealthIssues(
         page: filters.page,
         pageSize: filters.pageSize,
         categories,
-        issues: rows.map((r) => ({
-          id: r.id,
-          ruleId: r.ruleId,
-          category: r.category,
-          severity: r.severity as SiteHealthIssueRow['severity'],
-          diffStatus: r.diffStatus as SiteHealthIssueRow['diffStatus'],
-          url: r.url,
-          title: r.title,
-          description: r.description,
-          recommendation: r.recommendation,
-        })),
+        // Every role gets display severity overrides; client roles also get white-labelled copy.
+        issues: rows.map((r) => {
+          const client = !isAgencyRole(ctx.role);
+          const copy = (t: string | null) => (client ? sanitizeAuditReportCopy(t) || null : t);
+          return {
+            id: r.id,
+            ruleId: r.ruleId,
+            category: r.category,
+            severity: effectiveAuditSeverity(r.ruleId, r.severity) as SiteHealthIssueRow['severity'],
+            diffStatus: r.diffStatus as SiteHealthIssueRow['diffStatus'],
+            url: r.url,
+            title: copy(r.title) ?? r.title,
+            description: copy(r.description),
+            recommendation: copy(r.recommendation),
+          };
+        }),
       };
     }
   );
@@ -317,13 +328,17 @@ export async function loadSiteHealthIssues(
 export interface SiteHealthFix {
   ruleId: string;
   severity: 'critical' | 'warning' | 'info';
+  rawSeverity?: 'critical' | 'warning' | 'info';
+  scope: 'Template' | 'Sitewide' | 'Page-specific';
   category: string;
   title: string;
   description: string | null;
   recommendation: string | null;
+  guidance?: string;
   affectedPages: number;
   newPages: number;
   sampleUrls: string[];
+  evidence: Array<{ label: string; pages: number }>;
 }
 
 export interface SiteHealthFixesResponse {
@@ -331,12 +346,10 @@ export interface SiteHealthFixesResponse {
   fixes: SiteHealthFix[];
 }
 
-const SEVERITY_ORDER: Record<string, number> = { critical: 0, warning: 1, info: 2 };
-
 /**
- * One row per distinct problem (rule + check) in the latest completed audit, with the
- * crawler's recommended solution and the affected pages. This is the actionable view;
- * loadSiteHealthIssues stays as the per-page detail list.
+ * One row per distinct problem in the latest completed audit, built by the shared audit
+ * normalizer (severity overrides, Template/Sitewide/Page-specific scope, clean grouped
+ * titles, diagnostic evidence, white-label wording). Raw crawler rows stay untouched.
  */
 export async function loadSiteHealthFixes(
   ctx: SessionContext,
@@ -361,36 +374,47 @@ export async function loadSiteHealthFixes(
       }
       if (!runId) return { auditRunId: null, fixes: [] };
 
-      const sample = opts.sampleSize ?? 25;
       const rows = await tx
         .select({
           ruleId: auditIssues.ruleId,
-          severity: sql<string>`(array_agg(${auditIssues.severity} ORDER BY CASE ${auditIssues.severity} WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END))[1]`,
-          category: sql<string>`min(${auditIssues.category})`,
-          title: sql<string>`min(${auditIssues.title})`,
-          description: sql<string | null>`max(${auditIssues.description})`,
-          recommendation: sql<string | null>`max(${auditIssues.recommendation})`,
-          affectedPages: sql<number>`count(DISTINCT ${auditIssues.url})::int`,
-          newPages: sql<number>`count(DISTINCT ${auditIssues.url}) FILTER (WHERE ${auditIssues.diffStatus} = 'new')::int`,
-          sampleUrls: sql<string[]>`(array_agg(DISTINCT ${auditIssues.url}))[1:${sql.raw(String(sample))}]`,
+          severity: auditIssues.severity,
+          category: auditIssues.category,
+          url: auditIssues.url,
+          title: auditIssues.title,
+          description: auditIssues.description,
+          recommendation: auditIssues.recommendation,
+          diffStatus: auditIssues.diffStatus,
+          metadata: auditIssues.metadataJson,
         })
         .from(auditIssues)
-        .where(and(eq(auditIssues.projectId, projectId), eq(auditIssues.auditRunId, runId)))
-        .groupBy(auditIssues.ruleId);
+        .where(and(eq(auditIssues.projectId, projectId), eq(auditIssues.auditRunId, runId)));
 
-      const fixes: SiteHealthFix[] = rows
-        .map((r) => ({
-          ...r,
-          severity: (['critical', 'warning', 'info'].includes(r.severity) ? r.severity : 'info') as SiteHealthFix['severity'],
-          affectedPages: Number(r.affectedPages),
-          newPages: Number(r.newPages),
-          sampleUrls: r.sampleUrls ?? [],
-        }))
-        .sort(
-          (a, b) =>
-            (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3) ||
-            b.affectedPages - a.affectedPages
-        );
+      const newByRule = new Map<string, Set<string>>();
+      for (const r of rows) {
+        if (r.diffStatus !== 'new') continue;
+        const set = newByRule.get(r.ruleId) ?? new Set<string>();
+        set.add(r.url);
+        newByRule.set(r.ruleId, set);
+      }
+
+      const fixes = normalizeAuditFixes(
+        rows.map((r) => ({ ...r, metadata: (r.metadata ?? {}) as Record<string, unknown> })),
+        { maxUrls: opts.sampleSize ?? 25 }
+      ).map((f) => ({
+        ruleId: f.ruleId,
+        severity: f.severity,
+        ...(f.rawSeverity ? { rawSeverity: f.rawSeverity } : {}),
+        scope: f.scope,
+        category: f.category,
+        title: f.title,
+        description: f.description || null,
+        recommendation: f.recommendation || null,
+        ...(f.guidance ? { guidance: f.guidance } : {}),
+        affectedPages: f.affectedPages,
+        newPages: newByRule.get(f.ruleId)?.size ?? 0,
+        sampleUrls: f.urls,
+        evidence: f.evidence.map((e) => ({ label: e.label, pages: e.pages })),
+      }));
       return { auditRunId: runId, fixes };
     }
   );

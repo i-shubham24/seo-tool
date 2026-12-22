@@ -1,6 +1,8 @@
-import { and, desc, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, gte, ne } from 'drizzle-orm';
+import { effectiveAuditSeverity } from '@seo/providers';
 import type { Database } from '@seo/db';
 import {
+  auditIssues,
   auditRuns,
   clientReports,
   cmsPublishLog,
@@ -83,6 +85,7 @@ export async function loadProjectInsights(
       () =>
         tx
           .select({
+            id: auditRuns.id,
             status: auditRuns.status,
             healthScore: auditRuns.healthScore,
             criticalCount: auditRuns.criticalCount,
@@ -186,7 +189,7 @@ export async function loadProjectInsights(
       declining.map((d) => ({ ...d, clickChangePct: d.clickChangePct === null ? null : Number(d.clickChangePct) })),
       now
     ),
-    ...deriveAudit(audits, now),
+    ...deriveAudit(await withDistinctProblems(tx, audits), now),
     ...deriveReports(reports, now),
     ...deriveGeoCitations(geo, now),
     ...deriveTasks(
@@ -346,3 +349,33 @@ export async function loadOrgInsights(
   return sortInsights(perProject.flat()).slice(0, opts.limit ?? 12);
 }
 
+
+/**
+ * The fix list shows each audit rule once; the run counters count every page.
+ * Attach distinct-problem counts to the latest completed run so insights match
+ * what people see in Site Health.
+ */
+async function withDistinctProblems<T extends { id: string; status: string; healthScore: number | null }>(
+  tx: Database,
+  runs: T[]
+): Promise<Array<T & { distinctProblems?: number; distinctCritical?: number }>> {
+  const latest = runs.find((r) => r.status === 'completed' && r.healthScore !== null);
+  if (!latest) return runs;
+  try {
+    const rows = await tx
+      .selectDistinct({ ruleId: auditIssues.ruleId, severity: auditIssues.severity })
+      .from(auditIssues)
+      .where(and(eq(auditIssues.auditRunId, latest.id), ne(auditIssues.diffStatus, 'fixed')));
+    const byRule = new Map<string, string>();
+    for (const r of rows) {
+      const sev = effectiveAuditSeverity(r.ruleId, r.severity);
+      if (byRule.get(r.ruleId) !== 'critical') byRule.set(r.ruleId, sev);
+    }
+    const distinctCritical = [...byRule.values()].filter((v) => v === 'critical').length;
+    return runs.map((r) =>
+      r === latest ? { ...r, distinctProblems: byRule.size, distinctCritical } : r
+    );
+  } catch {
+    return runs;
+  }
+}

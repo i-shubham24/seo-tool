@@ -12,7 +12,7 @@ const importKeywordsSchema = z.object({
   country: z.string().length(2).toUpperCase().optional(),
   language: z.string().min(2).max(10).toLowerCase().optional(),
   device: z.enum(['desktop', 'mobile']).default('desktop'),
-  trackFrequency: z.enum(['weekly', 'monthly']).default('weekly'),
+  trackFrequency: z.enum(['daily', 'weekly', 'monthly']).default('weekly'),
   isPriority: z.boolean().default(false),
 });
 

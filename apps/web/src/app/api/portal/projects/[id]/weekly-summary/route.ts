@@ -1,21 +1,17 @@
 import { NextResponse } from 'next/server';
-import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, lte, sql } from 'drizzle-orm';
 import { withTenantContext } from '@seo/db';
 import {
   clientReports,
   ga4DailyMetrics,
   gscDailyMetrics,
+  gscSiteDaily,
   projects,
   seoTasks,
 } from '@seo/db/schema';
 import { AuthError, handleApiError, requireSession } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
-
-function isoDaysAgo(days: number): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
-}
+import { latestGa4Date, latestGscDate, shiftIso } from '@/lib/google-windows';
 
 /**
  * Strictly read-only ($0 paid API cost) live weekly status feed for Team Lead / Client Portal:
@@ -31,9 +27,6 @@ export async function GET(
     const { id } = await context.params;
     const projectId = uuidParamSchema.parse(id);
     const ctx = await requireSession(req);
-
-    const d7 = isoDaysAgo(7);
-    const d14 = isoDaysAgo(14);
 
     const data = await withTenantContext(
       { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
@@ -51,11 +44,19 @@ export async function GET(
           throw new AuthError(404, 'Project not found');
         }
 
-        const [currGsc] = await tx
+        // "Last 7 days" ends on the latest Search Console day, like Search Console;
+        // GA4 weeks end yesterday in the property time zone.
+        const latestGsc = await latestGscDate(tx, projectId);
+        const d7 = shiftIso(latestGsc, -6);
+        const d14 = shiftIso(latestGsc, -13);
+        const latestGa4 = await latestGa4Date(tx, projectId);
+        const g7 = shiftIso(latestGa4, -6);
+
+        const [currGscQuery] = await tx
           .select({
             clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
             impressions: sql<number>`COALESCE(SUM(${gscDailyMetrics.impressions}), 0)::int`,
-            avgPosition: sql<number>`COALESCE(ROUND(AVG(${gscDailyMetrics.avgPosition})::numeric, 2), 0)::float`,
+            avgPosition: sql<number>`COALESCE(ROUND((SUM(${gscDailyMetrics.avgPosition} * ${gscDailyMetrics.impressions}) / NULLIF(SUM(${gscDailyMetrics.impressions}), 0))::numeric, 2), 0)::float`,
           })
           .from(gscDailyMetrics)
           .where(
@@ -65,11 +66,29 @@ export async function GET(
             )
           );
 
-        const [prevGsc] = await tx
+        const [currGscSite] = await tx
+          .select({
+            rows: sql<number>`COUNT(*)::int`,
+            clicks: sql<number>`COALESCE(SUM(${gscSiteDaily.clicks}), 0)::int`,
+            impressions: sql<number>`COALESCE(SUM(${gscSiteDaily.impressions}), 0)::int`,
+            avgPosition: sql<number>`COALESCE(ROUND((SUM(${gscSiteDaily.avgPosition} * ${gscSiteDaily.impressions}) / NULLIF(SUM(${gscSiteDaily.impressions}), 0))::numeric, 2), 0)::float`,
+          })
+          .from(gscSiteDaily)
+          .where(
+            and(
+              eq(gscSiteDaily.projectId, projectId),
+              eq(gscSiteDaily.country, '*'),
+              gte(gscSiteDaily.metricDate, d7)
+            )
+          );
+        // Property totals include anonymised queries; fall back to the query-level sum.
+        const currGsc = currGscSite && currGscSite.rows > 0 ? currGscSite : currGscQuery;
+
+        const [prevGscQuery] = await tx
           .select({
             clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
             impressions: sql<number>`COALESCE(SUM(${gscDailyMetrics.impressions}), 0)::int`,
-            avgPosition: sql<number>`COALESCE(ROUND(AVG(${gscDailyMetrics.avgPosition})::numeric, 2), 0)::float`,
+            avgPosition: sql<number>`COALESCE(ROUND((SUM(${gscDailyMetrics.avgPosition} * ${gscDailyMetrics.impressions}) / NULLIF(SUM(${gscDailyMetrics.impressions}), 0))::numeric, 2), 0)::float`,
           })
           .from(gscDailyMetrics)
           .where(
@@ -80,6 +99,25 @@ export async function GET(
             )
           );
 
+        const [prevGscSite] = await tx
+          .select({
+            rows: sql<number>`COUNT(*)::int`,
+            clicks: sql<number>`COALESCE(SUM(${gscSiteDaily.clicks}), 0)::int`,
+            impressions: sql<number>`COALESCE(SUM(${gscSiteDaily.impressions}), 0)::int`,
+            avgPosition: sql<number>`COALESCE(ROUND((SUM(${gscSiteDaily.avgPosition} * ${gscSiteDaily.impressions}) / NULLIF(SUM(${gscSiteDaily.impressions}), 0))::numeric, 2), 0)::float`,
+          })
+          .from(gscSiteDaily)
+          .where(
+            and(
+              eq(gscSiteDaily.projectId, projectId),
+              eq(gscSiteDaily.country, '*'),
+              gte(gscSiteDaily.metricDate, d14),
+              lt(gscSiteDaily.metricDate, d7)
+            )
+          );
+        // Property totals include anonymised queries; fall back to the query-level sum.
+        const prevGsc = prevGscSite && prevGscSite.rows > 0 ? prevGscSite : prevGscQuery;
+
         const [currGa4] = await tx
           .select({
             sessions: sql<number>`COALESCE(SUM(${ga4DailyMetrics.organicSessions}), 0)::int`,
@@ -89,7 +127,8 @@ export async function GET(
           .where(
             and(
               eq(ga4DailyMetrics.projectId, projectId),
-              gte(ga4DailyMetrics.metricDate, d7)
+              gte(ga4DailyMetrics.metricDate, g7),
+              lte(ga4DailyMetrics.metricDate, latestGa4)
             )
           );
 

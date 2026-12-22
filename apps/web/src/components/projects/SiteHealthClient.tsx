@@ -37,6 +37,7 @@ import {
 } from '@/components/projects/CwvAndBotLogsPanel';
 import { SiteHealthAiPanels } from '@/components/projects/SiteHealthAiPanels';
 import { FreeSeoToolkitPanel } from '@/components/projects/FreeSeoToolkitPanel';
+import { MoreFreeToolsPanel } from '@/components/projects/MoreFreeToolsPanel';
 import { IndexationAndDriftPanel } from '@/components/projects/IndexationAndDriftPanel';
 import { AutomationAndSitemapPanel } from '@/components/projects/AutomationAndSitemapPanel';
 import type {
@@ -550,6 +551,7 @@ export function SiteHealthClient({
 
           <AuditFixList
             projectId={summary.project.id}
+            canExport={user.role !== 'client_viewer'}
             refreshKey={summary.latestRunStatus?.status === 'completed' ? String(latest?.healthScore ?? '') + String(summary.latestRunStatus?.status) : summary.latestRunStatus?.status}
           />
 
@@ -951,11 +953,17 @@ export function SiteHealthClient({
       )}
 
       {mode === 'agency' && view === 'tools' && (
-        <FreeSeoToolkitPanel
-          projectId={summary.project.id}
-          defaultDomain={summary.project.normalizedDomain}
-          projectName={summary.project.name}
-        />
+        <>
+          <FreeSeoToolkitPanel
+            projectId={summary.project.id}
+            defaultDomain={summary.project.normalizedDomain}
+            projectName={summary.project.name}
+          />
+          <MoreFreeToolsPanel
+            projectId={summary.project.id}
+            defaultDomain={summary.project.normalizedDomain}
+          />
+        </>
       )}
 
       {/* Agency-Only Modal: Run Technical Audit */}

@@ -10,7 +10,6 @@ import {
   projects,
 } from '@seo/db/schema';
 import {
-  buildSampleBotAccessLog,
   parseBotAccessLogs,
   runBulkTemplateCwvScan,
 } from '@seo/providers';
@@ -159,13 +158,18 @@ export async function POST(
     }
 
     if (body.action === 'analyze_logs') {
-      const rawLog = body.useSampleLog
-        ? buildSampleBotAccessLog(project.normalizedDomain)
-        : (body.logContent ?? '').trim();
+      // Real server logs only: sample logs would be stored as if they were the client's traffic.
+      if (body.useSampleLog) {
+        return NextResponse.json(
+          { error: 'Sample logs are disabled. Paste real server access logs (Nginx, Apache or Caddy).' },
+          { status: 400 }
+        );
+      }
+      const rawLog = (body.logContent ?? '').trim();
 
       if (!rawLog) {
         return NextResponse.json(
-          { error: 'Provide server access logs or select sample log mode' },
+          { error: 'Paste server access logs (Nginx, Apache or Caddy) to analyze crawler activity.' },
           { status: 400 }
         );
       }

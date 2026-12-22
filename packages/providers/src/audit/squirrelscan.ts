@@ -107,6 +107,18 @@ function mapSquirrelSeverity(rawSeverity: string): AuditSeverity {
 // ---------------------------------------------------------------------------
 // Real SquirrelScan CLI report format (schemaVersion 1.x, CLI >= 0.0.19x)
 // ---------------------------------------------------------------------------
+const V1CheckItemSchema = z
+  .object({
+    id: z.string().optional(),
+    label: z.string().optional(),
+    sourcePages: z.array(z.string()).optional(),
+    meta: z
+      .object({ message: z.string().optional(), path: z.array(z.union([z.string(), z.number()])).optional() })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
 const V1CheckSchema = z
   .object({
     name: z.string(),
@@ -114,8 +126,39 @@ const V1CheckSchema = z
     message: z.string().optional().default(''),
     affectedPages: z.array(z.string()).optional().default([]),
     affectedPagesCount: z.number().optional().default(0),
+    items: z.array(V1CheckItemSchema).optional().default([]),
   })
   .passthrough();
+
+/** One piece of diagnostic evidence attached to an issue row (what exactly failed). */
+export interface AuditIssueEvidence {
+  /** Specific error, e.g. "Article missing author.name" or an offending asset URL. */
+  label: string;
+  /** Raw item id: property path key, asset URL, @id, selector. */
+  id?: string;
+  /** Dotted JSON path when the crawler reports one, e.g. "offers.price". */
+  path?: string;
+}
+
+const MAX_EVIDENCE_PER_PAGE = 8;
+
+/** Evidence items that apply to one page: items listing it as a source, or keyed by its URL. */
+function evidenceForPage(items: z.infer<typeof V1CheckItemSchema>[], url: string): AuditIssueEvidence[] {
+  const norm = (u: string) => u.replace(/\/+$/, '');
+  const target = norm(url);
+  const out: AuditIssueEvidence[] = [];
+  for (const it of items) {
+    const pages = it.sourcePages?.map(norm);
+    const applies = pages ? pages.includes(target) : it.id ? norm(it.id) === target : false;
+    if (!applies) continue;
+    const path = it.meta?.path?.length ? it.meta.path.join('.') : undefined;
+    const label = (it.label ?? it.meta?.message ?? it.id ?? '').trim();
+    if (!label) continue;
+    out.push({ label, ...(it.id && it.id !== url ? { id: it.id } : {}), ...(path ? { path } : {}) });
+    if (out.length >= MAX_EVIDENCE_PER_PAGE) break;
+  }
+  return out;
+}
 
 const V1ReportSchema = z
   .object({
@@ -200,6 +243,12 @@ function mapV1Report(rawJson: unknown, fallbackDomain: string): NormalizedAuditR
               rule: issue.ruleId,
               check: check.name,
               affectedPagesCount: check.affectedPagesCount,
+              // Raw crawler message for this check (kept verbatim; sanitized only on export).
+              checkMessage: check.message,
+              ...(() => {
+                const evidence = evidenceForPage(check.items, url);
+                return evidence.length > 0 ? { evidence, perPageCount: evidence.length } : {};
+              })(),
             },
           })
         );

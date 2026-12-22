@@ -15,6 +15,15 @@ export const auth = betterAuth({
     process.env.BETTER_AUTH_SECRET ??
     'dev-only-fallback-secret-change-in-env-min-32-chars',
   baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+  // Accept sign-ins from the public tunnel URL and local development at the same time.
+  trustedOrigins: [
+    ...new Set(
+      [process.env.BETTER_AUTH_URL, process.env.APP_URL, 'http://localhost:3000']
+        .concat((process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? '').split(','))
+        .map((o) => o?.trim())
+        .filter((o): o is string => Boolean(o))
+    ),
+  ],
   emailAndPassword: {
     enabled: true,
   },

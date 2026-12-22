@@ -1,5 +1,9 @@
 'use client';
 
+import { RankTrackingPanel, kdStyle } from './RankTrackingPanel';
+import { LocalGridPanel, type LocalGridScanView } from './LocalGridPanel';
+import type { RankTrackingData } from '@/lib/rank-tracking';
+
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -12,6 +16,7 @@ import {
   RefreshCw,
   Search,
   Zap,
+  Trash2,
 } from 'lucide-react';
 import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
@@ -24,6 +29,10 @@ import {
 } from './KeywordDiscoveryPanel';
 
 export interface CompetitorLabProps {
+  rankTracking?: RankTrackingData;
+  gridScans?: LocalGridScanView[];
+  /** Server-side limit on active competitors (see lib/limits.ts). */
+  maxCompetitors?: number;
   user: { name: string; email: string; role: AppRole };
   organization: {
     id: string;
@@ -86,6 +95,9 @@ export function CompetitorLabClient({
   estimatedCostsMicroUsd,
   initialClusters = [],
   gscTopQueries = [],
+  maxCompetitors = 20,
+  rankTracking,
+  gridScans = [],
 }: CompetitorLabProps) {
   const router = useRouter();
   const accent = '#E85D3F';
@@ -204,6 +216,47 @@ export function CompetitorLabClient({
     }
   }
 
+  const [kdMap, setKdMap] = useState<Record<string, number | null>>({});
+  const [kdLoading, setKdLoading] = useState<string | null>(null);
+
+  async function checkDifficulty(keyword: string) {
+    setKdLoading(keyword);
+    try {
+      const res = await fetch(`/api/agency/projects/${project.id}/keyword-difficulty`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keywords: [keyword] }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(json.error ?? 'Could not check difficulty');
+        return;
+      }
+      const r = json.results?.[keyword.toLowerCase()];
+      setKdMap((m) => ({ ...m, [keyword]: r ? r.score : null }));
+    } finally {
+      setKdLoading(null);
+    }
+  }
+
+  async function handleRemoveCompetitor(competitorId: string, domain: string) {
+    if (!window.confirm(`Stop tracking ${domain} as a competitor?`)) return;
+    setStatusMsg(null);
+    setErrorMsg(null);
+    const res = await fetch(`/api/agency/projects/${project.id}/competitors`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: competitorId }),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setErrorMsg(json.error ?? 'Could not remove competitor');
+      return;
+    }
+    setStatusMsg(`Removed ${domain}.`);
+    router.refresh();
+  }
+
   async function handleTriggerSerpCheck() {
     setSerpLoading(true);
     setStatusMsg(null);
@@ -312,7 +365,7 @@ export function CompetitorLabClient({
               {competitors.length}
             </span>
             <span className="text-[11px] text-[#6B7280] whitespace-nowrap">
-              / 5 max
+              / {maxCompetitors} max
             </span>
           </div>
         </div>
@@ -328,6 +381,17 @@ export function CompetitorLabClient({
           {statusMsg}
         </div>
       )}
+
+      {rankTracking && (
+        <RankTrackingPanel
+          projectId={project.id}
+          defaultCountry={project.targetCountry}
+          defaultLanguage={project.targetLanguage}
+          data={rankTracking}
+        />
+      )}
+
+      <LocalGridPanel projectId={project.id} projectName={project.name} scans={gridScans} />
 
       {/* Main 2-Column Bento Split */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -385,7 +449,7 @@ export function CompetitorLabClient({
                       required
                       value={seedKeyword}
                       onChange={(e) => setSeedKeyword(e.target.value)}
-                      placeholder="Enter seed keyword (e.g. dental implants austin)"
+                      placeholder="Enter a seed keyword, e.g. truck trailer parts"
                       className="w-full pl-9 pr-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
                     />
                   </div>
@@ -542,9 +606,29 @@ export function CompetitorLabClient({
                               </td>
                               <td className="py-2">
                                 {row.keywordDifficulty !== null &&
-                                row.keywordDifficulty !== undefined
-                                  ? String(row.keywordDifficulty)
-                                  : '—'}
+                                row.keywordDifficulty !== undefined ? (
+                                  String(row.keywordDifficulty)
+                                ) : kdMap[kw] !== undefined ? (
+                                  kdMap[kw] === null ? (
+                                    '—'
+                                  ) : (
+                                    <span
+                                      className="inline-block px-1.5 py-0.5 rounded-md text-[11px] font-medium"
+                                      style={kdStyle(kdMap[kw]!)}
+                                    >
+                                      {kdMap[kw]}
+                                    </span>
+                                  )
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={kdLoading === kw}
+                                    onClick={() => void checkDifficulty(kw)}
+                                    className="text-[11px] text-[#4F7CAC] hover:underline cursor-pointer disabled:opacity-50"
+                                  >
+                                    {kdLoading === kw ? '…' : 'Check'}
+                                  </button>
+                                )}
                               </td>
                               {mode === 'keyword_intersection' && (
                                 <>
@@ -622,8 +706,18 @@ export function CompetitorLabClient({
                     <span className="font-medium truncate">
                       {c.normalizedDomain}
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#E6E8EC] text-[#6B7280]">
-                      {status?.keywordGapCached ? 'KW Cached' : 'Uncached'}
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#E6E8EC] text-[#6B7280]">
+                        {status?.keywordGapCached ? 'KW Cached' : 'Uncached'}
+                      </span>
+                      <button
+                        type="button"
+                        title={`Stop tracking ${c.normalizedDomain}`}
+                        onClick={() => void handleRemoveCompetitor(c.id, c.normalizedDomain)}
+                        className="p-1 rounded-md text-[#9CA3AF] hover:text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </span>
                   </li>
                 );

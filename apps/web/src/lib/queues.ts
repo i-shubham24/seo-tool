@@ -72,6 +72,19 @@ export async function enqueueSiteAudit(payload: {
   return job.id ?? 'queued';
 }
 
+export async function enqueueLighthouseScan(payload: {
+  projectId: string;
+  organizationId: string;
+  maxPages: number;
+  formFactor: 'mobile' | 'desktop';
+}): Promise<string> {
+  const job = await getCrawlQueue().add('lighthouse-site-scan', { type: 'lighthouse-site-scan', ...payload }, {
+    removeOnComplete: 50,
+    removeOnFail: 50,
+  });
+  return job.id ?? 'queued';
+}
+
 export function getSerpQueue(): Queue {
   if (!serpQueueInstance) {
     serpQueueInstance = new Queue('serp-queue', {

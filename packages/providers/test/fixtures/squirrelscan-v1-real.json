@@ -184,7 +184,7 @@
      "affectedPagesCount": 1,
      "affectedPagesHasMore": false,
      "details": {
-      "pageUrl": "https://www.aurextruckparts.com.au/",
+      "pageUrl": "https://www.example-shop.com.au/",
       "header": "content-security-policy"
      },
      "legacyValue": "Site vulnerable to XSS without CSP"
@@ -218,11 +218,11 @@
        "id": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",
        "label": "stylesheet",
        "sourcePages": [
-        "https://www.aurextruckparts.com.au/",
-        "https://www.aurextruckparts.com.au/about",
-        "https://www.aurextruckparts.com.au/contact",
-        "https://www.aurextruckparts.com.au/privacy",
-        "https://www.aurextruckparts.com.au/terms"
+        "https://www.example-shop.com.au/",
+        "https://www.example-shop.com.au/about",
+        "https://www.example-shop.com.au/contact",
+        "https://www.example-shop.com.au/privacy",
+        "https://www.example-shop.com.au/terms"
        ],
        "siteWide": {
         "pages": 5,
@@ -254,11 +254,11 @@
      "affectedPagesHasMore": false,
      "items": [
       {
-       "id": "https://www.aurextruckparts.com.au/privacy",
+       "id": "https://www.example-shop.com.au/privacy",
        "label": "Thin content: 61 words (min 300)"
       },
       {
-       "id": "https://www.aurextruckparts.com.au/terms",
+       "id": "https://www.example-shop.com.au/terms",
        "label": "Thin content: 65 words (min 300)"
       }
      ],
@@ -290,21 +290,21 @@
      "affectedPagesHasMore": false,
      "items": [
       {
-       "id": "id:https://www.aurextruckparts.com.au/#store",
+       "id": "id:https://www.example-shop.com.au/#store",
        "label": "Aurex Truck Parts Australia - Campbellfield Trade Counter (AutoPartsStore, LocalBusiness)",
        "sourcePages": [
-        "https://www.aurextruckparts.com.au/",
-        "https://www.aurextruckparts.com.au/about",
-        "https://www.aurextruckparts.com.au/contact",
-        "https://www.aurextruckparts.com.au/privacy",
-        "https://www.aurextruckparts.com.au/terms"
+        "https://www.example-shop.com.au/",
+        "https://www.example-shop.com.au/about",
+        "https://www.example-shop.com.au/contact",
+        "https://www.example-shop.com.au/privacy",
+        "https://www.example-shop.com.au/terms"
        ],
        "meta": {
         "types": [
          "AutoPartsStore",
          "LocalBusiness"
         ],
-        "id": "https://www.aurextruckparts.com.au/#store",
+        "id": "https://www.example-shop.com.au/#store",
         "pages": 5,
         "occurrences": 5
        },
@@ -344,11 +344,11 @@
       {
        "id": "CSS: /assets/index-4mwNrLAz.css",
        "sourcePages": [
-        "https://www.aurextruckparts.com.au/",
-        "https://www.aurextruckparts.com.au/about",
-        "https://www.aurextruckparts.com.au/contact",
-        "https://www.aurextruckparts.com.au/privacy",
-        "https://www.aurextruckparts.com.au/terms"
+        "https://www.example-shop.com.au/",
+        "https://www.example-shop.com.au/about",
+        "https://www.example-shop.com.au/contact",
+        "https://www.example-shop.com.au/privacy",
+        "https://www.example-shop.com.au/terms"
        ],
        "siteWide": {
         "pages": 5,
@@ -452,24 +452,24 @@
      "affectedPagesHasMore": false,
      "items": [
       {
-       "id": "https://www.aurextruckparts.com.au/contact",
+       "id": "https://www.example-shop.com.au/contact",
        "label": "~7% of HTML is visible text (~3,520 est. tokens)",
        "sourcePages": [
-        "https://www.aurextruckparts.com.au/contact"
+        "https://www.example-shop.com.au/contact"
        ]
       },
       {
-       "id": "https://www.aurextruckparts.com.au/privacy",
+       "id": "https://www.example-shop.com.au/privacy",
        "label": "~3% of HTML is visible text (~3,387 est. tokens)",
        "sourcePages": [
-        "https://www.aurextruckparts.com.au/privacy"
+        "https://www.example-shop.com.au/privacy"
        ]
       },
       {
-       "id": "https://www.aurextruckparts.com.au/terms",
+       "id": "https://www.example-shop.com.au/terms",
        "label": "~4% of HTML is visible text (~3,415 est. tokens)",
        "sourcePages": [
-        "https://www.aurextruckparts.com.au/terms"
+        "https://www.example-shop.com.au/terms"
        ]
       }
      ],

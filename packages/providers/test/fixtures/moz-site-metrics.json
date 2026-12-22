@@ -1,0 +1,14 @@
+{
+  "jsonrpc": "2.0",
+  "id": "fixture",
+  "result": {
+    "site_metrics": {
+      "page": "acmedental.example.com/",
+      "domain_authority": 24,
+      "page_authority": 31,
+      "spam_score": 1,
+      "root_domains_to_root_domain": 87,
+      "external_pages_to_root_domain": 1450
+    }
+  }
+}

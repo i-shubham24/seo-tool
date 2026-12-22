@@ -59,6 +59,7 @@ export const SerpPollMappingSchema = z.object({
   language: z.string().min(2),
   device: z.enum(['desktop', 'mobile']),
   depth: z.union([z.literal(10), z.literal(20), z.literal(50), z.literal(100)]),
+  locationName: z.string().min(2).max(120).nullable().optional(),
 });
 
 export const SerpJobPayloadSchema = z.discriminatedUnion('type', [

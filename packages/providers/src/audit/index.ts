@@ -3,3 +3,7 @@ export * from './url-fingerprint.js';
 export * from './validate-target.js';
 export * from './diff.js';
 export * from './squirrelscan.js';
+export * from './report-copy.js';
+export * from './report-normalizer.js';
+export * from './report-docx.js';
+export * from './report-html.js';

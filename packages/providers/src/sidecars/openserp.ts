@@ -4,12 +4,39 @@ import { CircuitOpenError } from '../errors.js';
 import { fetchWithRetry } from '../http.js';
 import openSerpFixture from '../../test/fixtures/openserp-search.json' with { type: 'json' };
 
-export const OpenSerpResultItemSchema = z.object({
-  rank: z.number().int().positive(),
-  url: z.string().url(),
-  title: z.string(),
-  description: z.string().optional().default(''),
-});
+const RawOpenSerpItemSchema = z
+  .object({
+    rank: z.number().int().positive(),
+    url: z.string().url(),
+    title: z.string(),
+    description: z.string().optional(),
+    snippet: z.string().optional(),
+    domain: z.string().optional(),
+  })
+  .passthrough();
+
+/**
+ * Normalises OpenSERP v1/v2 items: v2.1 returns `snippet` (not `description`) and wraps
+ * Google results in opaque `google.com/goto?url=<token>` redirects. Rank tracking and
+ * citation matching need the real site, so a redirect is replaced by its `domain`.
+ */
+export function normalizeOpenSerpItem(raw: z.infer<typeof RawOpenSerpItemSchema>) {
+  let url = raw.url;
+  try {
+    const u = new URL(raw.url);
+    const isGoogleRedirect = /(^|\.)google\.[a-z.]+$/i.test(u.hostname) && /^\/(goto|url)$/.test(u.pathname);
+    if (isGoogleRedirect) {
+      const target = u.searchParams.get('q') ?? u.searchParams.get('url') ?? '';
+      if (/^https?:\/\//i.test(target)) url = target;
+      else if (raw.domain) url = `https://${raw.domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/`;
+    }
+  } catch {
+    // keep the original URL
+  }
+  return { rank: raw.rank, url, title: raw.title, description: raw.description ?? raw.snippet ?? '' };
+}
+
+export const OpenSerpResultItemSchema = RawOpenSerpItemSchema.transform(normalizeOpenSerpItem);
 
 export const OpenSerpSearchResponseSchema = z.object({
   results: z.array(OpenSerpResultItemSchema).default([]),

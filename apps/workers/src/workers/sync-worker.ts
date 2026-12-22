@@ -13,6 +13,8 @@ import {
   ga4DailyMetrics,
   globalDomainCache,
   gscDailyMetrics,
+  gscSiteDaily,
+  gscDimensionDaily,
   projectAutomations,
   projectCompetitors,
   projectIntegrations,
@@ -29,6 +31,8 @@ import {
   fetchBingLinkCounts,
   fetchGa4OrganicMetrics,
   fetchGscSearchAnalytics,
+  fetchGscSiteDaily,
+  fetchGscDimensionDaily,
   fetchOpenPageRankBulk,
   normalizeDomain,
   resolveProjectCredential,
@@ -136,7 +140,9 @@ function isoDateDaysAgo(days: number): string {
 }
 
 function buildDateChunks(backfillDays: number, chunkDays = 14): Array<{ startDate: string; endDate: string }> {
-  const endOffset = 2; // GSC 2-day lag
+  // Include Search Console's fresh (not yet final) days, as its own reports do;
+  // the nightly re-sync of the last few days replaces them with final numbers.
+  const endOffset = 0;
   const startOffset = backfillDays + endOffset;
   const chunks: Array<{ startDate: string; endDate: string }> = [];
 
@@ -237,6 +243,82 @@ async function syncSingleProject(
             });
           gscRowsUpserted += batch.length;
         }
+
+        // Property totals (include anonymised queries) for KPIs, trends and countries.
+        const siteRows = await fetchGscSiteDaily({
+          gscPropertyUri: project.gscPropertyUri,
+          accessToken: gscCred.accessToken,
+          startDate: chunk.startDate,
+          endDate: chunk.endDate,
+        });
+        for (let i = 0; i < siteRows.length; i += 500) {
+          const batch = siteRows.slice(i, i + 500);
+          if (batch.length === 0) continue;
+          await db
+            .insert(gscSiteDaily)
+            .values(
+              batch.map((r) => ({
+                organizationId: project.organizationId,
+                projectId: project.id,
+                metricDate: r.metricDate,
+                country: r.country,
+                clicks: r.clicks,
+                impressions: r.impressions,
+                ctr: r.ctr,
+                avgPosition: r.avgPosition,
+              }))
+            )
+            .onConflictDoUpdate({
+              target: [gscSiteDaily.projectId, gscSiteDaily.metricDate, gscSiteDaily.country],
+              set: {
+                clicks: sql`excluded.clicks`,
+                impressions: sql`excluded.impressions`,
+                ctr: sql`excluded.ctr`,
+                avgPosition: sql`excluded.avg_position`,
+              },
+            });
+        }
+
+        // Query and page totals exactly as the Search Console Queries/Pages tables show them.
+        const dimRows = await fetchGscDimensionDaily({
+          gscPropertyUri: project.gscPropertyUri,
+          accessToken: gscCred.accessToken,
+          startDate: chunk.startDate,
+          endDate: chunk.endDate,
+        });
+        for (let i = 0; i < dimRows.length; i += 500) {
+          const batch = dimRows.slice(i, i + 500);
+          if (batch.length === 0) continue;
+          await db
+            .insert(gscDimensionDaily)
+            .values(
+              batch.map((r) => ({
+                organizationId: project.organizationId,
+                projectId: project.id,
+                metricDate: r.metricDate,
+                dimension: r.dimension,
+                dimensionValue: r.dimensionValue,
+                clicks: r.clicks,
+                impressions: r.impressions,
+                ctr: r.ctr,
+                avgPosition: r.avgPosition,
+              }))
+            )
+            .onConflictDoUpdate({
+              target: [
+                gscDimensionDaily.projectId,
+                gscDimensionDaily.dimension,
+                gscDimensionDaily.metricDate,
+                gscDimensionDaily.dimensionValue,
+              ],
+              set: {
+                clicks: sql`excluded.clicks`,
+                impressions: sql`excluded.impressions`,
+                ctr: sql`excluded.ctr`,
+                avgPosition: sql`excluded.avg_position`,
+              },
+            });
+        }
       }
 
       if (gscCred.source === 'project' && gscCred.integrationId) {
@@ -289,8 +371,9 @@ async function syncSingleProject(
       const ga4Rows = await fetchGa4OrganicMetrics({
         ga4PropertyId: project.ga4PropertyId,
         accessToken: ga4Cred.accessToken,
-        startDate: isoDateDaysAgo(backfillDays + 1),
-        endDate: isoDateDaysAgo(1),
+        // Relative dates resolve in the GA4 property's own time zone, like the GA4 UI.
+        startDate: `${backfillDays + 1}daysAgo`,
+        endDate: 'yesterday',
       });
 
       for (const r of ga4Rows) {
@@ -636,11 +719,16 @@ export async function processSyncJob(
       payload.backfillDays,
       payload.userId
     );
-    const oprCount = await syncOpenPageRankDomains(
-      db,
-      payload.projectId,
-      payload.organizationId
-    );
+    // Authority scores are optional: an OpenPageRank outage (e.g. IP not whitelisted)
+    // must not fail or retry the Search Console / GA4 / Bing sync that already succeeded.
+    let oprCount = 0;
+    try {
+      oprCount = await syncOpenPageRankDomains(db, payload.projectId, payload.organizationId);
+    } catch (err) {
+      console.warn(
+        `[sync-worker] OpenPageRank skipped: ${err instanceof Error ? err.message.slice(0, 200) : String(err)}`
+      );
+    }
     return {
       ...projectRes,
       openPageRankDomainsUpdated: oprCount,

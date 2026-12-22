@@ -82,7 +82,16 @@ export const addKeywordSchema = z.object({
     .transform((v) => v.toLowerCase())
     .default('en'),
   device: z.enum(['desktop', 'mobile']).default('desktop'),
-  trackFrequency: z.enum(['weekly', 'biweekly', 'monthly']).default('weekly'),
+  trackFrequency: z.enum(['daily', 'weekly', 'biweekly', 'monthly']).default('weekly'),
+  /** Optional city for local results, e.g. "Melbourne,Victoria,Australia". */
+  locationName: z
+    .string()
+    .trim()
+    .min(2)
+    .max(120)
+    .regex(/^[\p{L}\p{N} .,'-]+$/u, 'Use letters, commas and spaces, e.g. Melbourne,Victoria,Australia')
+    .optional()
+    .nullable(),
   maxDepth: z
     .union([z.literal(10), z.literal(20), z.literal(50), z.literal(100)])
     .default(20),

@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { withTenantContext } from '@seo/db';
 import {
+  gscSiteDaily,
   cannibalizationResolutions,
   ga4DailyMetrics,
   gscDailyMetrics,
@@ -10,6 +11,7 @@ import {
   vGscKeywordCannibalization,
 } from '@seo/db/schema';
 import { AuthError, type SessionContext } from './rbac';
+import { latestGa4Date, latestGscDate, rangeEnding } from './google-windows';
 
 function isoDaysAgo(days: number): string {
   const d = new Date();
@@ -73,11 +75,12 @@ export async function loadProAnalytics(
   ctx: SessionContext,
   projectId: string
 ): Promise<ProAnalyticsData> {
-  const start28 = isoDaysAgo(30);
-
   return withTenantContext(
     { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
     async (tx) => {
+      // Same 28-day windows as Search Console and GA4 show.
+      const start28 = rangeEnding(await latestGscDate(tx, projectId), 28).start;
+      const ga4Start28 = rangeEnding(await latestGa4Date(tx, projectId), 28).start;
       const [project] = await tx
         .select({
           id: projects.id,
@@ -98,7 +101,7 @@ export async function loadProAnalytics(
         .where(
           and(
             eq(ga4DailyMetrics.projectId, projectId),
-            gte(ga4DailyMetrics.metricDate, start28)
+            gte(ga4DailyMetrics.metricDate, ga4Start28)
           )
         );
 
@@ -133,7 +136,21 @@ export async function loadProAnalytics(
 
       const convVal = (project.avgConversionValueCents ?? 0) / 100;
       const conversions28d = ga4Agg?.conversions ?? 0;
-      const clicks28d = gscAgg?.clicks ?? 0;
+      const [siteAgg] = await tx
+        .select({
+          rows: sql<number>`COUNT(*)::int`,
+          clicks: sql<number>`COALESCE(SUM(${gscSiteDaily.clicks}), 0)::int`,
+        })
+        .from(gscSiteDaily)
+        .where(
+          and(
+            eq(gscSiteDaily.projectId, projectId),
+            eq(gscSiteDaily.country, '*'),
+            gte(gscSiteDaily.metricDate, start28)
+          )
+        );
+      // Property totals include anonymised queries; fall back to the query-level sum.
+      const clicks28d = siteAgg && siteAgg.rows > 0 ? siteAgg.clicks : gscAgg?.clicks ?? 0;
       // Use direct GA4 conversions when tracked; otherwise conservative 2.5% click-to-lead model
       const estimatedPipelineValue =
         conversions28d > 0

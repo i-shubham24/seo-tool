@@ -218,13 +218,16 @@ export async function POST(
       );
 
       const newRuns = [];
+      const engineErrors: Array<{ engine: string; prompt: string; error: string }> = [];
       for (const monitor of monitors.slice(0, 15)) {
         const engines = Array.isArray(monitor.enginesJson)
           ? (monitor.enginesJson as Array<'google_aio' | 'gemini' | 'claude' | 'perplexity'>)
           : (['google_aio', 'gemini'] as const);
 
         for (const engine of engines) {
-          const checkRes = await evaluateGeoPrompt({
+          let checkRes: Awaited<ReturnType<typeof evaluateGeoPrompt>>;
+          try {
+            checkRes = await evaluateGeoPrompt({
             promptText: monitor.promptText,
             brandDomain: tenantState.project.normalizedDomain,
             brandName: tenantState.project.name,
@@ -233,6 +236,15 @@ export async function POST(
             language: tenantState.project.targetLanguage,
             engine,
           });
+          } catch (err) {
+            // Real call failed or engine not configured: report it, never store a fake result.
+            engineErrors.push({
+              engine,
+              prompt: monitor.promptText,
+              error: err instanceof Error ? err.message : 'Check failed',
+            });
+            continue;
+          }
 
           const [saved] = await withTenantContext(
             { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
@@ -273,7 +285,7 @@ export async function POST(
         }
       }
 
-      return NextResponse.json({ runs: newRuns });
+      return NextResponse.json({ runs: newRuns, errors: engineErrors });
     }
 
     if (body.action === 'add_watch') {

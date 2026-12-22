@@ -29,14 +29,15 @@ export interface Tier2ExecutionResult<T> {
     | 'openpagerank'
     | 'google_suggest'
     | 'commoncrawl'
-    | 'broken_link_scanner';
+    | 'broken_link_scanner'
+    | 'google_ads';
   endpoint: string;
   data: T;
   metadata?: Record<string, unknown>;
 }
 
 export interface Tier3ExecutionResult<T> {
-  provider: 'dataforseo' | 'serper';
+  provider: 'dataforseo' | 'serper' | 'moz';
   endpoint: string;
   queueMode: 'standard' | 'live';
   sandbox: boolean;
@@ -75,7 +76,7 @@ function startOfCurrentUtcMonth(): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
 }
 
-async function getRemainingOrgBudgetMicroUsd(
+export async function getRemainingOrgBudgetMicroUsd(
   db: Database,
   organizationId: string
 ): Promise<{ budgetMicroUsd: number; spentMicroUsd: number; remainingMicroUsd: number }> {

@@ -126,6 +126,7 @@ describe('serp-worker Standard Queue fallback & delayed poller', () => {
     process.env.DATAFORSEO_ENV = 'sandbox';
     process.env.MOCK_PAID_PROVIDERS = 'true';
     process.env.SERP_POLL_DELAY_MS = '100';
+    delete process.env.SERPER_API_KEY;
   });
 
   afterEach(() => {
@@ -172,5 +173,136 @@ describe('serp-worker Standard Queue fallback & delayed poller', () => {
       'utf8'
     );
     expect(src).not.toMatch(/\/v3\/serp\/google\/organic\/live/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Daily / city-level tracking: Serper fallback and fresh-cache rule
+// ---------------------------------------------------------------------------
+function createSingleKeywordDb(opts: {
+  keyword: Record<string, unknown>;
+  cacheRow?: Record<string, unknown>;
+  budgetCents?: number;
+}) {
+  const rankRows: Array<Record<string, unknown>> = [];
+  const ledgerRows: Array<Record<string, unknown>> = [];
+  const db = {
+    select: () => ({
+      from: (table: unknown) => {
+        const chain = {
+          innerJoin: () => chain,
+          where: () => {
+            if (table === trackedKeywords) return Promise.resolve([opts.keyword]);
+            if (table === globalSerpCache) return Promise.resolve(opts.cacheRow ? [opts.cacheRow] : []);
+            if (table === organization) return Promise.resolve([{ monthlyApiBudgetCents: opts.budgetCents ?? 500 }]);
+            if (table === apiUsageLedger) return Promise.resolve([{ spent: 0 }]);
+            return Promise.resolve([]);
+          },
+        };
+        return chain;
+      },
+    }),
+    insert: (table: unknown) => ({
+      values: (vals: Record<string, unknown>) => {
+        if (table === apiUsageLedger) {
+          ledgerRows.push(vals);
+          return Promise.resolve();
+        }
+        return {
+          onConflictDoUpdate: async () => {
+            if (table === rankHistory) rankRows.push(vals);
+          },
+        };
+      },
+    }),
+    update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
+  } as unknown as Database;
+  return { db, rankRows, ledgerRows };
+}
+
+const closedCircuit: CircuitBreakerStore = {
+  async get() {
+    return null;
+  },
+  async set() {},
+  async incr() {
+    return 1;
+  },
+  async expire() {},
+  async del() {},
+};
+
+const baseKeyword = {
+  id: KW_1_ID,
+  organizationId: 'org-a',
+  projectId: PROJECT_A1_ID,
+  keyword: 'dental implants austin',
+  country: 'US',
+  language: 'en',
+  device: 'desktop',
+  maxDepth: 20,
+  lastCheckedAt: null,
+  normalizedDomain: 'acmedental.example.com',
+};
+
+describe('serp-worker daily and city-level tracking', () => {
+  beforeEach(() => {
+    process.env.MOCK_PAID_PROVIDERS = 'true';
+    process.env.SERPER_API_KEY = 'test-key';
+    process.env.OPENSERP_ENABLED = 'true';
+    process.env.MOCK_SIDECARS = 'true';
+    process.env.OPENSERP_PACE_MS = '0';
+  });
+  afterEach(() => {
+    delete process.env.MOCK_PAID_PROVIDERS;
+    delete process.env.SERPER_API_KEY;
+    delete process.env.MOCK_SIDECARS;
+    delete process.env.OPENSERP_PACE_MS;
+  });
+
+  it('checks a city-level keyword through Serper (OpenSERP cannot target a city) and books its cost', async () => {
+    const state = createSingleKeywordDb({
+      keyword: { ...baseKeyword, trackFrequency: 'daily', locationName: 'Austin,Texas,United States' },
+    });
+    const res = await processSerpJob({ type: 'check-serp-batch' }, { db: state.db, circuitStore: closedCircuit });
+    expect(res.openSerpChecked).toBe(0);
+    expect(res.serperChecked).toBe(1);
+    expect(state.rankRows[0]).toMatchObject({ position: 1, source: 'serper' });
+    expect(state.ledgerRows[0]).toMatchObject({ provider: 'serper', estimatedCostMicroUsd: 2_000 });
+  });
+
+  it('does not spend on Serper when the monthly budget is exhausted', async () => {
+    const state = createSingleKeywordDb({
+      keyword: { ...baseKeyword, trackFrequency: 'daily', locationName: 'Austin,Texas,United States' },
+      budgetCents: 0,
+    });
+    const res = await processSerpJob({ type: 'check-serp-batch' }, { db: state.db, circuitStore: closedCircuit });
+    expect(res.serperChecked).toBe(0);
+    expect(state.ledgerRows.some((r) => r.provider === 'serper')).toBe(false);
+  });
+
+  it('reuses a 3-day-old cached result for a weekly keyword but refreshes it for a daily keyword', async () => {
+    const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000);
+    const cacheRow = {
+      organicResultsJson: [{ rank: 4, url: 'https://acmedental.example.com/' }],
+      provider: 'openserp',
+      fetchedAt: threeDaysAgo,
+    };
+    const weekly = createSingleKeywordDb({ keyword: { ...baseKeyword, trackFrequency: 'weekly', locationName: null }, cacheRow });
+    const w = await processSerpJob({ type: 'check-serp-batch' }, { db: weekly.db, circuitStore: closedCircuit });
+    expect(w.cacheHits).toBe(1);
+    expect(weekly.rankRows[0]?.position).toBe(4);
+
+    const daily = createSingleKeywordDb({
+      keyword: { ...baseKeyword, trackFrequency: 'daily', locationName: null, lastCheckedAt: threeDaysAgo },
+      cacheRow,
+    });
+    const d = await processSerpJob({ type: 'check-serp-batch' }, { db: daily.db, circuitStore: closedCircuit });
+    expect(d.cacheHits).toBe(0);
+    // The OpenSERP fixture has only 3 results for a top-20 check: too short to trust,
+    // so the check falls through to Serper (2 pages = 2 credits).
+    expect(d.openSerpChecked).toBe(0);
+    expect(d.serperChecked).toBe(1);
+    expect(daily.ledgerRows.find((r) => r.provider === 'serper')?.estimatedCostMicroUsd).toBe(2_000);
   });
 });
