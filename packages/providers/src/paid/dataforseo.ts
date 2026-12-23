@@ -144,6 +144,8 @@ export const SerpTaskInputSchema = z.object({
   depth: z
     .union([z.literal(10), z.literal(20), z.literal(50), z.literal(100)])
     .default(20),
+  /** City-level location in DataForSEO format, e.g. "Melbourne,Victoria,Australia". */
+  locationName: z.string().min(2).max(120).optional(),
   tag: z.string().optional(),
 });
 
@@ -199,7 +201,9 @@ export async function postSerpStandardTasks(
   const tasks = rawTasks.map((t) => SerpTaskInputSchema.parse(t));
   const payload = tasks.map((t) => ({
     keyword: t.keyword,
-    location_code: resolveLocationCode(t.country),
+    ...(t.locationName
+      ? { location_name: t.locationName }
+      : { location_code: resolveLocationCode(t.country) }),
     language_code: t.language.toLowerCase(),
     device: t.device,
     depth: t.depth,

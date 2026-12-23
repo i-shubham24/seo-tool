@@ -4,7 +4,12 @@ import { eq, and } from 'drizzle-orm';
 import { ZodError } from 'zod';
 import { getAppDb, withTenantContext, type Database } from '@seo/db';
 import { member, organization, type AppRole } from '@seo/db/schema';
-import { BudgetExceededError, ForbiddenRoleError } from '@seo/providers';
+import {
+  BudgetExceededError,
+  ForbiddenRoleError,
+  InvalidAuditTargetError,
+  ProviderHttpError,
+} from '@seo/providers';
 import { AiBudgetExceededError } from '@seo/ai';
 import { auth } from './auth';
 import { isAgencyRole } from './auth-permissions';
@@ -188,6 +193,14 @@ export function handleApiError(err: unknown): NextResponse {
   }
   if (err instanceof AiBudgetExceededError) {
     return NextResponse.json({ error: err.message }, { status: 402 });
+  }
+  if (err instanceof InvalidAuditTargetError) {
+    return NextResponse.json({ error: `That address can't be checked: ${err.message}` }, { status: 400 });
+  }
+  if (err instanceof ProviderHttpError) {
+    // Never echo the upstream URL: some carry API keys in the query string.
+    console.error('[Provider Error]', err.status);
+    return NextResponse.json({ error: `The data provider returned HTTP ${err.status}. Try again later.` }, { status: 502 });
   }
   if (err instanceof ZodError) {
     return NextResponse.json(

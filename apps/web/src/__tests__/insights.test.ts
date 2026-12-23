@@ -76,6 +76,14 @@ describe('audit', () => {
   it('is quiet when nothing notable changed', () => {
     expect(deriveAudit([run({ healthScore: 81 }), run({ healthScore: 80 })], now)).toEqual([]);
   });
+  it('counts distinct problems like the fix list on a first audit', () => {
+    const [i] = deriveAudit(
+      [run({ healthScore: 79, criticalCount: 22, newIssuesCount: 637, distinctProblems: 33, distinctCritical: 3 })],
+      now
+    );
+    expect(i?.title).toBe('Site health is 79/100 with 3 critical problems');
+    expect(i?.detail).toBe('First full audit: 637 page-level findings. The fix list groups them into 33 problems.');
+  });
 });
 
 describe('sitemap and drift (agency only)', () => {

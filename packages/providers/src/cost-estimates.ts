@@ -6,6 +6,10 @@ export const PAID_COST_ESTIMATES_MICRO_USD = {
   dataforseo_backlinks_summary: 20_000,
   dataforseo_backlinks_intersection: 20_000,
   serper_search: 1_000,
+  /** Google Maps via Serper: 3 credits per call. */
+  serper_maps: 3_000,
+  /** Moz API site metrics: one row on the cheapest paid plan (≈ $0.004–0.01); override with MOZ_ROW_COST_MICRO_USD. */
+  moz_site_metrics: 5_000,
 } as const;
 
 export function estimateDataForSeoSerpCost(depth: number): number {

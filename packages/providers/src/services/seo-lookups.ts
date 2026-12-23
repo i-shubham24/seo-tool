@@ -1,5 +1,5 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
-import type { Database } from '@seo/db';
+import { and, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
+import { getAdminDb, type Database } from '@seo/db';
 import {
   globalCompetitorGapCache,
   globalDomainCache,
@@ -42,6 +42,18 @@ import {
   type KeywordSuggestionItem,
 } from '../paid/dataforseo.js';
 import { searchSerper } from '../paid/serper.js';
+import { fetchMozSiteMetrics, isMozConfigured } from '../paid/moz.js';
+import {
+  generatePlannerKeywordIdeas,
+  isKeywordPlannerReady,
+} from '../free/google-ads.js';
+import { resolveProjectCredential } from '../free/credentials.js';
+import { fetchOpenPageRankBulk } from '../free/openpagerank.js';
+import {
+  domainOfUrl,
+  estimateKeywordDifficulty,
+  type DifficultyResult,
+} from '../free/keyword-difficulty.js';
 import {
   crawlPagesWithCrawl4Ai,
   type NormalizedPageScrape,
@@ -320,7 +332,16 @@ export async function lookupBacklinksSummary(
   const domain = normalizeDomain(ctx.domain);
   const country = (ctx.country ?? 'US').toUpperCase();
   const hash = domainHash(domain, country);
-  const estCost = PAID_COST_ESTIMATES_MICRO_USD.dataforseo_backlinks_summary;
+  // Moz (cheaper per domain) when configured, DataForSEO otherwise.
+  const useMoz = isMozConfigured();
+  const mozRowCost = Number(process.env.MOZ_ROW_COST_MICRO_USD);
+  const estCost = useMoz
+    ? Number.isFinite(mozRowCost) && mozRowCost >= 0
+      ? mozRowCost
+      : PAID_COST_ESTIMATES_MICRO_USD.moz_site_metrics
+    : PAID_COST_ESTIMATES_MICRO_USD.dataforseo_backlinks_summary;
+  let resolvedProvider: 'moz' | 'dataforseo' = useMoz ? 'moz' : 'dataforseo';
+  let extraPayload: Record<string, unknown> = {};
 
   return runWithWaterfall<{
     referringDomainsCount: number;
@@ -332,7 +353,7 @@ export async function lookupBacklinksSummary(
     userId: ctx.userId,
     callerRole: ctx.callerRole,
     forceRefresh: ctx.forceRefresh,
-    endpointLabel: '/v3/backlinks/summary/live',
+    endpointLabel: useMoz ? 'moz/data.site.metrics.fetch' : '/v3/backlinks/summary/live',
     estimatedCostMicroUsd: estCost,
     readCache: async (db) => {
       const [row] = await db
@@ -367,8 +388,8 @@ export async function lookupBacklinksSummary(
           normalizedDomain: domain,
           country,
           referringDomainsCount: summary.referringDomainsCount,
-          rawPayloadJson: { backlinks: summary.backlinksCount },
-          provider: 'dataforseo',
+          rawPayloadJson: { backlinks: summary.backlinksCount, ...extraPayload },
+          provider: resolvedProvider,
           fetchedAt,
           expiresAt,
         })
@@ -386,6 +407,31 @@ export async function lookupBacklinksSummary(
       return { fetchedAt, expiresAt };
     },
     runTier3: async () => {
+      if (useMoz) {
+        try {
+          const m = await fetchMozSiteMetrics(domain);
+          extraPayload = {
+            moz: {
+              domainAuthority: m.domainAuthority,
+              pageAuthority: m.pageAuthority,
+              spamScore: m.spamScore,
+            },
+          };
+          return {
+            provider: 'moz' as const,
+            endpoint: 'moz/data.site.metrics.fetch',
+            queueMode: 'live' as const,
+            sandbox: false,
+            actualCostMicroUsd: estCost,
+            data: { referringDomainsCount: m.linkingRootDomains, backlinksCount: m.externalLinks },
+            metadata: { domain, domainAuthority: m.domainAuthority },
+          };
+        } catch (err) {
+          // Fall back to DataForSEO only if it is configured; otherwise surface the Moz error.
+          if (!process.env.DATAFORSEO_LOGIN?.trim()) throw err;
+          resolvedProvider = 'dataforseo';
+        }
+      }
       const res = await fetchBacklinksSummary(domain);
       return {
         provider: 'dataforseo',
@@ -495,6 +541,41 @@ export async function lookupKeywordMetrics(
           },
         });
       return { fetchedAt, expiresAt };
+    },
+    runTier2: async () => {
+      // Free: Google Ads Keyword Planner through the agency's Google connection.
+      if (!ctx.projectId || (!isKeywordPlannerReady() && process.env.MOCK_FREE_PROVIDERS !== 'true')) {
+        return null;
+      }
+      try {
+        const cred = await resolveProjectCredential(ctx.projectId, 'google_gsc', { db: ctx.db });
+        if (!cred || !('accessToken' in cred)) return null;
+        const ideas = await generatePlannerKeywordIdeas({
+          accessToken: cred.accessToken,
+          seedKeywords: [kw],
+          country,
+          language,
+          pageSize: ctx.limit ?? 100,
+        });
+        if (ideas.length === 0) return null;
+        const items: KeywordSuggestionItem[] = ideas.map((i) => ({
+          keyword: i.keyword,
+          searchVolume: i.avgMonthlySearches,
+          // Bids are in the Ads account currency, stored in the micro column as-is.
+          cpcMicroUsd: i.cpcMicros,
+          keywordDifficulty: null,
+          searchIntent: null,
+        }));
+        return {
+          provider: 'google_ads' as const,
+          endpoint: 'KeywordPlanIdeaService.GenerateKeywordIdeas',
+          data: items,
+          metadata: { keyword: kw, count: items.length },
+        };
+      } catch {
+        // Missing Ads scope, test-level token, quota: use the next tier.
+        return null;
+      }
     },
     runTier3: async () => {
       const res = await fetchKeywordSuggestions({
@@ -847,13 +928,17 @@ export async function lookupSerpWithWaterfall(
           )
         );
       if (!row) return null;
+      // Older rows were stored in Serper's raw shape (link/position): normalise both.
+      const rows = (row.organicResultsJson as Array<Record<string, unknown>>) ?? [];
       return {
-        data: row.organicResultsJson as Array<{
-          rank: number;
-          url: string;
-          title: string;
-          description: string;
-        }>,
+        data: rows
+          .map((r) => ({
+            rank: Number(r.rank ?? r.position ?? 0),
+            url: String(r.url ?? r.link ?? ''),
+            title: String(r.title ?? ''),
+            description: String(r.description ?? r.snippet ?? ''),
+          }))
+          .filter((r) => r.url && r.rank > 0),
         fetchedAt: row.fetchedAt,
         expiresAt: row.expiresAt,
       };
@@ -1012,6 +1097,142 @@ export async function scrapePageWithWaterfall(
       };
     },
   });
+}
+
+/**
+ * Keyword difficulty from the live top 10 + domain authority (OpenPageRank, free;
+ * Moz DA when cached). Cached 14 days. SERP comes from cache → OpenSERP → Serper.
+ */
+export async function lookupKeywordDifficulty(
+  ctx: BaseLookupContext & {
+    keyword: string;
+    country?: string;
+    language?: string;
+    circuitStore?: CircuitBreakerStore;
+  }
+): Promise<(DifficultyResult & { cached: boolean }) | null> {
+  const kw = normalizeKeyword(ctx.keyword);
+  const country = (ctx.country ?? 'US').toUpperCase();
+  const language = (ctx.language ?? 'en').toLowerCase();
+  if (!['worker_system', 'agency_super_admin', 'agency_analyst'].includes(ctx.callerRole)) {
+    throw new Error('Client roles cannot run keyword difficulty lookups.');
+  }
+  const db = ctx.db ?? getAdminDb();
+  const hash = keywordHash(`kd:${kw}`, country, language);
+
+  if (!ctx.forceRefresh) {
+    const [row] = await db
+      .select()
+      .from(globalKeywordCache)
+      .where(and(eq(globalKeywordCache.keywordHash, hash), gt(globalKeywordCache.expiresAt, new Date())));
+    if (row && row.keywordDifficulty !== null) {
+      const raw = row.rawPayloadJson as Partial<DifficultyResult>;
+      return {
+        score: row.keywordDifficulty,
+        label: raw.label ?? 'Possible',
+        coverage: raw.coverage ?? 0,
+        topDomains: raw.topDomains ?? [],
+        cached: true,
+      };
+    }
+  }
+
+  const serp = await lookupSerpWithWaterfall({ ...ctx, db, query: kw, country, language, depth: 10 });
+  const results = serp.data.slice(0, 10);
+  const domains = [...new Set(results.map((r) => domainOfUrl(r.url)).filter((d): d is string => Boolean(d)))];
+  if (domains.length < 3) return null;
+
+  const authority = new Map<string, number>();
+  const known = await db
+    .select({
+      domain: globalDomainCache.normalizedDomain,
+      opr: globalDomainCache.openPageRank,
+      raw: globalDomainCache.rawPayloadJson,
+    })
+    .from(globalDomainCache)
+    .where(and(inArray(globalDomainCache.normalizedDomain, domains), isNotNull(globalDomainCache.openPageRank)));
+  for (const k of known) {
+    const da = (k.raw as { moz?: { domainAuthority?: number | null } })?.moz?.domainAuthority;
+    authority.set(k.domain, typeof da === 'number' ? da / 10 : Number(k.opr));
+  }
+  // Also ask for parent domains (en.wikipedia.org → wikipedia.org).
+  const withParents = new Set<string>();
+  for (const d of domains) {
+    withParents.add(d);
+    const labels = d.split('.');
+    if (labels.length > 2 && !/^(com|net|org|gov|edu|co|ac)$/.test(labels.at(-2) ?? '')) {
+      withParents.add(labels.slice(-2).join('.'));
+    } else if (labels.length > 3) {
+      withParents.add(labels.slice(-3).join('.'));
+    }
+  }
+  const missing = [...withParents].filter((d) => !authority.has(d));
+  if (missing.length > 0 && (process.env.OPENPAGERANK_API_KEY?.trim() || process.env.MOCK_FREE_PROVIDERS === 'true')) {
+    try {
+      const items = await fetchOpenPageRankBulk(missing);
+      const expiresAt = new Date(Date.now() + DAYS_30_MS);
+      for (const item of items) {
+        if (item.open_page_rank === null) {
+          // Not in OpenPageRank's index at all: effectively no authority.
+          if (item.found === false) authority.set(normalizeDomain(item.domain), 0);
+          continue;
+        }
+        const d = normalizeDomain(item.domain);
+        authority.set(d, item.open_page_rank);
+        await db
+          .insert(globalDomainCache)
+          .values({
+            domainHash: domainHash(d, country),
+            normalizedDomain: d,
+            country,
+            openPageRank: item.open_page_rank.toFixed(2),
+            oprRankInteger: item.rank ?? null,
+            oprHistoryJson: item.history ?? [],
+            rawPayloadJson: { openPageRank: item },
+            provider: 'openpagerank',
+            fetchedAt: new Date(),
+            expiresAt,
+          })
+          .onConflictDoUpdate({
+            target: globalDomainCache.domainHash,
+            set: {
+              openPageRank: sql`excluded.open_page_rank`,
+              oprRankInteger: sql`excluded.opr_rank_integer`,
+              fetchedAt: sql`excluded.fetched_at`,
+            },
+          });
+      }
+    } catch {
+      // OpenPageRank unavailable (key/IP): unknown domains count as low authority.
+    }
+  }
+
+  const kd = estimateKeywordDifficulty({ results, authority });
+  if (!kd) return null;
+  const fetchedAt = new Date();
+  await db
+    .insert(globalKeywordCache)
+    .values({
+      keywordHash: hash,
+      keyword: kw,
+      country,
+      language,
+      keywordDifficulty: kd.score,
+      rawPayloadJson: { label: kd.label, coverage: kd.coverage, topDomains: kd.topDomains },
+      provider: 'kd_estimator',
+      fetchedAt,
+      expiresAt: new Date(fetchedAt.getTime() + DAYS_14_MS),
+    })
+    .onConflictDoUpdate({
+      target: globalKeywordCache.keywordHash,
+      set: {
+        keywordDifficulty: sql`excluded.keyword_difficulty`,
+        rawPayloadJson: sql`excluded.raw_payload_json`,
+        fetchedAt: sql`excluded.fetched_at`,
+        expiresAt: sql`excluded.expires_at`,
+      },
+    });
+  return { ...kd, cached: false };
 }
 
 export { estimateDataForSeoSerpCost };

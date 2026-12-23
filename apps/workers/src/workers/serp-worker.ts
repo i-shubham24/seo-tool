@@ -16,9 +16,11 @@ import {
   isOpenSerpCircuitOpen,
   normalizeDomain,
   normalizeKeyword,
+  PAID_COST_ESTIMATES_MICRO_USD,
   postSerpStandardTasks,
   resolveLedgerMicroUsd,
   searchOpenSerpGoogle,
+  searchSerper,
   serpHash,
   type CircuitBreakerStore,
 } from '@seo/providers';
@@ -29,6 +31,8 @@ import {
 } from '../queues.js';
 
 const DAYS_7_MS = 7 * 24 * 60 * 60 * 1000;
+/** A daily-tracked keyword only reuses a cached result fetched within this window. */
+const DAILY_CACHE_MAX_AGE_MS = 20 * 60 * 60 * 1000;
 
 function isDueByFrequency(
   trackFrequency: string,
@@ -36,6 +40,8 @@ function isDueByFrequency(
 ): boolean {
   if (!lastCheckedAt) return true;
   const ageDays = (Date.now() - lastCheckedAt.getTime()) / (24 * 60 * 60 * 1000);
+  // Daily checks run once per scheduler tick; 0.8 days tolerates scheduling jitter.
+  if (trackFrequency === 'daily') return ageDays >= 0.8;
   if (trackFrequency === 'monthly') return ageDays >= 28;
   if (trackFrequency === 'biweekly') return ageDays >= 13;
   return ageDays >= 6.5; // weekly
@@ -174,6 +180,7 @@ async function getRemainingOrgBudget(
 export interface SerpWorkerResult {
   cacheHits: number;
   openSerpChecked: number;
+  serperChecked?: number;
   standardQueuePosted: number;
   standardQueuePolled: number;
   skippedOverBudgetOrgs: number;
@@ -216,7 +223,8 @@ export async function processSerpJob(
         mapping.country,
         mapping.language,
         mapping.device,
-        mapping.depth
+        mapping.depth,
+        mapping.locationName
       );
 
       const organicNormalized = result.organicResults.map((r) => ({
@@ -318,6 +326,7 @@ export async function processSerpJob(
       language: trackedKeywords.language,
       device: trackedKeywords.device,
       trackFrequency: trackedKeywords.trackFrequency,
+      locationName: trackedKeywords.locationName,
       maxDepth: trackedKeywords.maxDepth,
       lastCheckedAt: trackedKeywords.lastCheckedAt,
       normalizedDomain: projects.normalizedDomain,
@@ -332,6 +341,7 @@ export async function processSerpJob(
 
   let cacheHits = 0;
   let openSerpChecked = 0;
+  let serperChecked = 0;
   let standardQueuePosted = 0;
   let skippedOverBudgetOrgs = 0;
 
@@ -342,7 +352,7 @@ export async function processSerpJob(
     const depth = ([10, 20, 50, 100].includes(kw.maxDepth)
       ? kw.maxDepth
       : 20) as 10 | 20 | 50 | 100;
-    const hash = serpHash(kw.keyword, kw.country, kw.language, device, depth);
+    const hash = serpHash(kw.keyword, kw.country, kw.language, device, depth, kw.locationName);
 
     // 1. Check global_serp_cache (7-day TTL)
     const [cached] = await db
@@ -355,11 +365,17 @@ export async function processSerpJob(
         )
       );
 
-    if (cached) {
-      const results = (cached.organicResultsJson ?? []) as Array<{
-        rank: number;
-        url: string;
-      }>;
+    // Daily tracking needs today's result, not the 7-day shared cache entry.
+    const cacheFreshEnough =
+      cached &&
+      (kw.trackFrequency !== 'daily' ||
+        Date.now() - new Date(cached.fetchedAt).getTime() <= DAILY_CACHE_MAX_AGE_MS);
+
+    if (cached && cacheFreshEnough) {
+      // Older cache rows used Serper's raw shape (link/position): accept both.
+      const results = ((cached.organicResultsJson ?? []) as Array<Record<string, unknown>>)
+        .map((r) => ({ rank: Number(r.rank ?? r.position ?? 0), url: String(r.url ?? r.link ?? '') }))
+        .filter((r) => r.url && r.rank > 0);
       const match = findDomainRankInResults(kw.normalizedDomain, results);
       await upsertRankAndTouchKeyword(db, {
         organizationId: kw.organizationId,
@@ -388,9 +404,10 @@ export async function processSerpJob(
       continue;
     }
 
-    // 2. Try OpenSERP unless circuit breaker is open
-    const circuitOpen = await isOpenSerpCircuitOpen(deps.circuitStore);
-    if (!circuitOpen) {
+    // 2. Free OpenSERP (country-level desktop results only) unless the circuit is open
+    const openSerpCanServe = device === 'desktop' && !kw.locationName;
+    const circuitOpen = openSerpCanServe ? await isOpenSerpCircuitOpen(deps.circuitStore) : true;
+    if (openSerpCanServe && !circuitOpen) {
       try {
         const openResults = await searchOpenSerpGoogle({
           query: kw.keyword,
@@ -399,6 +416,13 @@ export async function processSerpJob(
           language: kw.language,
           circuitStore: deps.circuitStore,
         });
+
+        // Google sometimes serves OpenSERP a cut-down page (e.g. 2 results). A short
+        // list cannot prove the site is outside the top N, so use the paid fallback.
+        const minExpected = Math.min(depth, 20) * 0.6;
+        if (openResults.length < minExpected) {
+          throw new Error(`OpenSERP returned ${openResults.length} of ${depth} results`);
+        }
 
         await upsertSerpCache(db, {
           hash,
@@ -436,6 +460,70 @@ export async function processSerpJob(
       } catch (err) {
         if (!(err instanceof CircuitOpenError)) {
           // OpenSERP failed transiently; queue for DataForSEO Standard Queue fallback
+        }
+      }
+    }
+
+    // 3. Serper (paid, ≈ $0.001/search): desktop, top 20, supports city-level location.
+    if (device === 'desktop' && depth <= 20 && process.env.SERPER_API_KEY?.trim()) {
+      // One Serper credit per 10-result page; depth 20 = pages 1 and 2.
+      const pages = depth <= 10 ? 1 : 2;
+      const cost = PAID_COST_ESTIMATES_MICRO_USD.serper_search * pages;
+      const remaining = await getRemainingOrgBudget(db, kw.organizationId);
+      if (remaining >= cost) {
+        try {
+          const results: Array<{ rank: number; url: string; title: string; description: string }> = [];
+          for (let page = 1; page <= pages; page++) {
+            const organic = await searchSerper({
+              q: kw.keyword,
+              gl: kw.country.toLowerCase(),
+              hl: kw.language,
+              num: 10,
+              page,
+              location: kw.locationName ?? undefined,
+            });
+            const offset = (page - 1) * 10;
+            for (const o of organic) {
+              // Serper may number page 2 as 1–10 or 11–20; normalise to absolute rank.
+              const rank = o.position <= 10 ? o.position + offset : o.position;
+              if (!results.some((r) => r.url === o.link)) {
+                results.push({ rank, url: o.link, title: o.title, description: o.snippet ?? '' });
+              }
+            }
+          }
+          await upsertSerpCache(db, {
+            hash,
+            query: kw.keyword,
+            country: kw.country,
+            language: kw.language,
+            device,
+            depth,
+            organicResults: results,
+            provider: 'serper',
+          });
+          const match = findDomainRankInResults(kw.normalizedDomain, results);
+          await upsertRankAndTouchKeyword(db, {
+            organizationId: kw.organizationId,
+            projectId: kw.projectId,
+            trackedKeywordId: kw.id,
+            position: match.position,
+            rankingUrl: match.rankingUrl,
+            source: 'serper',
+          });
+          await db.insert(apiUsageLedger).values({
+            organizationId: kw.organizationId,
+            projectId: kw.projectId,
+            provider: 'serper',
+            endpoint: '/search',
+            queueMode: 'live',
+            estimatedCostMicroUsd: cost,
+            cacheHit: false,
+            metadataJson: { keyword: kw.keyword, depth, location: kw.locationName ?? null },
+          });
+          serperChecked += 1;
+          continue;
+        } catch {
+          // Serper failed; fall through to the DataForSEO standard queue.
         }
       }
     }
@@ -489,6 +577,7 @@ export async function processSerpJob(
             | 20
             | 50
             | 100,
+          ...(k.locationName ? { locationName: k.locationName } : {}),
           tag: k.id,
         }))
       );
@@ -512,6 +601,7 @@ export async function processSerpJob(
             | 20
             | 50
             | 100,
+          locationName: kw.locationName,
         });
       }
       standardQueuePosted += posted.taskIds.length;
@@ -532,6 +622,7 @@ export async function processSerpJob(
   return {
     cacheHits,
     openSerpChecked,
+    serperChecked,
     standardQueuePosted,
     standardQueuePolled: 0,
     skippedOverBudgetOrgs,

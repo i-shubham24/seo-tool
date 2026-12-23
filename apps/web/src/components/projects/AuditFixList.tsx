@@ -7,7 +7,7 @@ import type { SiteHealthFix } from '@/lib/site-health';
 const SEV = {
   critical: { label: 'Critical', chip: 'bg-[#FEF2F2] text-[#991B1B]', when: 'Fix this week' },
   warning: { label: 'Warning', chip: 'bg-[#FFFBEB] text-[#92400E]', when: 'Fix this month' },
-  info: { label: 'Info', chip: 'bg-[#EFF6FF] text-[#1E40AF]', when: 'Nice to have' },
+  info: { label: 'Info', chip: 'bg-[#EFF6FF] text-[#1E40AF]', when: 'Info / Optional' },
 } as const;
 
 function label(category: string) {
@@ -18,7 +18,15 @@ function label(category: string) {
  * Actionable audit view: one card per problem with the crawler's recommended solution
  * and the affected pages. Reads stored results only ($0).
  */
-export function AuditFixList({ projectId, refreshKey }: { projectId: string; refreshKey?: string | null }) {
+export function AuditFixList({
+  projectId,
+  refreshKey,
+  canExport = true,
+}: {
+  projectId: string;
+  refreshKey?: string | null;
+  canExport?: boolean;
+}) {
   const [fixes, setFixes] = useState<SiteHealthFix[] | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -64,6 +72,24 @@ export function AuditFixList({ projectId, refreshKey }: { projectId: string; ref
           <p className="text-xs text-[#6B7280] mt-0.5">
             Each problem once, with how to fix it and the pages affected. Critical first.
           </p>
+          {canExport && (
+            <div className="flex flex-wrap gap-2 mt-2">
+              <a
+                href={`/api/portal/projects/${projectId}/health/report?format=docx`}
+                className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
+              >
+                Download Word report
+              </a>
+              <a
+                href={`/api/portal/projects/${projectId}/health/report?format=html`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
+              >
+                Printable report (PDF)
+              </a>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5 text-[11px]">
           {(['critical', 'warning', 'info'] as const)
@@ -95,7 +121,7 @@ export function AuditFixList({ projectId, refreshKey }: { projectId: string; ref
                 <div className="min-w-0 flex-1">
                   <div className="text-[13px] font-medium text-[#111827] leading-snug">{f.title}</div>
                   <div className="text-[11px] text-[#6B7280] mt-0.5">
-                    {label(f.category)} · {f.affectedPages} page{f.affectedPages === 1 ? '' : 's'}
+                    {f.scope} · {label(f.category)} · {f.affectedPages} page{f.affectedPages === 1 ? '' : 's'}
                     {f.newPages > 0 && f.newPages < f.affectedPages ? ` · ${f.newPages} new` : ''}
                   </div>
                 </div>
@@ -110,6 +136,32 @@ export function AuditFixList({ projectId, refreshKey }: { projectId: string; ref
                       <div className="font-semibold text-[#059669] mb-0.5">How to fix · {SEV[f.severity].when}</div>
                       <p className="text-[#111827] whitespace-pre-line">{f.recommendation}</p>
                     </div>
+                  )}
+                  {f.evidence.length > 0 && (
+                    <div>
+                      <div className="font-medium text-[#111827] mb-1">Errors found</div>
+                      <ul className="space-y-0.5">
+                        {f.evidence.map((e) => (
+                          <li key={e.label} className="text-[#374151]">
+                            {e.label}{' '}
+                            <span className="text-[#9CA3AF]">
+                              ({e.pages} page{e.pages === 1 ? '' : 's'})
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {f.guidance && (
+                    <p className="text-[#374151]">
+                      <span className="font-semibold">Action guidance: </span>
+                      {f.guidance}
+                    </p>
+                  )}
+                  {f.scope !== 'Page-specific' && (
+                    <p className="text-[11px] text-[#6B7280] italic">
+                      {f.scope} fix: one shared code change resolves every affected page.
+                    </p>
                   )}
                   {f.description && <p className="text-[#6B7280]">{f.description}</p>}
                   <div>

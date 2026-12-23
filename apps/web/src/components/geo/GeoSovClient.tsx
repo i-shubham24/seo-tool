@@ -175,9 +175,14 @@ export function GeoSovClient({
         return;
       }
       await refreshAll();
-      setStatusMsg(
-        `Evaluated ${(json.runs ?? []).length} AI answer checks across configured engines.`
-      );
+      const errs: Array<{ engine: string; error: string }> = json.errors ?? [];
+      setStatusMsg(`Ran ${(json.runs ?? []).length} real AI answer check(s).`);
+      if (errs.length > 0) {
+        const byEngine = [...new Map(errs.map((e) => [e.engine, e.error])).entries()]
+          .map(([engine, error]) => `${engine}: ${error}`)
+          .join(' · ');
+        setErrorMsg(`${errs.length} check(s) could not run, nothing was recorded for them. ${byEngine}`);
+      }
     } finally {
       setRunningPrompts(false);
     }
@@ -365,7 +370,7 @@ export function GeoSovClient({
                 required
                 value={promptInput}
                 onChange={(e) => setPromptInput(e.target.value)}
-                placeholder="e.g., best dental implants provider near me"
+                placeholder="A question your customers ask AI, e.g. best truck parts supplier near me"
                 className="flex-1 px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
               />
               <button

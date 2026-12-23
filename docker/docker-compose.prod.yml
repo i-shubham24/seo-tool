@@ -143,10 +143,33 @@ services:
         reservations:
           memory: ${MEM_RES_OPENSERP:-256M}
 
+  # Self-hosted LanguageTool (LGPL) for grammar / spelling checks. Internal only.
+  languagetool:
+    image: erikvl87/languagetool:latest
+    restart: unless-stopped
+    init: true
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      Java_Xms: 256m
+      Java_Xmx: ${LANGUAGETOOL_XMX:-1g}
+    networks:
+      - seo_internal
+    deploy:
+      resources:
+        limits:
+          memory: ${MEM_LIMIT_LANGUAGETOOL:-1536M}
+          pids: 256
+        reservations:
+          memory: 256M
+
   web:
     build:
       context: ..
       dockerfile: docker/web.Dockerfile
+      args:
+        DATAFORSEO_ENV: ${DATAFORSEO_ENV:-sandbox}
     restart: unless-stopped
     logging: *default-logging
     security_opt:
@@ -159,8 +182,11 @@ services:
       HOSTNAME: "0.0.0.0"
       NODE_OPTIONS: "--max-old-space-size=${NODE_MEM_WEB:-384} --dns-result-order=ipv4first"
       DATABASE_URL: postgresql://${POSTGRES_APP_USER:-seo_app_user}:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-seo_platform}
+      # Global caches (outside tenant RLS), public share links and webhooks use the admin pool.
+      DATABASE_MIGRATION_URL: postgresql://${POSTGRES_MIGRATOR_USER:-seo_migrator}:${POSTGRES_MIGRATOR_PASSWORD}@postgres:5432/${POSTGRES_DB:-seo_platform}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       CRAWL4AI_BASE_URL: http://crawl4ai:11235
+      LANGUAGETOOL_URL: http://languagetool:8010
       OPENSERP_BASE_URL: http://openserp:7000
       REPORTS_STORAGE_DIR: /data/reports
     volumes:
@@ -204,6 +230,7 @@ services:
       DATABASE_MIGRATION_URL: postgresql://${POSTGRES_MIGRATOR_USER:-seo_migrator}:${POSTGRES_MIGRATOR_PASSWORD}@postgres:5432/${POSTGRES_DB:-seo_platform}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       CRAWL4AI_BASE_URL: http://crawl4ai:11235
+      LANGUAGETOOL_URL: http://languagetool:8010
       OPENSERP_BASE_URL: http://openserp:7000
       REPORTS_STORAGE_DIR: /data/reports
     volumes:

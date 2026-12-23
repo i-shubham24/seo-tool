@@ -82,9 +82,70 @@ export const addKeywordSchema = z.object({
     .transform((v) => v.toLowerCase())
     .default('en'),
   device: z.enum(['desktop', 'mobile']).default('desktop'),
-  trackFrequency: z.enum(['weekly', 'biweekly', 'monthly']).default('weekly'),
+  trackFrequency: z.enum(['daily', 'weekly', 'biweekly', 'monthly']).default('weekly'),
+  /** Optional city for local results, e.g. "Melbourne,Victoria,Australia". */
+  locationName: z
+    .string()
+    .trim()
+    .min(2)
+    .max(120)
+    .regex(/^[\p{L}\p{N} .,'-]+$/u, 'Use letters, commas and spaces, e.g. Melbourne,Victoria,Australia')
+    .optional()
+    .nullable(),
   maxDepth: z
     .union([z.literal(10), z.literal(20), z.literal(50), z.literal(100)])
     .default(20),
   isPriority: z.boolean().default(false),
+});
+
+// ---------------------------------------------------------------------------
+// Access & logins (super admin) and own-password change
+// ---------------------------------------------------------------------------
+
+/** Matches Better Auth's default limits so a password set here always works at sign-in. */
+export const passwordSchema = z
+  .string()
+  .min(8, 'Use at least 8 characters')
+  .max(128, 'Use at most 128 characters');
+
+export const CLIENT_LOGIN_ROLES = ['client_admin', 'client_viewer'] as const;
+
+export const createClientLoginSchema = z
+  .object({
+    organizationId: z.string().min(1).max(64),
+    name: z.string().trim().min(1, 'Enter a name').max(120),
+    email: z.string().trim().toLowerCase().email('Enter a valid email').max(254),
+    password: passwordSchema,
+    role: z.enum(CLIENT_LOGIN_ROLES),
+    projectIds: z.array(z.string().uuid()).max(200).default([]),
+  })
+  .refine((v) => v.role !== 'client_viewer' || v.projectIds.length > 0, {
+    message: 'Pick at least one project for a viewer',
+    path: ['projectIds'],
+  });
+
+export const updateClientLoginSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('reset_password'),
+    organizationId: z.string().min(1).max(64),
+    userId: z.string().min(1).max(64),
+    password: passwordSchema,
+  }),
+  z.object({
+    action: z.literal('set_projects'),
+    organizationId: z.string().min(1).max(64),
+    userId: z.string().min(1).max(64),
+    projectIds: z.array(z.string().uuid()).min(1, 'Pick at least one project').max(200),
+  }),
+]);
+
+export const removeClientLoginSchema = z.object({
+  organizationId: z.string().min(1).max(64),
+  userId: z.string().min(1).max(64),
+});
+
+export const changeOwnPasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter the current password').max(128),
+  newPassword: passwordSchema,
+  signOutOthers: z.boolean().default(false),
 });

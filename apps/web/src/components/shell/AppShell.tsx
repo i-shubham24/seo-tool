@@ -142,6 +142,9 @@ export function AppShell({
           { label: 'Content', href: projectHref('/briefs'), icon: 'content', group: 'Project', needsProject: true },
           { label: 'Reports', href: projectHref('/reports'), icon: 'reports', group: 'Project', needsProject: true },
           { label: 'Integrations', href: '/agency/settings/integrations', icon: 'settings', group: 'Settings' },
+          ...(user.role === 'agency_super_admin'
+            ? ([{ label: 'Access & logins', href: '/agency/settings/access', icon: 'settings', group: 'Settings' }] as NavItem[])
+            : []),
           { label: 'Client Portal Preview', href: '/portal', icon: 'overview', group: 'Settings' },
         ]
       : [

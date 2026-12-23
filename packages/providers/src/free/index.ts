@@ -18,3 +18,7 @@ export * from './seo-drift.js';
 export * from './google-ads.js';
 export * from './internal-link-graph.js';
 export * from './sitemap-watcher.js';
+export * from './crux-history.js';
+export * from './tranco.js';
+export * from './tech-detect.js';
+export * from './entities.js';

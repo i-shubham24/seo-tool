@@ -306,6 +306,8 @@ export const trackedKeywords = pgTable(
     language: text('language').notNull().default('en'),
     device: text('device').notNull().default('desktop'),
     trackFrequency: text('track_frequency').notNull().default('weekly'),
+    /** Optional city for local results, e.g. "Melbourne,Victoria,Australia". */
+    locationName: text('location_name'),
     maxDepth: smallint('max_depth').notNull().default(20),
     isPriority: boolean('is_priority').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
@@ -313,12 +315,7 @@ export const trackedKeywords = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    unique('uq_tracked_keywords').on(
-      table.projectId,
-      table.normalizedKeyword,
-      table.country,
-      table.device
-    ),
+    // Uniqueness (incl. COALESCE(location_name, '')) is a SQL expression index: see 0019.
     index('idx_tracked_keywords_org_project').on(table.organizationId, table.projectId),
     index('idx_tracked_keywords_schedule').on(
       table.isActive,
@@ -450,6 +447,59 @@ export const gscDailyMetrics = pgTable(
     index('idx_gsc_project_date_query').on(table.projectId, table.metricDate, table.query),
     index('idx_gsc_project_date_page').on(table.projectId, table.metricDate, table.page),
     index('idx_gsc_org_id').on(table.organizationId),
+  ]
+);
+
+/** Search Console property totals per day (country '*') and per day + country. */
+export const gscSiteDaily = pgTable(
+  'gsc_site_daily',
+  {
+    id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    metricDate: date('metric_date').notNull(),
+    country: text('country').notNull().default('*'),
+    clicks: integer('clicks').notNull().default(0),
+    impressions: integer('impressions').notNull().default(0),
+    ctr: doublePrecision('ctr').notNull().default(0),
+    avgPosition: doublePrecision('avg_position').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_gsc_site_daily').on(table.projectId, table.metricDate, table.country),
+    index('idx_gsc_site_daily_project_date').on(table.projectId, table.metricDate),
+    index('idx_gsc_site_daily_org_id').on(table.organizationId),
+  ]
+);
+
+/** Search Console totals per day for the 'query' and 'page' dimensions on their own. */
+export const gscDimensionDaily = pgTable(
+  'gsc_dimension_daily',
+  {
+    id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    metricDate: date('metric_date').notNull(),
+    dimension: text('dimension').notNull(),
+    dimensionValue: text('dimension_value').notNull(),
+    clicks: integer('clicks').notNull().default(0),
+    impressions: integer('impressions').notNull().default(0),
+    ctr: doublePrecision('ctr').notNull().default(0),
+    avgPosition: doublePrecision('avg_position').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_gsc_dimension_daily').on(table.projectId, table.dimension, table.metricDate, table.dimensionValue),
+    index('idx_gsc_dimension_daily_lookup').on(table.projectId, table.dimension, table.metricDate),
+    index('idx_gsc_dimension_daily_org_id').on(table.organizationId),
   ]
 );
 
@@ -1461,4 +1511,63 @@ export const cmsPublishLog = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('idx_cms_publish_log_project').on(table.projectId, table.createdAt)]
+);
+
+/** Local map-grid rank scans (Serper Maps). See drizzle/0020. */
+export const localGridScans = pgTable(
+  'local_grid_scans',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    keyword: text('keyword').notNull(),
+    businessName: text('business_name').notNull(),
+    businessCid: text('business_cid'),
+    centerLat: doublePrecision('center_lat').notNull(),
+    centerLng: doublePrecision('center_lng').notNull(),
+    gridSize: smallint('grid_size').notNull(),
+    spacingKm: numeric('spacing_km', { precision: 5, scale: 2 }).notNull(),
+    pointsJson: jsonb('points_json').notNull().default([]),
+    competitorsJson: jsonb('competitors_json').notNull().default([]),
+    avgRank: numeric('avg_rank', { precision: 4, scale: 1 }),
+    foundPoints: smallint('found_points').notNull().default(0),
+    top3Points: smallint('top3_points').notNull().default(0),
+    costMicroUsd: bigint('cost_micro_usd', { mode: 'number' }).notNull().default(0),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_local_grid_scans_project').on(table.projectId, table.createdAt)]
+);
+
+/** Full-site Lighthouse results, one row per page per scan batch. See drizzle/0021. */
+export const lighthousePageScans = pgTable(
+  'lighthouse_page_scans',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id').notNull(),
+    url: text('url').notNull(),
+    formFactor: text('form_factor').notNull().default('mobile'),
+    status: text('status').notNull().default('ok'),
+    errorMessage: text('error_message'),
+    performance: smallint('performance'),
+    accessibility: smallint('accessibility'),
+    bestPractices: smallint('best_practices'),
+    seo: smallint('seo'),
+    lcpMs: integer('lcp_ms'),
+    cls: numeric('cls', { precision: 6, scale: 3 }),
+    tbtMs: integer('tbt_ms'),
+    opportunitiesJson: jsonb('opportunities_json').notNull().default([]),
+    scannedAt: timestamp('scanned_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_lighthouse_scans_project').on(table.projectId, table.scannedAt)]
 );

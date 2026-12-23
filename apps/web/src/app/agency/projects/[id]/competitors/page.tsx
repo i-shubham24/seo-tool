@@ -5,6 +5,7 @@ import {
   globalCompetitorGapCache,
   gscDailyMetrics,
   keywordClusters,
+  localGridScans,
   projectCompetitors,
   projects,
   vOrgMonthlyApiSpend,
@@ -16,6 +17,9 @@ import {
 import { AuthError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 import { CompetitorLabClient } from '@/components/competitors/CompetitorLabClient';
+import { maxActiveCompetitors } from '@/lib/limits';
+import { loadRankTracking } from '@/lib/rank-tracking';
+import type { LocalGridScanView } from '@/components/competitors/LocalGridPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -159,12 +163,32 @@ export default async function AgencyCompetitorLabPage({
     };
   }
 
+  const rankTracking = await loadRankTracking(ctx, parsed.data);
+  const gridScans = await withTenantContext(
+    { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
+    (tx) =>
+      tx
+        .select()
+        .from(localGridScans)
+        .where(eq(localGridScans.projectId, parsed.data))
+        .orderBy(desc(localGridScans.createdAt))
+        .limit(20)
+  );
+
   return (
     <CompetitorLabClient
       user={{ name: ctx.user.name, email: ctx.user.email, role: ctx.role }}
       organization={ctx.organization}
       project={state.project}
       competitors={state.competitors}
+      maxCompetitors={maxActiveCompetitors()}
+      rankTracking={rankTracking}
+      gridScans={gridScans.map((g) => ({
+        ...g,
+        pointsJson: g.pointsJson as LocalGridScanView['pointsJson'],
+        competitorsJson: g.competitorsJson as LocalGridScanView['competitorsJson'],
+        createdAt: g.createdAt.toISOString(),
+      }))}
       cachedStatuses={cachedStatuses}
       budget={
         state.spend ?? {

@@ -8,6 +8,7 @@ import {
   geoPromptRuns,
   globalDomainCache,
   gscDailyMetrics,
+  gscSiteDaily,
   projectAnnotations,
   projectCompetitors,
   projectIntegrations,
@@ -17,13 +18,8 @@ import {
 } from '@seo/db/schema';
 import { domainCacheHash } from '@seo/providers';
 import { AuthError, type SessionContext } from './rbac';
+import { latestGa4Date, latestGscDate, rangeEnding } from './google-windows';
 import { isAgencyRole } from './auth-permissions';
-
-function isoDaysAgo(days: number): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
-}
 
 export interface ProjectOverviewData {
   project: {
@@ -137,14 +133,18 @@ export async function loadProjectOverview(
   ctx: SessionContext,
   projectId: string
 ): Promise<ProjectOverviewData> {
-  const recentStart = isoDaysAgo(30);
-  const recentEnd = isoDaysAgo(3);
-  const prevStart = isoDaysAgo(58);
-  const prevEnd = isoDaysAgo(31);
-
   return withTenantContext(
     { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
     async (tx) => {
+      // Same windows as the Google screens (see google-windows.ts).
+      const latestGsc = await latestGscDate(tx, projectId);
+      const recent = rangeEnding(latestGsc, 28);
+      const previous = rangeEnding(latestGsc, 28, 1);
+      const recentStart = recent.start;
+      const recentEnd = recent.end;
+      const prevStart = previous.start;
+      const prevEnd = previous.end;
+      const ga4Range = rangeEnding(await latestGa4Date(tx, projectId), 28);
       const [project] = await tx
         .select({
           id: projects.id,
@@ -180,8 +180,27 @@ export async function loadProjectOverview(
         )
         .orderBy(asc(projectCompetitors.normalizedDomain));
 
-      // GSC 56-day daily aggregation
-      const dailyRows = await tx
+      // GSC 56-day daily aggregation. Prefer property totals (they include the
+      // anonymised queries Google strips from the query/page breakdown).
+      const siteDailyRows = await tx
+        .select({
+          metricDate: gscSiteDaily.metricDate,
+          clicks: gscSiteDaily.clicks,
+          impressions: gscSiteDaily.impressions,
+          weightedPos: sql<number>`(${gscSiteDaily.avgPosition} * ${gscSiteDaily.impressions})::float8`,
+        })
+        .from(gscSiteDaily)
+        .where(
+          and(
+            eq(gscSiteDaily.projectId, projectId),
+            eq(gscSiteDaily.country, '*'),
+            gte(gscSiteDaily.metricDate, prevStart),
+            lte(gscSiteDaily.metricDate, recentEnd)
+          )
+        )
+        .orderBy(asc(gscSiteDaily.metricDate));
+
+      const queryDailyRows = siteDailyRows.length > 0 ? [] : await tx
         .select({
           metricDate: gscDailyMetrics.metricDate,
           clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
@@ -198,6 +217,7 @@ export async function loadProjectOverview(
         )
         .groupBy(gscDailyMetrics.metricDate)
         .orderBy(asc(gscDailyMetrics.metricDate));
+      const dailyRows = siteDailyRows.length > 0 ? siteDailyRows : queryDailyRows;
 
       let clicks28d = 0;
       let prevClicks28d = 0;
@@ -253,7 +273,8 @@ export async function loadProjectOverview(
         .where(
           and(
             eq(ga4DailyMetrics.projectId, projectId),
-            gte(ga4DailyMetrics.metricDate, isoDaysAgo(28))
+            gte(ga4DailyMetrics.metricDate, ga4Range.start),
+            lte(ga4DailyMetrics.metricDate, ga4Range.end)
           )
         );
 

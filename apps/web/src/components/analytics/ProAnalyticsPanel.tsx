@@ -131,12 +131,14 @@ export function ProAnalyticsPanel({
           <div className="text-2xl font-semibold text-[#111827] tabular-nums">
             {data.revenue.avgConversionValueCents > 0
               ? `${data.revenue.currency} ${data.revenue.estimatedPipelineValue.toLocaleString()}`
-              : 'Set Lead Value'}
+              : mode === 'agency'
+                ? 'Set a value per lead'
+                : 'Not configured'}
           </div>
           <p className="text-xs text-[#6B7280]">
             {data.revenue.conversions28d > 0
               ? `${data.revenue.conversions28d} GA4 organic conversions tracked`
-              : `${data.revenue.clicks28d.toLocaleString()} clicks × 2.5% lead est.`}
+              : `${data.revenue.clicks28d.toLocaleString()} organic clicks, assuming 2.5% become leads (no GA4 conversions tracked yet).`}
           </p>
 
           {mode === 'agency' && (

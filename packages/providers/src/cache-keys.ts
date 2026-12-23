@@ -40,15 +40,20 @@ export function serpHash(
   country = 'US',
   language = 'en',
   device: 'desktop' | 'mobile' = 'desktop',
-  depth = 20
+  depth = 20,
+  /** City-level location; omitted from the key when unset so country-level hashes stay stable. */
+  locationName?: string | null
 ): string {
-  return sha256Hex([
+  const parts: Array<string | number> = [
     normalizeKeyword(query),
     country.toUpperCase(),
     language.toLowerCase(),
     device,
     depth,
-  ]);
+  ];
+  const loc = locationName?.trim().toLowerCase();
+  if (loc) parts.push(`loc=${loc}`);
+  return sha256Hex(parts);
 }
 
 export function pageScrapeHash(rawUrl: string): string {

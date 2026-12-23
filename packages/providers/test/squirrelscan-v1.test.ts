@@ -27,4 +27,12 @@ describe('SquirrelScan real CLI report (schema 1.x)', () => {
     expect(n.hasLlmsTxt).toBe(true);
     expect(n.skippedRulesCount).toBe(1);
   });
+
+  it('stores per-page diagnostic evidence from the crawler items', () => {
+    const sri = n.issues.find((i) => i.ruleId === 'security/sri#sri' && i.url === 'https://www.example-shop.com.au/');
+    expect(sri?.metadata).toMatchObject({ perPageCount: 1 });
+    expect((sri?.metadata as { evidence: Array<{ id?: string }> }).evidence[0]!.id).toContain('fonts.googleapis.com');
+    const thin = n.issues.find((i) => i.ruleId === 'content/word-count#word-count');
+    expect((thin?.metadata as { evidence: Array<{ label: string }> }).evidence[0]!.label).toMatch(/Thin content: \d+ words/);
+  });
 });

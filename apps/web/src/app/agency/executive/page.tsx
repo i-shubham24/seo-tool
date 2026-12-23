@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import { and, asc, desc, eq, gte, sql } from 'drizzle-orm';
 import { getAdminDb } from '@seo/db';
 import {
+  globalDomainCache,
+  gscSiteDaily,
   agencyIntegrations,
   auditRuns,
   apiUsageLedger,
@@ -73,7 +75,7 @@ export default async function ExecutiveRollupPage() {
       ? projectRows.filter((p) => orgNameMap.has(p.organizationId))
       : projectRows.filter((p) => p.organizationId === ctx.orgId);
 
-  const gscTotals = await db
+  const gscQueryTotals = await db
     .select({
       projectId: gscDailyMetrics.projectId,
       clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
@@ -82,6 +84,26 @@ export default async function ExecutiveRollupPage() {
     .from(gscDailyMetrics)
     .where(gte(gscDailyMetrics.metricDate, start28))
     .groupBy(gscDailyMetrics.projectId);
+  // Property totals include anonymised queries; prefer them where synced.
+  const gscSiteTotals = await db
+    .select({
+      projectId: gscSiteDaily.projectId,
+      clicks: sql<number>`COALESCE(SUM(${gscSiteDaily.clicks}), 0)::int`,
+      impressions: sql<number>`COALESCE(SUM(${gscSiteDaily.impressions}), 0)::int`,
+    })
+    .from(gscSiteDaily)
+    .where(and(eq(gscSiteDaily.country, '*'), gte(gscSiteDaily.metricDate, start28)))
+    .groupBy(gscSiteDaily.projectId);
+  const siteTotalIds = new Set(gscSiteTotals.map((r) => r.projectId));
+  const gscTotals = [...gscSiteTotals, ...gscQueryTotals.filter((r) => !siteTotalIds.has(r.projectId))];
+
+  const [oprLatest] = await db
+    .select({ last: sql<Date | null>`MAX(${globalDomainCache.fetchedAt})` })
+    .from(globalDomainCache)
+    .where(eq(globalDomainCache.provider, 'openpagerank'));
+  const oprLastAt = oprLatest?.last ? new Date(oprLatest.last) : null;
+  // The nightly sync refreshes authority every run, so >2 days without a write means calls are failing.
+  const oprStale = !oprLastAt || Date.now() - oprLastAt.getTime() > 2 * 86_400_000;
 
   const ga4Totals = await db
     .select({
@@ -186,10 +208,12 @@ export default async function ExecutiveRollupPage() {
     {
       name: 'OpenPageRank',
       tier: 'Free',
-      configured: Boolean(process.env.OPENPAGERANK_API_KEY?.trim()),
-      detail: process.env.OPENPAGERANK_API_KEY?.trim()
-        ? 'Domain authority bulk API key configured'
-        : 'Add OPENPAGERANK_API_KEY in .env',
+      configured: Boolean(process.env.OPENPAGERANK_API_KEY?.trim()) && !oprStale,
+      detail: !process.env.OPENPAGERANK_API_KEY?.trim()
+        ? 'Add OPENPAGERANK_API_KEY in .env'
+        : oprStale
+          ? `Key set, but no successful lookup since ${oprLastAt ? oprLastAt.toISOString().slice(0, 10) : 'setup'}. Whitelist this server's IP in your OpenPageRank account.`
+          : `Domain authority refreshed ${oprLastAt!.toISOString().slice(0, 10)}`,
     },
     {
       name: 'PageSpeed & CrUX Field CWV',

@@ -468,7 +468,9 @@ export function ProjectOverviewClient({
             <span className="text-xl font-semibold">
               {clientOpr !== null ? clientOpr.toFixed(2) : '—'}
             </span>
-            <span className="text-[11px] text-[#6B7280]">/ 10</span>
+            <span className="text-[11px] text-[#6B7280]">
+              {clientOpr === 0 ? '/ 10 · not ranked yet' : '/ 10'}
+            </span>
           </div>
         </div>
       </div>
@@ -1135,7 +1137,7 @@ export function ProjectOverviewClient({
                   <span className="font-semibold text-[#111827]">
                     {data.geoVisibility.totalChecks > 0
                       ? `${data.geoVisibility.shareOfVoicePct}% SoV (${data.geoVisibility.totalChecks} checks)`
-                      : 'Pending Setup'}
+                      : 'No AI prompts tracked yet'}
                   </span>
                 </div>
             </div>
@@ -1186,9 +1188,11 @@ export function ProjectOverviewClient({
               <div className="flex items-center gap-2 text-xs text-[#6B7280]">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {mode === 'agency'
-                    ? 'Connect Bing Webmaster to view top referring domains.'
-                    : 'Referring domain summary will appear after the next sync.'}
+                  {data.bingBacklinks.snapshotDate
+                    ? `Bing Webmaster reports no referring domains yet (checked ${data.bingBacklinks.snapshotDate}).`
+                    : mode === 'agency'
+                      ? 'Connect Bing Webmaster to view top referring domains.'
+                      : 'Referring domain summary will appear after the next sync.'}
                 </span>
               </div>
             )}

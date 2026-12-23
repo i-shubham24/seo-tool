@@ -6,6 +6,7 @@ import {
   clientReports,
   ga4DailyMetrics,
   gscDailyMetrics,
+  gscSiteDaily,
   organization,
   projectAnnotations,
   projects,
@@ -95,7 +96,7 @@ export default async function SharedSnapshotPage({
   const recentStart = isoDaysAgo(30);
   const recentEnd = isoDaysAgo(3);
 
-  const [gscAgg] = await db
+  const [gscAggQuery] = await db
     .select({
       clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
       impressions: sql<number>`COALESCE(SUM(${gscDailyMetrics.impressions}), 0)::int`,
@@ -109,6 +110,25 @@ export default async function SharedSnapshotPage({
         lte(gscDailyMetrics.metricDate, recentEnd)
       )
     );
+
+  const [gscAggSite] = await db
+    .select({
+      rows: sql<number>`COUNT(*)::int`,
+      clicks: sql<number>`COALESCE(SUM(${gscSiteDaily.clicks}), 0)::int`,
+      impressions: sql<number>`COALESCE(SUM(${gscSiteDaily.impressions}), 0)::int`,
+      weightedPos: sql<number>`COALESCE(SUM(${gscSiteDaily.avgPosition} * ${gscSiteDaily.impressions}), 0)::float8`,
+    })
+    .from(gscSiteDaily)
+    .where(
+      and(
+        eq(gscSiteDaily.projectId, project.id),
+        eq(gscSiteDaily.country, '*'),
+        gte(gscSiteDaily.metricDate, recentStart),
+        lte(gscSiteDaily.metricDate, recentEnd)
+      )
+    );
+  // Property totals include anonymised queries; fall back to the query-level sum.
+  const gscAgg = gscAggSite && gscAggSite.rows > 0 ? gscAggSite : gscAggQuery;
 
   const [ga4Agg] = await db
     .select({

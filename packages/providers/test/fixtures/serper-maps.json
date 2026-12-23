@@ -1,0 +1,71 @@
+{
+  "ll": "@-37.8136,144.9631,13z",
+  "places": [
+    {
+      "position": 1,
+      "title": "Example Truck Parts 1",
+      "address": "1 Example St, Melbourne VIC 3000, Australia",
+      "latitude": -37.81,
+      "longitude": 144.96,
+      "rating": 4.5,
+      "ratingCount": 10,
+      "type": "Truck parts supplier",
+      "website": "https://example1.com.au/",
+      "cid": "1000",
+      "placeId": "place0"
+    },
+    {
+      "position": 2,
+      "title": "Acme Dental",
+      "address": "1 Example St, Melbourne VIC 3000, Australia",
+      "latitude": -37.800000000000004,
+      "longitude": 144.97,
+      "rating": 4.5,
+      "ratingCount": 11,
+      "type": "Truck parts supplier",
+      "website": "https://acmedental.example.com/",
+      "cid": "2001",
+      "placeId": "place1"
+    },
+    {
+      "position": 3,
+      "title": "Example Truck Parts 3",
+      "address": "1 Example St, Melbourne VIC 3000, Australia",
+      "latitude": -37.79,
+      "longitude": 144.98000000000002,
+      "rating": 4.5,
+      "ratingCount": 12,
+      "type": "Truck parts supplier",
+      "website": "https://example3.com.au/",
+      "cid": "1002",
+      "placeId": "place2"
+    },
+    {
+      "position": 4,
+      "title": "Example Truck Parts 4",
+      "address": "1 Example St, Melbourne VIC 3000, Australia",
+      "latitude": -37.78,
+      "longitude": 144.99,
+      "rating": 4.5,
+      "ratingCount": 13,
+      "type": "Truck parts supplier",
+      "website": "https://example4.com.au/",
+      "cid": "1003",
+      "placeId": "place3"
+    },
+    {
+      "position": 5,
+      "title": "Example Truck Parts 5",
+      "address": "1 Example St, Melbourne VIC 3000, Australia",
+      "latitude": -37.77,
+      "longitude": 145.0,
+      "rating": 4.5,
+      "ratingCount": 14,
+      "type": "Truck parts supplier",
+      "website": "https://example5.com.au/",
+      "cid": "1004",
+      "placeId": "place4"
+    }
+  ],
+  "credits": 3
+}

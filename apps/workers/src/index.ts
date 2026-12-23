@@ -1,3 +1,4 @@
+import { processLighthouseJob, type LighthouseJob } from './workers/lighthouse-worker.js';
 import { config } from 'dotenv';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,10 +59,13 @@ async function registerCronSchedules() {
     }
   );
 
-  // Weekly Monday 04:00 UTC priority SERP check (OpenSERP -> DataForSEO Standard Queue)
+  // Daily 04:00 UTC rank check. Each keyword's own frequency (daily / weekly /
+  // biweekly / monthly) decides whether it is due, so weekly keywords stay weekly.
+  // Chain: cache -> OpenSERP (free) -> Serper -> DataForSEO Standard Queue, budget-gated.
+  await serpQueue.removeJobScheduler('weekly-serp-check').catch(() => undefined);
   await serpQueue.upsertJobScheduler(
-    'weekly-serp-check',
-    { pattern: '0 4 * * 1', tz: 'UTC' },
+    'daily-serp-check',
+    { pattern: '0 4 * * *', tz: 'UTC' },
     {
       name: 'check-serp-batch',
       data: { type: 'check-serp-batch' },
@@ -124,10 +128,15 @@ async function main() {
     });
   });
 
-  const crawlWorker = new Worker<CrawlJobPayload>(
+  const crawlWorker = new Worker<CrawlJobPayload | LighthouseJob>(
     QUEUE_NAMES.CRAWL,
     async (job) => {
       log('info', 'Processing crawl job', { jobId: job.id, data: job.data });
+      if (job.name === 'lighthouse-site-scan') {
+        const lh = await processLighthouseJob(job.data);
+        log('info', 'Completed Lighthouse scan', { jobId: job.id, result: lh });
+        return lh;
+      }
       const result = await processCrawlJob(job.data);
       log('info', 'Completed crawl job', { jobId: job.id, result });
       return result;

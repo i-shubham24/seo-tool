@@ -26,14 +26,22 @@ export async function GET(
       topQueries: dbData.topQueries,
       topPages: dbData.topPages,
       channels: [],
-      countries: [
-        {
-          country: dbData.project.targetCountry,
-          code: dbData.project.targetCountry,
-          clicks: totalClicks,
-          impressions: totalImpr,
-        },
-      ],
+      countries:
+        dbData.countries.length > 0
+          ? dbData.countries.map((c) => ({
+              country: c.code,
+              code: c.code,
+              clicks: c.clicks,
+              impressions: c.impressions,
+            }))
+          : [
+              {
+                country: dbData.project.targetCountry,
+                code: dbData.project.targetCountry,
+                clicks: totalClicks,
+                impressions: totalImpr,
+              },
+            ],
       devices: [],
       liveSourceNote: 'Search Console clicks by country, last 28 days.',
     });

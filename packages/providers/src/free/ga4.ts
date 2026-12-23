@@ -83,7 +83,7 @@ export async function fetchGa4OrganicMetrics(params: {
       metrics: [
         { name: 'sessions' },
         { name: 'engagedSessions' },
-        { name: 'conversions' },
+        { name: 'keyEvents' },
         { name: 'averageSessionDuration' },
       ],
       dimensionFilter: {
@@ -173,7 +173,7 @@ export async function fetchGa4Breakdowns(params: {
       body: JSON.stringify({
         dateRanges: [{ startDate: params.startDate, endDate: params.endDate }],
         dimensions: [{ name: dim }],
-        metrics: [{ name: 'sessions' }, { name: 'conversions' }],
+        metrics: [{ name: 'sessions' }, { name: 'keyEvents' }],
         limit,
       }),
     });

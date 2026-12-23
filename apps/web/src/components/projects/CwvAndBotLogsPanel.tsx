@@ -276,14 +276,6 @@ export function CwvAndBotLogsPanel({
                 <Upload className="w-3.5 h-3.5" />
                 <span>Analyze Pasted Logs</span>
               </button>
-              <button
-                type="button"
-                disabled={analyzingLogs}
-                onClick={() => void handleAnalyzeLogs(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E6E8EC] bg-white text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] cursor-pointer"
-              >
-                <span>Load Sample Log</span>
-              </button>
             </div>
           </div>
         )}
