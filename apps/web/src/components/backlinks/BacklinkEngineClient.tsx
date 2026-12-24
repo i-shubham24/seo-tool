@@ -243,7 +243,7 @@ export function BacklinkEngineClient({
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
@@ -391,7 +391,7 @@ export function BacklinkEngineClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
               <div className="flex items-center gap-2">
-                <Link2 className="w-4 h-4 text-[#E85D3F]" />
+                <Link2 className="w-4 h-4 text-[#4361EE]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
                   Broken-link prospects
                 </h2>
@@ -475,7 +475,7 @@ export function BacklinkEngineClient({
         <div className="xl:col-span-5 bg-white border border-[#E6E8EC] rounded-2xl p-5">
           <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
             <div className="flex items-center gap-2">
-              <Mail className="w-4 h-4 text-[#E85D3F]" />
+              <Mail className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">
                 Outreach pipeline ({prospects.length})
               </h2>

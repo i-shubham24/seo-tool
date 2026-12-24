@@ -199,7 +199,7 @@ export function AgencyIntegrationsClient({
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
@@ -259,7 +259,7 @@ export function AgencyIntegrationsClient({
                   href={`/api/agency/integrations/google/agency-connect?label=${encodeURIComponent(
                     oauthLabel
                   )}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E85D3F] text-white text-xs font-medium"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4361EE] text-white text-xs font-medium"
                 >
                   <span>Connect Google OAuth</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -529,7 +529,7 @@ export function AgencyIntegrationsClient({
                 <button
                   type="submit"
                   disabled={saSubmitting}
-                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer disabled:opacity-60"
+                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#4361EE] text-white cursor-pointer disabled:opacity-60"
                 >
                   {saSubmitting ? 'Verifying & Encrypting...' : 'Verify & Save'}
                 </button>

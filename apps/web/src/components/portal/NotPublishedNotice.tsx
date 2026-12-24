@@ -21,7 +21,7 @@ export function NotPublishedNotice({
       mode="portal"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor={organization.primaryColor || '#E85D3F'}
+      primaryColor={organization.primaryColor || '#4361EE'}
       user={user}
       activeOrgId={organization.id}
       defaultProjectId={projectId}

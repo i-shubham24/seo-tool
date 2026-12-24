@@ -116,7 +116,7 @@ export function CompetitorWatchlistPanel({ projectId }: { projectId: string }) {
     <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
       <div className="border-b border-[#E6E8EC] pb-3">
         <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-          <Eye className="w-4 h-4 text-[#E85D3F]" />
+          <Eye className="w-4 h-4 text-[#4361EE]" />
           Competitor watchlist
         </h2>
         <p className="text-xs text-[#6B7280] mt-0.5">

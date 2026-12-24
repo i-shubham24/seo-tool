@@ -158,7 +158,7 @@ export function ContentGraderAndLinksPanel({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
         <div className="border-b border-[#E6E8EC] pb-3">
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-            <FileSearch className="w-4 h-4 text-[#E85D3F]" />
+            <FileSearch className="w-4 h-4 text-[#4361EE]" />
             On-Page Content Grader &amp; E-E-A-T Scorer
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
@@ -196,7 +196,7 @@ export function ContentGraderAndLinksPanel({
         {comparedNote && <p className="text-[11px] text-[#6B7280]">{comparedNote}</p>}
 
         {latest && (
-          <div className="grid lg:grid-cols-3 gap-4 pt-2">
+          <div className="grid grid-cols-1 [&>*]:min-w-0 lg:grid-cols-3 gap-4 pt-2">
             <div className="p-4 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-[#6B7280]">Content Score</span>
@@ -316,7 +316,7 @@ export function ContentGraderAndLinksPanel({
                     <td className="py-2.5 pr-3 text-[#111827] max-w-[200px] truncate">
                       {l.sourceUrl}
                     </td>
-                    <td className="py-2.5 pr-3 font-medium text-[#E85D3F]">
+                    <td className="py-2.5 pr-3 font-medium text-[#4361EE]">
                       {l.anchorText}
                     </td>
                     <td className="py-2.5 pr-3 text-[#374151] max-w-[200px] truncate">

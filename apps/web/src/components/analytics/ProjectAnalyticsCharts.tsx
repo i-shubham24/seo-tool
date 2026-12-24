@@ -19,7 +19,7 @@ import {
 } from 'recharts';
 import { WorldTrafficMap, type GeoMarkerDatum } from './WorldTrafficMap';
 
-const CHART_COLORS = ['#E85D3F', '#4F7CAC', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
+const CHART_COLORS = ['#4361EE', '#4F7CAC', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
 
 interface TopPageRow {
   page: string;
@@ -238,7 +238,7 @@ export function ProjectAnalyticsCharts({
       </div>
 
       {/* 2. World Traffic Map + Channel & Device Donuts */}
-      <div className="grid xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 [&>*]:min-w-0 xl:grid-cols-3 gap-4">
         <div className="xl:col-span-2">
           <WorldTrafficMap
             data={countriesFallback}
@@ -318,7 +318,7 @@ export function ProjectAnalyticsCharts({
       </div>
 
       {/* 3. Top queries, top pages and authority benchmark */}
-      <div className="grid lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 [&>*]:min-w-0 lg:grid-cols-3 gap-4">
         <RankedList
           title="Top queries"
           caption="Last 28 days · by impressions"

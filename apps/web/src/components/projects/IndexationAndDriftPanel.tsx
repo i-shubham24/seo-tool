@@ -136,7 +136,7 @@ export function IndexationAndDriftPanel({
   }
 
   return (
-    <div className="mt-5 grid lg:grid-cols-2 gap-4">
+    <div className="mt-5 grid grid-cols-1 [&>*]:min-w-0 lg:grid-cols-2 gap-4">
       {/* 1. GSC URL Inspection / Indexation Monitor */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
         <div className="border-b border-[#E6E8EC] pb-3">
@@ -167,7 +167,7 @@ export function IndexationAndDriftPanel({
             value={inspectUrl}
             onChange={(e) => setInspectUrl(e.target.value)}
             placeholder={defaultUrl}
-            className="flex-1 px-3 py-2 text-xs border border-[#E6E8EC] rounded-xl bg-[#F9FAFB]"
+            className="flex-1 min-w-0 px-3 py-2 text-xs border border-[#E6E8EC] rounded-xl bg-[#F9FAFB]"
           />
           <button
             type="submit"
@@ -216,7 +216,7 @@ export function IndexationAndDriftPanel({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
         <div className="border-b border-[#E6E8EC] pb-3">
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-            <ShieldAlert className="w-4 h-4 text-[#E85D3F]" />
+            <ShieldAlert className="w-4 h-4 text-[#4361EE]" />
             SEO drift guard
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
@@ -237,7 +237,7 @@ export function IndexationAndDriftPanel({
             value={driftUrl}
             onChange={(e) => setDriftUrl(e.target.value)}
             placeholder={defaultUrl}
-            className="flex-1 px-3 py-2 text-xs border border-[#E6E8EC] rounded-xl bg-[#F9FAFB]"
+            className="flex-1 min-w-0 px-3 py-2 text-xs border border-[#E6E8EC] rounded-xl bg-[#F9FAFB]"
           />
           <button
             type="submit"

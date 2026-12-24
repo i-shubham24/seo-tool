@@ -116,7 +116,7 @@ export function ProAnalyticsPanel({
         </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 [&>*]:min-w-0 lg:grid-cols-3 gap-4">
         {/* 1. Revenue Pipeline Attribution */}
         <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -212,7 +212,7 @@ export function ProAnalyticsPanel({
         <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-[#E85D3F]" />
+              <Layers className="w-4 h-4 text-[#4361EE]" />
               <span>SERP Features &amp; Snippets</span>
             </h3>
             <span className="text-[11px] text-[#6B7280] tabular-nums">
@@ -227,12 +227,12 @@ export function ProAnalyticsPanel({
                 value={serpQuery}
                 onChange={(e) => setSerpQuery(e.target.value)}
                 placeholder="Check query features..."
-                className="flex-1 px-2.5 py-1.5 text-xs border border-[#E6E8EC] rounded-lg bg-[#F9FAFB]"
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-[#E6E8EC] rounded-lg bg-[#F9FAFB]"
               />
               <button
                 type="submit"
                 disabled={checkingSerp}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
+                className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] text-xs font-medium cursor-pointer disabled:opacity-60"
               >
                 <Search className="w-3 h-3" />
                 {checkingSerp ? '...' : 'Scan'}
@@ -310,7 +310,7 @@ export function ProAnalyticsPanel({
           <h3 className="text-xs font-semibold text-[#111827] mb-2">
             Cannibalization Consolidation Cohorts
           </h3>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+          <div className="grid grid-cols-1 [&>*]:min-w-0 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
             {data.cannibalizationCohorts.map((c) => (
               <div
                 key={c.id}

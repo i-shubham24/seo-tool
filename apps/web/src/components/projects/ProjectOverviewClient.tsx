@@ -17,6 +17,7 @@ import { PublishToClientButton } from '@/components/projects/PublishToClientButt
 import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { InsightsFeed } from '@/components/insights/InsightsFeed';
 import { AppShell } from '@/components/shell/AppShell';
+import { OverviewHero } from '@/components/projects/OverviewHero';
 import { Select } from '@/components/ui/Select';
 import { WeeklyRoadmapPanel } from '@/components/portal/WeeklyRoadmapPanel';
 import { ChartAnnotationsPanel } from '@/components/projects/ChartAnnotationsPanel';
@@ -36,34 +37,6 @@ interface ProjectOverviewClientProps {
     primaryColor: string;
   };
   data: ProjectOverviewData;
-}
-
-function DeltaBadge({
-  value,
-  invert = false,
-}: {
-  value: number | null;
-  invert?: boolean;
-}) {
-  if (value === null) {
-    return (
-      <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#6B7280]">
-        —
-      </span>
-    );
-  }
-  const good = invert ? value <= 0 : value >= 0;
-  return (
-    <span
-      className={`text-[11px] px-1.5 py-0.5 rounded-full tabular-nums ${
-        good
-          ? 'bg-[#ECFDF5] text-[#059669]'
-          : 'bg-[#FFF4ED] text-[#C2410C]'
-      }`}
-    >
-      {value > 0 ? `+${value}%` : `${value}%`}
-    </span>
-  );
 }
 
 export function ProjectOverviewClient({
@@ -87,7 +60,7 @@ export function ProjectOverviewClient({
   const accent =
     mode === 'portal' && organization.primaryColor && !isVeryDarkBrand
       ? organization.primaryColor
-      : '#E85D3F';
+      : '#4361EE';
 
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'cannibalization' | 'decay' | 'integrations'>(
@@ -380,6 +353,9 @@ export function ProjectOverviewClient({
         </div>
       )}
 
+      {/* Hero: score rings + KPI tiles (docs/16 §4) */}
+      <OverviewHero data={data} mode={mode} />
+
       <InsightsFeed
         endpoint={`/api/${mode}/projects/${data.project.id}/insights`}
         mode={mode}
@@ -392,92 +368,6 @@ export function ProjectOverviewClient({
       />
 
       <WeeklyRoadmapPanel projectId={data.project.id} mode={mode} />
-
-      {/* 6-Metric Top KPI Strip */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div>
-          <div className="text-[11px] text-[#6B7280] font-medium">
-            GSC Clicks (28d)
-          </div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-            <span className="text-xl font-semibold">
-              {data.kpis.clicks28d.toLocaleString()}
-            </span>
-            <DeltaBadge value={data.kpis.clicksPctChange} />
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-[#6B7280] font-medium">
-            Impressions (28d)
-          </div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-            <span className="text-xl font-semibold">
-              {data.kpis.impressions28d.toLocaleString()}
-            </span>
-            <DeltaBadge value={data.kpis.impressionsPctChange} />
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-[#6B7280] font-medium">Avg CTR</div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-            <span className="text-xl font-semibold">{data.kpis.avgCtr28d}%</span>
-            <span className="text-[11px] text-[#6B7280]">28d</span>
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-[#6B7280] font-medium">
-            Avg Position
-          </div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-            <span className="text-xl font-semibold">
-              {data.kpis.avgPosition28d || '—'}
-            </span>
-            {data.kpis.avgPosition28d && data.kpis.prevAvgPosition28d ? (
-              <span
-                title={`Previous 28 days: ${data.kpis.prevAvgPosition28d}`}
-                className={`text-[11px] px-1.5 py-0.5 rounded-full tabular-nums ${
-                  Number(data.kpis.avgPosition28d) <= Number(data.kpis.prevAvgPosition28d)
-                    ? 'bg-[#ECFDF5] text-[#059669]'
-                    : 'bg-[#FFF4ED] text-[#C2410C]'
-                }`}
-              >
-                {Number(data.kpis.avgPosition28d) <= Number(data.kpis.prevAvgPosition28d) ? '▲' : '▼'}{' '}
-                {Math.abs(
-                  Number(data.kpis.avgPosition28d) - Number(data.kpis.prevAvgPosition28d)
-                ).toFixed(1)}
-              </span>
-            ) : (
-              <span className="text-[11px] text-[#6B7280]">no prior data</span>
-            )}
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-[#6B7280] font-medium">
-            GA4 Organic
-          </div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-            <span className="text-xl font-semibold">
-              {data.kpis.ga4Sessions28d.toLocaleString()}
-            </span>
-            <span className="text-[11px] text-[#6B7280]">
-              {data.kpis.ga4Conversions28d} conv
-            </span>
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] text-[#6B7280] font-medium">
-            OpenPageRank
-          </div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-            <span className="text-xl font-semibold">
-              {clientOpr !== null ? clientOpr.toFixed(2) : '—'}
-            </span>
-            <span className="text-[11px] text-[#6B7280]">
-              {clientOpr === 0 ? '/ 10 · not ranked yet' : '/ 10'}
-            </span>
-          </div>
-        </div>
-      </div>
 
       {/* Interactive Visual Analytics Suite: Composed Chart, World Traffic Map, Channel/Device Donuts & Bar Charts */}
       <div className="mb-5 space-y-4">
@@ -595,7 +485,7 @@ export function ProjectOverviewClient({
                         key={item.query}
                         className={`rounded-xl border transition-colors ${
                           isOpen
-                            ? 'border-[#E85D3F]/50 bg-[#FFFDFC]'
+                            ? 'border-[#4361EE]/50 bg-[#FFFDFC]'
                             : 'border-[#E6E8EC] bg-white'
                         }`}
                       >
@@ -670,7 +560,7 @@ export function ProjectOverviewClient({
                         key={item.page}
                         className={`rounded-xl border transition-colors ${
                           isOpen
-                            ? 'border-[#E85D3F]/50 bg-[#FFFDFC]'
+                            ? 'border-[#4361EE]/50 bg-[#FFFDFC]'
                             : 'border-[#E6E8EC] bg-white'
                         }`}
                       >
@@ -793,7 +683,7 @@ export function ProjectOverviewClient({
                         Select an agency-wide Google or Bing connection managed in{' '}
                         <Link
                           href="/agency/settings/integrations"
-                          className="text-[#E85D3F] underline"
+                          className="text-[#4361EE] underline"
                         >
                           Shared Integrations
                         </Link>

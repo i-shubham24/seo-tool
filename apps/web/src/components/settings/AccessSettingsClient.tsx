@@ -190,7 +190,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
@@ -225,7 +225,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)] gap-5 items-start">
         <form onSubmit={changeOwnPassword} className={card}>
           <div className="flex items-center gap-2 mb-1">
-            <KeyRound className="w-4 h-4 text-[#E85D3F]" />
+            <KeyRound className="w-4 h-4 text-[#4361EE]" />
             <h2 className="text-sm font-semibold text-[#111827]">Agency admin password</h2>
           </div>
           <p className="text-xs text-[#6B7280] mb-4">
@@ -258,7 +258,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
         <div className="space-y-5 min-w-0">
           <form onSubmit={createLogin} className={card}>
             <div className="flex items-center gap-2 mb-1">
-              <UserPlus className="w-4 h-4 text-[#E85D3F]" />
+              <UserPlus className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">Create a client login</h2>
             </div>
             <p className="text-xs text-[#6B7280] mb-4">

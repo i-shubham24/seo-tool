@@ -176,7 +176,7 @@ export function AuditFixList({
                             href={u}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#374151] hover:text-[#E85D3F] break-all"
+                            className="inline-flex items-center gap-1 text-[#374151] hover:text-[#4361EE] break-all"
                           >
                             {u.replace(/^https?:\/\//, '')}
                             <ExternalLink className="w-3 h-3 shrink-0" />

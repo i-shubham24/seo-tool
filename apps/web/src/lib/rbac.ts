@@ -4,6 +4,7 @@ import { eq, and } from 'drizzle-orm';
 import { ZodError } from 'zod';
 import { getAppDb, withTenantContext, type Database } from '@seo/db';
 import { member, organization, type AppRole } from '@seo/db/schema';
+import { resolveBrandColor } from '@/lib/brand-color';
 import {
   BudgetExceededError,
   ForbiddenRoleError,
@@ -134,7 +135,7 @@ export async function requireSession(req?: Request): Promise<SessionContext> {
       name: org.name,
       slug: org.slug,
       whiteLabelLogoUrl: org.whiteLabelLogoUrl,
-      primaryColor: org.primaryColor,
+      primaryColor: resolveBrandColor(org.primaryColor),
       monthlyApiBudgetCents: org.monthlyApiBudgetCents,
     },
   };

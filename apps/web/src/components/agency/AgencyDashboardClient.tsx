@@ -123,7 +123,7 @@ export function AgencyDashboardClient({
   const [orgName, setOrgName] = useState('');
   const [orgSlug, setOrgSlug] = useState('');
   const [orgBudgetCents, setOrgBudgetCents] = useState('500');
-  const [orgColor, setOrgColor] = useState('#E85D3F');
+  const [orgColor, setOrgColor] = useState('#4361EE');
 
   const [projName, setProjName] = useState('');
   const [projDomain, setProjDomain] = useState('');
@@ -341,7 +341,7 @@ export function AgencyDashboardClient({
       mode="agency"
       brandName={activeOrg.name}
       logoUrl={activeOrg.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       organizations={organizations}
       activeOrgId={activeOrg.id}
@@ -475,7 +475,7 @@ export function AgencyDashboardClient({
                   <button
                     type="button"
                     onClick={() => { setErrorMsg(null); setShowProjectModal(true); }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#E85D3F] text-white hover:bg-[#D64E31] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#4361EE] text-white hover:bg-[#3651D4] cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     New Project
@@ -506,7 +506,7 @@ export function AgencyDashboardClient({
                         key={project.id}
                         className={`rounded-xl border transition-colors ${
                           isExpanded
-                            ? 'border-[#E85D3F]/50 bg-[#FFFDFC]'
+                            ? 'border-[#4361EE]/50 bg-[#FFFDFC]'
                             : 'border-[#E6E8EC] bg-white hover:bg-[#FAFAFB]'
                         }`}
                       >
@@ -519,7 +519,7 @@ export function AgencyDashboardClient({
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             {isExpanded ? (
-                              <ChevronDown className="w-4 h-4 text-[#E85D3F] shrink-0" />
+                              <ChevronDown className="w-4 h-4 text-[#4361EE] shrink-0" />
                             ) : (
                               <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
                             )}
@@ -644,7 +644,7 @@ export function AgencyDashboardClient({
                         value={newCompetitor}
                         onChange={(e) => setNewCompetitor(e.target.value)}
                         placeholder="competitor.com"
-                        className="flex-1 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
+                        className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
                       />
                       <button
                         type="submit"
@@ -731,7 +731,7 @@ export function AgencyDashboardClient({
                         value={newKeyword}
                         onChange={(e) => setNewKeyword(e.target.value)}
                         placeholder="target seo keyword"
-                        className="flex-1 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
+                        className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
                       />
                       <button
                         type="submit"
@@ -845,7 +845,7 @@ export function AgencyDashboardClient({
                     cy="36"
                     r="30"
                     fill="none"
-                    stroke="#E85D3F"
+                    stroke="#4361EE"
                     strokeWidth="6"
                     strokeDasharray="188.5"
                     strokeDashoffset={ringStrokeOffset}
@@ -879,7 +879,7 @@ export function AgencyDashboardClient({
           {/* Cost & RBAC Guardrail Card */}
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-2">
-              <ShieldAlert className="w-4 h-4 text-[#E85D3F]" />
+              <ShieldAlert className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">
                 Access &amp; spend limits
               </h2>
@@ -961,7 +961,7 @@ export function AgencyDashboardClient({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#4361EE] text-white cursor-pointer"
                 >
                   Create Organization
                 </button>
@@ -998,7 +998,7 @@ export function AgencyDashboardClient({
                   value={removeConfirm}
                   onChange={(e) => setRemoveConfirm(e.target.value)}
                   autoComplete="off"
-                  className="w-full px-3 py-2 text-sm bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#E85D3F]"
+                  className="w-full px-3 py-2 text-sm bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#4361EE]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -1099,7 +1099,7 @@ export function AgencyDashboardClient({
                 <button
                   type="submit"
                   disabled={creatingProject}
-                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer disabled:opacity-60"
+                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#4361EE] text-white cursor-pointer disabled:opacity-60"
                 >
                   {creatingProject ? 'Creating…' : 'Create Project'}
                 </button>

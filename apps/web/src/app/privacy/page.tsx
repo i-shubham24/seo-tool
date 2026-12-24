@@ -131,7 +131,7 @@ export default function PrivacyPolicyPage() {
                 href="https://developers.google.com/terms/api-services-user-data-policy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#E85D3F] underline"
+                className="text-[#4361EE] underline"
               >
                 Google API Services User Data Policy
               </a>
@@ -293,7 +293,7 @@ export default function PrivacyPolicyPage() {
                 href="https://developers.google.com/terms/api-services-user-data-policy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#E85D3F] underline"
+                className="text-[#4361EE] underline"
               >
                 Google API Services User Data Policy
               </a>
@@ -431,7 +431,7 @@ export default function PrivacyPolicyPage() {
                   href="https://myaccount.google.com/permissions"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#E85D3F] underline"
+                  className="text-[#4361EE] underline"
                 >
                   Google Account Permissions page
                 </a>

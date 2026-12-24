@@ -178,7 +178,7 @@ function AiReviewSection({ state }: { state: AiReviewState }) {
   return (
     <div className="mt-4 rounded-xl border border-[#E6E8EC] bg-[#F9FAFB] p-3">
       <div className="flex items-center gap-1.5 text-xs font-semibold text-[#111827]">
-        <Sparkles className="w-3.5 h-3.5 text-[#E85D3F]" /> AI review
+        <Sparkles className="w-3.5 h-3.5 text-[#4361EE]" /> AI review
         <span className="font-normal text-[11px] text-[#9CA3AF]">
           {state.cached ? '· reused, page unchanged' : typeof state.costMicroUsd === 'number' ? `· $${(state.costMicroUsd / 1_000_000).toFixed(4)}` : ''}
         </span>
@@ -399,7 +399,7 @@ export function PageInspectorPanel({ projectId, mode = 'agency' }: { projectId: 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-xl">
             <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-2">
-              <ScanSearch className="w-4 h-4 text-[#E85D3F]" /> Page check
+              <ScanSearch className="w-4 h-4 text-[#4361EE]" /> Page check
             </h3>
             <p className="text-xs text-[#6B7280] mt-1">
               {isPortal
@@ -420,8 +420,8 @@ export function PageInspectorPanel({ projectId, mode = 'agency' }: { projectId: 
               ariaLabel="How many pages to check"
             />
             <label className="inline-flex items-center gap-1.5 text-xs text-[#374151] cursor-pointer select-none">
-              <input type="checkbox" checked={aiOn} onChange={(e) => setAiOn(e.target.checked)} className="accent-[#E85D3F]" />
-              <Sparkles className="w-3.5 h-3.5 text-[#E85D3F]" /> AI review
+              <input type="checkbox" checked={aiOn} onChange={(e) => setAiOn(e.target.checked)} className="accent-[#4361EE]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#4361EE]" /> AI review
             </label>
             <button type="button" className={btn} disabled={running || starting} onClick={() => void start()}>
               {running ? 'Checking…' : starting ? 'Starting…' : pages.length ? 'Check again' : 'Check pages'}

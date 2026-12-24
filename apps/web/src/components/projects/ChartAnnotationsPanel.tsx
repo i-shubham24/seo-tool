@@ -160,7 +160,7 @@ export function ChartAnnotationsPanel({
               key={item.id}
               className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#FAFAFB] border border-[#E6E8EC] text-[11px]"
             >
-              <span className="font-medium text-[#E85D3F] tabular-nums">
+              <span className="font-medium text-[#4361EE] tabular-nums">
                 {item.annotationDate}
               </span>
               <span className="text-[#111827]">{item.title}</span>

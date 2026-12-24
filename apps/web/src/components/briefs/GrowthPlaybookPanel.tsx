@@ -58,7 +58,7 @@ export function GrowthPlaybookPanel({
     <div className="mt-6 bg-white border border-[#E6E8EC] rounded-2xl p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-[#E85D3F]" />
+          <Layers className="w-4 h-4 text-[#4361EE]" />
           <div>
             <h2 className="text-sm font-semibold text-[#111827]">
               On-page generators

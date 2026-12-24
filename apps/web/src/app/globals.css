@@ -1,7 +1,50 @@
 @import "tailwindcss";
 
+/* dark: utilities follow the app theme toggle (html.dark), not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/*
+ * Motion (docs/16 §2, ported from the Flow app). iOS feel: things settle, they don't
+ * slide linearly. ease-ios is the curve iOS uses for sheets; ease-spring is a damped
+ * spring (about 4% overshoot) for things that pop.
+ */
+@theme {
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: linear(0, 0.027, 0.094, 0.187, 0.293, 0.403, 0.511, 0.611, 0.701, 0.779, 0.845, 0.899, 0.942, 0.976, 1, 1.018, 1.029, 1.035, 1.038, 1.038, 1.036, 1.033, 1.029, 1.025, 1.021, 1.017, 1.013, 1.01, 1.007, 1.005, 1);
+
+  --animate-page-in: page-in 460ms var(--ease-ios) backwards;
+  --animate-rise: rise 520ms var(--ease-ios) backwards;
+  --animate-pop-in: pop-in 260ms var(--ease-ios) backwards;
+  --animate-card-expand: card-expand 380ms var(--ease-spring) backwards;
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.995);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.96);
+    }
+  }
+  @keyframes card-expand {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.93);
+    }
+  }
 }
 
 :root {
@@ -10,7 +53,7 @@
   --border-hairline: #e6e8ec;
   --text-primary: #111827;
   --text-secondary: #6b7280;
-  --accent-primary: #e85d3f;
+  --accent-primary: #4361ee;
   --accent-secondary: #4f7cac;
   color-scheme: light;
 }
@@ -68,27 +111,27 @@ h1, h2, h3 {
  * Dark Mode Token Overrides (activated via html.dark)
  * ============================================================================ */
 html.dark {
-  --chart-grid: #30302e;
-  --map-stroke: #1f1e1d;
-  --bg-canvas: #1f1e1d;
-  --bg-surface: #262624;
-  --border-hairline: #3a3935;
-  --text-primary: #f5f4ef;
-  --text-secondary: #a8a59c;
+  --chart-grid: #1c2942;
+  --map-stroke: #0b1220;
+  --bg-canvas: #0b1220;
+  --bg-surface: #111b2e;
+  --border-hairline: #22314d;
+  --text-primary: #eef2f8;
+  --text-secondary: #9aa8c0;
   color-scheme: dark;
 }
 
 /* Canvas & Surfaces */
 html.dark body,
 html.dark .bg-\[\#F6F7F9\] {
-  background-color: #1f1e1d !important;
-  color: #f5f4ef;
+  background-color: #0b1220 !important;
+  color: #eef2f8;
 }
 
 html.dark .bg-white,
 html.dark .bg-white\/95,
 html.dark .bg-white\/90 {
-  background-color: #262624 !important;
+  background-color: #111b2e !important;
 }
 
 html.dark .bg-white\/70,
@@ -97,26 +140,26 @@ html.dark .bg-white\/60 {
 }
 
 html.dark .bg-\[\#FFFDFC\] {
-  background-color: #2a2927 !important;
+  background-color: #15213a !important;
 }
 
 html.dark .hover\:bg-white\/70:hover,
 html.dark .hover\:bg-white\/60:hover,
 html.dark .hover\:bg-white:hover,
 html.dark .hover\:bg-\[\#FAFAFB\]:hover {
-  background-color: #30302e !important;
+  background-color: #1c2942 !important;
 }
 
 html.dark .bg-\[\#FAFAFB\],
 html.dark .bg-\[\#F9FAFB\],
 html.dark .hover\:bg-\[\#F9FAFB\]:hover {
-  background-color: #1c1b1a !important;
+  background-color: #091020 !important;
 }
 
 html.dark .bg-\[\#F3F4F6\],
 html.dark .hover\:bg-\[\#F3F4F6\]:hover,
 html.dark .hover\:bg-\[\#E5E7EB\]:hover {
-  background-color: #30302e !important;
+  background-color: #1c2942 !important;
 }
 
 /* Borders & Dividers (Tailwind v4 uses > :not(:last-child) for divide-y) */
@@ -126,75 +169,75 @@ html.dark .border-\[\#F3F4F6\],
 html.dark .border-\[\#D1D5DB\],
 html.dark .divide-\[\#F3F4F6\] > *,
 html.dark .divide-\[\#E6E8EC\] > * {
-  border-color: #3a3935 !important;
+  border-color: #22314d !important;
 }
 
 html.dark .border-\[\#111827\] {
-  border-color: #d6d3cb !important;
+  border-color: #cbd5e6 !important;
 }
 
 /* SVG Chart Grids, Gauge Tracks & Recharts Tooltips */
 html.dark [stroke="#F3F4F6"] {
-  stroke: #3a3935 !important;
+  stroke: #22314d !important;
 }
 html.dark [stroke="#D1D5DB"] {
-  stroke: #4a4945 !important;
+  stroke: #34466a !important;
 }
 html.dark [stroke="#FFFFFF"] {
-  stroke: #262624 !important;
+  stroke: #111b2e !important;
 }
 html.dark .recharts-default-tooltip {
-  background-color: #262624 !important;
-  border-color: #44433f !important;
-  color: #f5f4ef !important;
+  background-color: #111b2e !important;
+  border-color: #2b3b5a !important;
+  color: #eef2f8 !important;
   border-radius: 12px !important;
 }
 html.dark .recharts-tooltip-label {
-  color: #f5f4ef !important;
+  color: #eef2f8 !important;
 }
 html.dark .recharts-cartesian-grid line {
-  stroke: #3a3935 !important;
+  stroke: #22314d !important;
 }
 html.dark .recharts-cartesian-axis-tick text {
-  fill: #a8a59c !important;
+  fill: #9aa8c0 !important;
 }
 html.dark .recharts-cartesian-axis-line,
 html.dark .recharts-cartesian-axis-tick-line {
-  stroke: #4a4945 !important;
+  stroke: #34466a !important;
 }
 
 /* Typography */
 html.dark .text-\[\#111827\],
 html.dark .text-\[\#1F2937\],
 html.dark .hover\:text-\[\#111827\]:hover {
-  color: #f5f4ef !important;
+  color: #eef2f8 !important;
 }
 
 html.dark .text-\[\#374151\],
 html.dark .text-\[\#4B5563\] {
-  color: #d6d3cb !important;
+  color: #cbd5e6 !important;
 }
 
 html.dark .text-\[\#6B7280\] {
-  color: #a8a59c !important;
+  color: #9aa8c0 !important;
 }
 
 html.dark .text-\[\#9CA3AF\],
 html.dark .placeholder\:text-\[\#9CA3AF\]::placeholder {
-  color: #7d7a72 !important;
+  color: #7184a3 !important;
 }
 
 /* Keep dark primary CTAs crisp & visible in Dark Mode */
 html.dark button.bg-\[\#111827\],
 html.dark a.bg-\[\#111827\] {
   background-color: #e5e7eb !important;
-  color: #1f1e1d !important;
+  color: #0b1220 !important;
 }
 
 html.dark button.bg-\[\#111827\]:hover,
 html.dark a.bg-\[\#111827\]:hover {
   background-color: #f9fafb !important;
-  color: #1f1e1d !important;
+  color: #0b1220 !important;
 }
 
 /* Form Controls */
@@ -202,9 +245,9 @@ html.dark input,
 html.dark select,
 html.dark textarea,
 html.dark option {
-  background-color: #1c1b1a !important;
-  border-color: #44433f !important;
-  color: #f5f4ef !important;
+  background-color: #091020 !important;
+  border-color: #2b3b5a !important;
+  color: #eef2f8 !important;
 }
 
 /* Status Tints & Alerts */
@@ -221,6 +264,15 @@ html.dark .text-\[\#6D28D9\] {
 
 html.dark .bg-\[\#ECFDF5\] {
   background-color: rgba(16, 185, 129, 0.16) !important;
+}
+html.dark .bg-\[\#FFF7ED\] {
+  background-color: rgba(249, 115, 22, 0.16) !important;
+}
+html.dark .text-\[\#9A3412\] {
+  color: #fdba74 !important;
+}
+html.dark .text-\[\#047857\] {
+  color: #6ee7b7 !important;
 }
 html.dark .border-\[\#A7F3D0\] {
   border-color: rgba(16, 185, 129, 0.35) !important;
@@ -255,10 +307,10 @@ html.dark .text-\[\#991B1B\] {
 }
 
 html.dark .bg-\[\#FFF4ED\] {
-  background-color: rgba(232, 93, 63, 0.16) !important;
+  background-color: rgba(249, 115, 22, 0.16) !important;
 }
 html.dark .border-\[\#FED7AA\] {
-  border-color: rgba(232, 93, 63, 0.38) !important;
+  border-color: rgba(249, 115, 22, 0.38) !important;
 }
 html.dark .text-\[\#C2410C\] {
   color: #fdba74 !important;
@@ -287,7 +339,7 @@ html.dark .text-\[\#92400E\] {
 }
 
 /* White-text buttons stay readable on accent backgrounds */
-html.dark .bg-\[\#E85D3F\] {
+html.dark .bg-\[\#4361EE\] {
   color: #ffffff !important;
 }
 
@@ -311,33 +363,265 @@ select {
   cursor: pointer;
 }
 select:focus-visible {
-  outline: 2px solid rgba(232, 93, 63, 0.35);
+  outline: 2px solid rgba(67, 97, 238, 0.35);
   outline-offset: 1px;
 }
 html.dark select option {
-  background-color: #262624;
-  color: #f5f4ef;
+  background-color: #111b2e;
+  color: #eef2f8;
 }
 
-/* Dark mode uses warm neutral greys (like the Claude app) instead of blue-tinted slate. */
+/* Dark mode uses a deep navy-slate palette (docs/16). */
 html.dark {
-  --color-slate-100: #f5f4ef;
-  --color-slate-200: #e8e6dc;
-  --color-slate-300: #d6d3cb;
-  --color-slate-400: #a8a59c;
-  --color-slate-500: #87847c;
-  --color-slate-600: #5e5c57;
-  --color-slate-700: #44433f;
-  --color-slate-800: #3a3935;
-  --color-slate-900: #262624;
-  --color-slate-950: #1f1e1d;
+  --color-slate-100: #eef2f8;
+  --color-slate-200: #e2e8f2;
+  --color-slate-300: #cbd5e6;
+  --color-slate-400: #9aa8c0;
+  --color-slate-500: #8193b0;
+  --color-slate-600: #475a7a;
+  --color-slate-700: #2b3b5a;
+  --color-slate-800: #22314d;
+  --color-slate-900: #111b2e;
+  --color-slate-950: #0b1220;
 }
 
-/* Avatars and logo marks set near-black inline; in dark mode use a warm grey chip. */
+/* Avatars and logo marks set near-black inline; in dark mode use a slate chip. */
 html.dark [style*="background-color:#111827"],
 html.dark [style*="background-color: #111827"],
 html.dark [style*="background-color: rgb(17, 24, 39)"],
 html.dark div.bg-\[\#111827\],
 html.dark span.bg-\[\#111827\] {
-  background-color: #3a3935 !important;
+  background-color: #22314d !important;
+}
+
+
+/* ============================================================================
+ * V3 UI refresh (docs/16): accent tokens, cards, navigation and motion.
+ * ========================================================================== */
+:root {
+  --accent: #4361ee;
+  --accent-hover: #3651d4;
+  --accent-soft: #eef1fe;
+  --accent-line: #dce3fd;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px -16px rgba(16, 24, 40, 0.12);
+}
+html.dark {
+  --accent: #7b91f7;
+  --accent-hover: #8195f7;
+  --accent-soft: rgba(111, 134, 245, 0.16);
+  --accent-line: rgba(111, 134, 245, 0.32);
+  --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 32px -20px rgba(0, 0, 0, 0.7);
+}
+
+/* Every white card gets a soft, modern depth instead of a flat outline. */
+.bg-white.rounded-2xl.border {
+  box-shadow: var(--card-shadow);
+}
+
+/* Accent text/fills in dark mode: lift the blue so it reads on navy. */
+html.dark .text-\[\#4361EE\] {
+  color: var(--accent) !important;
+}
+
+/* Sidebar pills (Dribbble-style): soft tinted pill, accent fill when active. */
+.nav-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6rem;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #1f2a44;
+  background-color: #eef1fb;
+  border: 1px solid #e3e8f8;
+  transition-property: transform, background-color, color, border-color, box-shadow;
+  transition-duration: 460ms, 160ms, 160ms, 160ms, 300ms;
+  transition-timing-function: var(--ease-spring), ease, ease, ease, var(--ease-ios);
+}
+.nav-pill svg {
+  color: #4361ee;
+}
+@media (hover: hover) {
+  .nav-pill:hover {
+    transform: translateX(2px);
+    background-color: #e4e9fc;
+    border-color: var(--accent-line);
+    color: var(--accent);
+  }
+}
+.nav-pill:active {
+  transform: scale(0.97);
+  transition-duration: 110ms;
+}
+.nav-pill[aria-current='page'] {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 8px 18px -8px rgba(67, 97, 238, 0.6);
+}
+.nav-pill[aria-current='page'] svg {
+  color: #ffffff;
+}
+.nav-pill[data-disabled='true'] {
+  color: #9ca3af;
+}
+html.dark .nav-pill {
+  color: #cbd5e6;
+  background-color: #15213a;
+  border-color: #22314d;
+}
+html.dark .nav-pill svg {
+  color: var(--accent);
+}
+html.dark .nav-pill:hover {
+  background-color: var(--accent-soft);
+}
+html.dark .nav-pill[aria-current='page'] {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -10px rgba(123, 145, 247, 0.7);
+}
+html.dark .nav-pill[aria-current='page'] svg {
+  color: #ffffff;
+}
+
+/* Primary accent button. */
+.btn-accent {
+  background-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -8px rgba(67, 97, 238, 0.7);
+}
+.btn-accent:hover {
+  background-color: var(--accent-hover);
+}
+
+/*
+ * Every button, and links styled as buttons, give under the finger and spring back.
+ * Uses the separate `scale` property so it never fights a transform a component sets.
+ */
+button,
+a.pressable,
+.pressable {
+  transition-property: scale, color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 460ms, 150ms, 150ms, 150ms, 300ms, 200ms;
+  transition-timing-function: var(--ease-spring), ease, ease, ease, var(--ease-ios), ease;
+}
+button:not(:disabled):active,
+a.pressable:active,
+.pressable:active {
+  scale: 0.96;
+  transition-duration: 110ms, 150ms, 150ms, 150ms, 300ms, 200ms;
+  transition-timing-function: var(--ease-ios);
+}
+
+/* Clickable tiles float up a little on hover, like a card being picked up. */
+.lift {
+  transition-property: transform, box-shadow, border-color;
+  transition-duration: 480ms, 480ms, 150ms;
+  transition-timing-function: var(--ease-spring), var(--ease-ios), ease;
+}
+@media (hover: hover) {
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 32px -16px rgba(16, 24, 40, 0.22);
+    border-color: var(--accent-line);
+  }
+}
+.lift:active {
+  transform: scale(0.985);
+  transition-duration: 140ms, 480ms, 150ms;
+}
+
+/* Page sections rise in one after another. */
+.stagger > * {
+  animation: rise 520ms var(--ease-ios) backwards;
+}
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(6) { animation-delay: 200ms; }
+.stagger > :nth-child(7) { animation-delay: 240ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 280ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+
+html.dark {
+  --ring-track: #22314d;
+}
+html.dark .bg-\[\#EEF1FE\] {
+  background-color: var(--accent-soft) !important;
+}
+
+
+/* Dribbble canvas: soft lavender behind white cards (light mode only). */
+html:not(.dark) body,
+html:not(.dark) .bg-\[\#F6F7F9\] {
+  background-color: #f4f6fc;
+}
+
+/* Overview rows with a value chip (docs/16 §4). */
+.chip-row {
+  background-image: linear-gradient(90deg, #f7f9fc 0%, #eef7f1 100%);
+}
+.value-chip {
+  background-color: #e3f5ea;
+  color: #15803d;
+}
+.tile {
+  border-bottom: 3px solid #16a34a;
+}
+html.dark .chip-row {
+  background-image: linear-gradient(90deg, #15213a 0%, rgba(22, 163, 74, 0.1) 100%);
+}
+html.dark .value-chip {
+  background-color: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+}
+html.dark .tile {
+  border-bottom-color: #22c55e;
+}
+html.dark .text-\[\#111C44\] {
+  color: #eef2f8 !important;
+}
+html.dark .bg-\[\#F4F6FC\] {
+  background-color: #0e1729 !important;
+}
+html.dark .border-\[\#E9ECF5\] {
+  border-color: #22314d !important;
+}
+
+
+/*
+ * App-wide restyle (docs/16): every black primary button and active tab across all pages
+ * becomes the accent blue, like the Dribbble references.
+ */
+button.bg-\[\#111827\],
+a.bg-\[\#111827\],
+html.dark button.bg-\[\#111827\],
+html.dark a.bg-\[\#111827\] {
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -8px rgba(67, 97, 238, 0.65);
+}
+button.bg-\[\#111827\]:hover:not(:disabled),
+a.bg-\[\#111827\]:hover,
+button.hover\:bg-\[\#1F2937\]:hover:not(:disabled) {
+  background-color: var(--accent-hover) !important;
+}
+button.bg-\[\#111827\] *,
+a.bg-\[\#111827\] * {
+  color: inherit;
 }

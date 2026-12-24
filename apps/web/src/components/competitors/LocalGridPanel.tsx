@@ -151,7 +151,7 @@ export function LocalGridPanel({
   return (
     <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 mb-5">
       <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-        <MapPin className="w-4 h-4 text-[#E85D3F]" />
+        <MapPin className="w-4 h-4 text-[#4361EE]" />
         Local map grid
       </h2>
       <p className="text-xs text-[#6B7280] mt-1 mb-4 max-w-2xl">
@@ -191,7 +191,7 @@ export function LocalGridPanel({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Business name as on Google Maps"
-                    className="flex-1 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
+                    className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
                   />
                   <button
                     type="button"

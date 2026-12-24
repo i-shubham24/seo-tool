@@ -94,7 +94,7 @@ export function PublishToClientButton({ projectId }: { projectId: string }) {
         {justPublished ? <Check className="w-3.5 h-3.5 text-[#047857]" /> : <Send className="w-3.5 h-3.5" />}
         <span>{justPublished ? 'Published' : 'Publish to client'}</span>
         {status?.hasUnpublishedChanges && !justPublished && (
-          <span aria-label="Newer results not yet published" className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#E85D3F]" />
+          <span aria-label="Newer results not yet published" className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#4361EE]" />
         )}
       </button>
 
@@ -179,7 +179,7 @@ export function PublishToClientButton({ projectId }: { projectId: string }) {
                 type="button"
                 disabled={busy || !status}
                 onClick={() => void publish()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-white bg-[#E85D3F] cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-white bg-[#4361EE] cursor-pointer disabled:opacity-60"
               >
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                 {busy ? 'Publishing…' : 'Publish now'}

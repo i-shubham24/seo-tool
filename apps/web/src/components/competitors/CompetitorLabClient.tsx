@@ -101,7 +101,7 @@ export function CompetitorLabClient({
   gridScans = [],
 }: CompetitorLabProps) {
   const router = useRouter();
-  const accent = '#E85D3F';
+  const accent = '#4361EE';
 
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState<LookupMode>('ranked_keywords');
@@ -395,7 +395,7 @@ export function CompetitorLabClient({
               </div>
 
               <span className="inline-flex items-center gap-1 text-[11px] text-[#6B7280]">
-                <DollarSign className="w-3.5 h-3.5 text-[#E85D3F]" />
+                <DollarSign className="w-3.5 h-3.5 text-[#4361EE]" />
                 30-Day Global Cache Protected
               </span>
             </div>
@@ -598,7 +598,7 @@ export function CompetitorLabClient({
                                       ? `#${row.clientPosition}`
                                       : '—'}
                                   </td>
-                                  <td className="py-2 text-[#E85D3F] font-medium">
+                                  <td className="py-2 text-[#4361EE] font-medium">
                                     {row.competitorPosition !== null &&
                                     row.competitorPosition !== undefined
                                       ? `#${row.competitorPosition}`
@@ -651,7 +651,7 @@ export function CompetitorLabClient({
 
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-2">
-              <Database className="w-4 h-4 text-[#E85D3F]" />
+              <Database className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">
                 Rank check
               </h2>

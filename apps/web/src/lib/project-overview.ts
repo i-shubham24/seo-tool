@@ -2,6 +2,8 @@ import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { withTenantContext } from '@seo/db';
 import {
   agencyIntegrations,
+  auditRuns,
+  lighthousePageScans,
   bingBacklinkSnapshots,
   ga4DailyMetrics,
   geoPromptMonitors,
@@ -69,6 +71,18 @@ export interface ProjectOverviewData {
     totalLinksCount: number;
     topReferrers: Array<{ url: string; count: number }>;
   };
+  /** Latest completed site audit (docs/16). Optional: older frozen publications lack it. */
+  health?: {
+    score: number | null;
+    criticalCount: number;
+    warningCount: number;
+    pagesCrawled: number;
+    completedAt: string | null;
+  } | null;
+  /** Average Lighthouse performance of the latest scan per device (docs/16). */
+  speed?: { desktop: number | null; mobile: number | null; scannedAt: string | null } | null;
+  /** Top Search Console queries over the last 28 days (docs/16). */
+  topQueries?: Array<{ query: string; clicks: number; impressions: number; position: number }>;
   geoVisibility: {
     totalMonitors: number;
     totalChecks: number;
@@ -414,6 +428,67 @@ export async function loadProjectOverview(
         sharedAgencyIntegrations = sharedRows;
       }
 
+      const [latestAudit] = await tx
+        .select({
+          healthScore: auditRuns.healthScore,
+          criticalCount: auditRuns.criticalCount,
+          warningCount: auditRuns.warningCount,
+          pagesCrawled: auditRuns.pagesCrawled,
+          completedAt: auditRuns.completedAt,
+        })
+        .from(auditRuns)
+        .where(and(eq(auditRuns.projectId, project.id), eq(auditRuns.status, 'completed')))
+        .orderBy(desc(auditRuns.completedAt))
+        .limit(1);
+
+      const scanRows = await tx
+        .select({
+          batchId: lighthousePageScans.batchId,
+          formFactor: lighthousePageScans.formFactor,
+          performance: lighthousePageScans.performance,
+          scannedAt: lighthousePageScans.scannedAt,
+        })
+        .from(lighthousePageScans)
+        .where(and(eq(lighthousePageScans.projectId, project.id), eq(lighthousePageScans.status, 'ok')))
+        .orderBy(desc(lighthousePageScans.scannedAt))
+        .limit(120);
+      const speedFor = (ff: string) => {
+        const first = scanRows.find((r) => r.formFactor === ff);
+        if (!first) return null;
+        const vals = scanRows
+          .filter((r) => r.batchId === first.batchId && r.formFactor === ff && r.performance !== null)
+          .map((r) => Number(r.performance));
+        return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+      };
+      const speed = scanRows.length
+        ? { desktop: speedFor('desktop'), mobile: speedFor('mobile'), scannedAt: scanRows[0]!.scannedAt.toISOString() }
+        : null;
+
+      const topQueryRows = await tx
+        .select({
+          query: gscDailyMetrics.query,
+          clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
+          impressions: sql<number>`COALESCE(SUM(${gscDailyMetrics.impressions}), 0)::int`,
+          weightedPos: sql<number>`COALESCE(SUM(${gscDailyMetrics.avgPosition} * ${gscDailyMetrics.impressions}), 0)::float8`,
+        })
+        .from(gscDailyMetrics)
+        .where(
+          and(
+            eq(gscDailyMetrics.projectId, project.id),
+            gte(gscDailyMetrics.metricDate, recentStart),
+            lte(gscDailyMetrics.metricDate, recentEnd)
+          )
+        )
+        .groupBy(gscDailyMetrics.query)
+        .orderBy(desc(sql`SUM(${gscDailyMetrics.clicks})`), desc(sql`SUM(${gscDailyMetrics.impressions})`))
+        .limit(5);
+      const topQueries = topQueryRows.map((r) => ({
+        query: r.query,
+        clicks: Number(r.clicks),
+        impressions: Number(r.impressions),
+        position: r.impressions > 0 ? Number((Number(r.weightedPos) / Number(r.impressions)).toFixed(1)) : 0,
+      }));
+
       const safeProject = agencyView
         ? project
         : {
@@ -447,6 +522,17 @@ export async function loadProjectOverview(
         },
         dailyTrend,
         authorityComparison,
+        speed,
+        topQueries,
+        health: latestAudit
+          ? {
+              score: latestAudit.healthScore === null ? null : Number(latestAudit.healthScore),
+              criticalCount: latestAudit.criticalCount ?? 0,
+              warningCount: latestAudit.warningCount ?? 0,
+              pagesCrawled: latestAudit.pagesCrawled ?? 0,
+              completedAt: latestAudit.completedAt ? latestAudit.completedAt.toISOString() : null,
+            }
+          : null,
         bingBacklinks: {
           snapshotDate: latestBing?.snapshotDate
             ? String(latestBing.snapshotDate)

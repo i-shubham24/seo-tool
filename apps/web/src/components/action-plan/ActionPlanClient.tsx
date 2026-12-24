@@ -343,7 +343,7 @@ export function ActionPlanClient({
             <button
               type="button"
               onClick={() => setShowAddTask(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#4361EE] text-white text-xs font-medium cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add task</span>
@@ -908,7 +908,7 @@ export function ActionPlanClient({
               </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowAddTask(false)} className="px-4 py-2 rounded-xl border border-[#E6E8EC] cursor-pointer">Cancel</button>
-                <button type="submit" className="px-4 py-2 rounded-xl bg-[#E85D3F] text-white font-medium cursor-pointer">Save Task</button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-[#4361EE] text-white font-medium cursor-pointer">Save Task</button>
               </div>
             </form>
           </div>

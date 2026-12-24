@@ -124,7 +124,7 @@ export function CountryCombobox({ value, onChange, id }: Props) {
               <span>{flag(c.code)}</span>
               <span className="flex-1 text-[#111827]">{c.name}</span>
               <span className="text-[11px] text-[#9CA3AF]">{c.code}</span>
-              {c.code === value && <Check className="w-3.5 h-3.5 text-[#E85D3F]" />}
+              {c.code === value && <Check className="w-3.5 h-3.5 text-[#4361EE]" />}
             </li>
           ))}
         </ul>

@@ -47,38 +47,37 @@ export function ProjectHeader({
   backLabel = 'All projects',
 }: ProjectHeaderProps) {
   const resolvedBackHref = backHref ?? (mode === 'agency' ? '/agency' : '/portal');
+  const host = (domain ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
   return (
-    <div className="mb-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-6">
+      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#6B7280] mb-2 min-w-0">
+        <Link
+          href={resolvedBackHref}
+          className="inline-flex items-center gap-1 hover:text-[#4361EE] transition-colors shrink-0"
+        >
+          <ArrowLeft className="w-3 h-3" />
+          {backLabel}
+        </Link>
+        <span className="text-[#D1D5DB]">/</span>
+        <span className="truncate text-[#374151]">{projectName}</span>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <Link
-            href={resolvedBackHref}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280] hover:text-[#111827] mb-1"
-          >
-            <ArrowLeft className="w-3 h-3" />
-            {backLabel}
-          </Link>
-          <h1 className="text-lg font-semibold text-[#111827] leading-tight truncate">
-            {title ? (
-              <>
-                <span className="text-[#6B7280] font-medium">{projectName}</span>
-                <span className="text-[#D1D5DB] mx-1.5">/</span>
-                {title}
-              </>
-            ) : (
-              projectName
+          <h1 className="text-[22px] sm:text-2xl font-bold uppercase tracking-tight text-[#111827] leading-tight flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span>{title ?? 'SEO dashboard'}</span>
+            {host && (
+              <span className="normal-case font-semibold text-[#4361EE] text-lg sm:text-xl truncate max-w-full">
+                {host}
+              </span>
             )}
           </h1>
-          <p className="text-xs text-[#6B7280] mt-0.5 truncate">
-            {description ?? domain}
-          </p>
+          {description && <p className="text-xs text-[#6B7280] mt-1">{description}</p>}
         </div>
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+          <div className="flex flex-wrap items-center gap-2 max-w-full">{actions}</div>
         )}
       </div>
-
     </div>
   );
 }

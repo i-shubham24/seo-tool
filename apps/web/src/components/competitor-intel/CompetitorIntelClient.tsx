@@ -186,7 +186,7 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
@@ -287,7 +287,7 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
           <Card
             className="xl:col-span-7"
             title="Suggested competitors"
-            icon={<Sparkles className="w-4 h-4 text-[#E85D3F]" />}
+            icon={<Sparkles className="w-4 h-4 text-[#4361EE]" />}
             subtitle="Free: sites that rank top 10 most often for your tracked keywords. Paid: DataForSEO finds sites sharing the most keywords with you."
             actions={
               <RefreshButton
@@ -347,7 +347,7 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
         {/* ---------------- Head to head ---------------- */}
         <Card
           title="Head to head"
-          icon={<Swords className="w-4 h-4 text-[#E85D3F]" />}
+          icon={<Swords className="w-4 h-4 text-[#4361EE]" />}
           subtitle="Estimated monthly Google traffic and rankings (DataForSEO), authority (OpenPageRank), links (Backlinks page) and your tracked-keyword share of voice."
           actions={
             <>
@@ -383,12 +383,12 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
                   const g = o.organic;
                   const sov = sovByDomain.get(o.domain);
                   return (
-                    <tr key={o.domain} className={o.isClient ? 'bg-[#FFF7F5]' : ''}>
+                    <tr key={o.domain} className={o.isClient ? 'bg-[#4361EE]/[0.08]' : ''}>
                       <td className="py-2 pr-3 font-medium">
                         <span className="inline-flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full" style={{ background: colorOf(o.domain) }} />
                           {o.domain}
-                          {o.isClient && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#E85D3F] text-white">you</span>}
+                          {o.isClient && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#4361EE] text-white">you</span>}
                         </span>
                       </td>
                       <td className="py-2 px-2 text-right font-semibold">{g ? fmtNum(g.etv) : '—'}</td>
@@ -486,7 +486,7 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
         {/* ---------------- Keyword gap ---------------- */}
         <Card
           title="Keyword gap"
-          icon={<Crosshair className="w-4 h-4 text-[#E85D3F]" />}
+          icon={<Crosshair className="w-4 h-4 text-[#4361EE]" />}
           subtitle="Keywords your competitors rank for that you don’t, or where they beat you. Top 100 keywords by search volume per competitor."
           actions={
             <>

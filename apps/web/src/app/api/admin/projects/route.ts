@@ -31,7 +31,7 @@ export async function POST(req: Request) {
           const slug = taken.some((t) => t.slug === base) ? `${base}-${randomUUID().slice(0, 4)}` : base;
           const [org] = await tx
             .insert(organization)
-            .values({ id: randomUUID(), name, slug, primaryColor: '#E85D3F', monthlyApiBudgetCents: 500 })
+            .values({ id: randomUUID(), name, slug, primaryColor: '#4361EE', monthlyApiBudgetCents: 500 })
             .returning({ id: organization.id });
           organizationId = org!.id;
         }

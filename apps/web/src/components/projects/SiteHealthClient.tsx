@@ -112,7 +112,7 @@ export function SiteHealthClient({
   hasPublishedPageCheck = false,
 }: SiteHealthClientProps) {
   const accent =
-    mode === 'portal' ? organization.primaryColor || '#E85D3F' : '#E85D3F';
+    mode === 'portal' ? organization.primaryColor || '#4361EE' : '#4361EE';
   // Agency screens read live results; the client portal reads the published copy (spec 14).
   const apiBase = `/api/${mode === 'agency' ? 'agency' : 'portal'}/projects/${initialSummary.project.id}`;
 
@@ -667,7 +667,7 @@ export function SiteHealthClient({
                       key={issue.id}
                       className={`rounded-xl border transition-colors ${
                         isOpen
-                          ? 'border-[#E85D3F]/50 bg-[#FFFDFC]'
+                          ? 'border-[#4361EE]/50 bg-[#FFFDFC]'
                           : 'border-[#E6E8EC] bg-white'
                       }`}
                     >
@@ -1015,7 +1015,7 @@ export function SiteHealthClient({
                     }}
                     className={`px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
                       auditLevel === 'surface'
-                        ? 'border-[#E85D3F] bg-[#FFF4ED] text-[#C2410C]'
+                        ? 'border-[#4361EE] bg-[#FFF4ED] text-[#C2410C]'
                         : 'border-[#E6E8EC] text-[#374151]'
                     }`}
                   >
@@ -1029,7 +1029,7 @@ export function SiteHealthClient({
                     }}
                     className={`px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
                       auditLevel === 'full'
-                        ? 'border-[#E85D3F] bg-[#FFF4ED] text-[#C2410C]'
+                        ? 'border-[#4361EE] bg-[#FFF4ED] text-[#C2410C]'
                         : 'border-[#E6E8EC] text-[#374151]'
                     }`}
                   >
@@ -1074,7 +1074,7 @@ export function SiteHealthClient({
                 <button
                   type="submit"
                   disabled={triggering}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#4361EE] text-white cursor-pointer disabled:opacity-60"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>{triggering ? 'Queueing...' : 'Start Audit'}</span>

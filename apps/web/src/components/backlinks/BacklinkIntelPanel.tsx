@@ -80,7 +80,7 @@ export function BacklinkIntelPanel({
       {/* ---------------- Profile KPIs ---------------- */}
       <Card
         title="Backlink profile"
-        icon={<Link2 className="w-4 h-4 text-[#E85D3F]" />}
+        icon={<Link2 className="w-4 h-4 text-[#4361EE]" />}
         subtitle={`Every site linking to ${clientDomain}, from DataForSEO's link index. Saved for 14 days after each refresh.`}
         actions={
           <>
@@ -142,7 +142,7 @@ export function BacklinkIntelPanel({
                         <Legend wrapperStyle={{ fontSize: 11 }} />
                         <Bar yAxisId="nl" dataKey="newReferringDomains" name="New domains" fill="#10B981" radius={[3, 3, 0, 0]} />
                         <Bar yAxisId="nl" dataKey="lostReferringDomains" name="Lost domains" fill="#F87171" radius={[3, 3, 0, 0]} />
-                        <Line yAxisId="rd" type="monotone" dataKey="referringDomains" name="Referring domains" stroke="#E85D3F" strokeWidth={2} dot={false} />
+                        <Line yAxisId="rd" type="monotone" dataKey="referringDomains" name="Referring domains" stroke="#4361EE" strokeWidth={2} dot={false} />
                       </ComposedChart>
                     </ResponsiveContainer>
                   </div>

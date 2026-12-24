@@ -44,7 +44,7 @@ export function PortalDashboardClient({
   reports,
 }: PortalDashboardClientProps) {
   const [search, setSearch] = useState('');
-  const primaryColor = organization.primaryColor || '#E85D3F';
+  const primaryColor = organization.primaryColor || '#4361EE';
 
   const filteredProjects = useMemo(() => {
     const q = search.trim().toLowerCase();

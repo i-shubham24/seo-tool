@@ -53,7 +53,7 @@ export function PortalReportsClient({
   project,
   reports,
 }: PortalReportsClientProps) {
-  const accent = organization.primaryColor || '#E85D3F';
+  const accent = organization.primaryColor || '#4361EE';
 
   return (
     <AppShell

@@ -208,7 +208,7 @@ export function KeywordDiscoveryPanel({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
-            <Search className="w-4 h-4 text-[#E85D3F]" />
+            <Search className="w-4 h-4 text-[#4361EE]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
                 Keyword explorer
@@ -491,7 +491,7 @@ export function KeywordDiscoveryPanel({
                     href={`/agency/projects/${projectId}/briefs?keyword=${encodeURIComponent(
                       c.keywordsJson?.[0]?.keyword ?? c.seedKeyword
                     )}`}
-                    className="text-[#E85D3F] font-medium hover:underline"
+                    className="text-[#4361EE] font-medium hover:underline"
                   >
                     Draft Pillar Brief →
                   </Link>

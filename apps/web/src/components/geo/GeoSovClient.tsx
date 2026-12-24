@@ -272,7 +272,7 @@ export function GeoSovClient({
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
@@ -288,7 +288,7 @@ export function GeoSovClient({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
           <div className="text-[11px] text-[#6B7280]">AI Share-of-Voice</div>
-          <div className="mt-1 text-xl font-semibold tabular-nums text-[#E85D3F]">
+          <div className="mt-1 text-xl font-semibold tabular-nums text-[#4361EE]">
             {sovStats.pct}%
           </div>
         </div>
@@ -329,7 +329,7 @@ export function GeoSovClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#E85D3F]" />
+                <Globe className="w-4 h-4 text-[#4361EE]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
                   AI answer tracking
                 </h2>
@@ -371,7 +371,7 @@ export function GeoSovClient({
                 value={promptInput}
                 onChange={(e) => setPromptInput(e.target.value)}
                 placeholder="A question your customers ask AI, e.g. best truck parts supplier near me"
-                className="flex-1 px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
+                className="flex-1 min-w-0 px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
               />
               <button
                 type="submit"
@@ -507,7 +507,7 @@ export function GeoSovClient({
                 value={watchLabelInput}
                 onChange={(e) => setWatchLabelInput(e.target.value)}
                 placeholder="Label (e.g., Competitor Pricing Page)"
-                className="flex-1 px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
+                className="flex-1 min-w-0 px-3 py-2 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
               />
               <button
                 type="submit"
@@ -555,7 +555,7 @@ export function GeoSovClient({
           {snapshots.length > 0 && (
             <div className="pt-3 border-t border-[#E6E8EC] space-y-2 text-xs">
               <h3 className="text-xs font-semibold text-[#374151] flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-[#E85D3F]" />
+                <Activity className="w-3.5 h-3.5 text-[#4361EE]" />
                 <span>Change history</span>
               </h3>
               {snapshots.slice(0, 10).map((s) => (

@@ -83,7 +83,7 @@ export default function AcceptInvitePage({
                 type="button"
                 onClick={handleAccept}
                 disabled={status === 'loading'}
-                className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-white bg-[#E85D3F] hover:bg-[#D64E31] disabled:opacity-60 transition-colors cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-white bg-[#4361EE] hover:bg-[#3651D4] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {status === 'loading' ? 'Accepting...' : 'Accept Invitation'}
               </button>

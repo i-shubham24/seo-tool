@@ -70,7 +70,7 @@ export function Card({
           </div>
           {subtitle && <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">{subtitle}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 max-w-full">{actions}</div>}
       </div>
       {children}
     </section>
@@ -109,7 +109,7 @@ export function RefreshButton({
     >
       {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
       <span>{label}</span>
-      <span className={`tabular-nums ${primary ? 'text-white/70' : 'text-[#6B7280]'}`}>
+      <span className={`tabular-nums ${primary ? 'opacity-70' : 'text-[#6B7280]'}`}>
         {cached ? '· saved' : `· ~${usd(costMicroUsd)}`}
       </span>
     </button>
@@ -269,4 +269,4 @@ export function Tabs<T extends string>({
 }
 
 /** Domain colours for charts: you first (accent), then a fixed palette. */
-export const SERIES_COLORS = ['#E85D3F', '#4F7CAC', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B'];
+export const SERIES_COLORS = ['#4361EE', '#4F7CAC', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B'];

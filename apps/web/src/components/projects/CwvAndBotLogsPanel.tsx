@@ -157,7 +157,7 @@ export function CwvAndBotLogsPanel({
       <div className="xl:col-span-6 bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
-            <Gauge className="w-4 h-4 text-[#E85D3F]" />
+            <Gauge className="w-4 h-4 text-[#4361EE]" />
             <h2 className="text-sm font-semibold text-[#111827]">
               Core Web Vitals by template
             </h2>
@@ -291,7 +291,7 @@ export function CwvAndBotLogsPanel({
               </div>
               <div className="p-2.5 rounded-xl bg-[#F9FAFB] border border-[#E6E8EC]">
                 <div className="text-[10px] text-[#6B7280]">Crawl Waste %</div>
-                <div className="text-base font-semibold tabular-nums text-[#E85D3F]">
+                <div className="text-base font-semibold tabular-nums text-[#4361EE]">
                   {latestLog.wastedCrawlPct}%
                 </div>
               </div>

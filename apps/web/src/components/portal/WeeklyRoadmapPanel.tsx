@@ -277,7 +277,7 @@ export function WeeklyRoadmapPanel({
                   value={draftComment}
                   onChange={(e) => setDraftComment(e.target.value)}
                   placeholder="Add feedback or question..."
-                  className="flex-1 px-2.5 py-1 text-[11px] rounded-lg border border-[#E6E8EC] bg-[#F9FAFB]"
+                  className="flex-1 min-w-0 px-2.5 py-1 text-[11px] rounded-lg border border-[#E6E8EC] bg-[#F9FAFB]"
                 />
                 <button
                   type="submit"
@@ -299,7 +299,7 @@ export function WeeklyRoadmapPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E8EC] pb-3">
         <div>
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-            <CalendarDays className="w-4 h-4 text-[#E85D3F]" />
+            <CalendarDays className="w-4 h-4 text-[#4361EE]" />
             <span>This week vs. last week</span>
           </h2>
           <p className="text-[11px] text-[#6B7280] mt-0.5">
@@ -312,7 +312,7 @@ export function WeeklyRoadmapPanel({
               ? `/agency/projects/${projectId}/action-plan`
               : `/portal/projects/${projectId}/reports`
           }
-          className="text-xs font-medium text-[#E85D3F] hover:underline"
+          className="text-xs font-medium text-[#4361EE] hover:underline"
         >
           {mode === 'agency'
             ? 'Open action plan →'

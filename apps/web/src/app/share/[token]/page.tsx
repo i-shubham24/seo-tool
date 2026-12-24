@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { resolveBrandColor } from '@/lib/brand-color';
 import { notFound } from 'next/navigation';
 import { and, asc, desc, eq, gte, isNull, lte, or, sql, gt } from 'drizzle-orm';
 import { getAdminDb } from '@seo/db';
@@ -224,15 +225,16 @@ export default async function SharedSnapshotPage({
     .slice(0, 12);
 
   const accent = (() => {
-    const c = org.primaryColor?.trim().toLowerCase() ?? '';
+    const brand = resolveBrandColor(org.primaryColor);
+    const c = brand.toLowerCase();
     const m = /^#?([0-9a-f]{6})$/.exec(c);
-    if (!m) return '#E85D3F';
+    if (!m) return '#4361EE';
     const hex = m[1]!;
     const lum =
       0.2126 * (parseInt(hex.slice(0, 2), 16) / 255) +
       0.7152 * (parseInt(hex.slice(2, 4), 16) / 255) +
       0.0722 * (parseInt(hex.slice(4, 6), 16) / 255);
-    return lum < 0.2 ? '#E85D3F' : org.primaryColor;
+    return lum < 0.2 ? '#4361EE' : brand;
   })();
 
   return (
@@ -304,7 +306,7 @@ export default async function SharedSnapshotPage({
           </section>
         )}
 
-        <section className="grid md:grid-cols-2 gap-4">
+        <section className="grid grid-cols-1 [&>*]:min-w-0 md:grid-cols-2 gap-4">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
             <h2 className="text-sm font-semibold">
               Completed Work ({doneThisWeek.length})

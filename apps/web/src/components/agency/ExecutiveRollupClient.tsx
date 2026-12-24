@@ -71,7 +71,7 @@ export function ExecutiveRollupClient({
 
   const taskPie = [
     { name: 'Done', value: totalDoneTasks, color: '#10B981' },
-    { name: 'Open', value: totalOpenTasks, color: '#E85D3F' },
+    { name: 'Open', value: totalOpenTasks, color: '#4361EE' },
   ].filter((x) => x.value > 0);
 
   const countryMap = new Map<string, { clicks: number; impressions: number; sessions: number }>();
@@ -95,7 +95,7 @@ export function ExecutiveRollupClient({
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       organizations={organizations}
       activeOrgId={organization.id}
@@ -131,7 +131,7 @@ export function ExecutiveRollupClient({
         </div>
 
         {/* Charts Row */}
-        <div className="grid xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 [&>*]:min-w-0 xl:grid-cols-3 gap-4">
           <div className="xl:col-span-2 bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <h2 className="text-sm font-semibold text-[#111827] mb-3">
               Clicks & impressions by project (28 days)
@@ -144,7 +144,7 @@ export function ExecutiveRollupClient({
                   <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} />
                   <Tooltip />
                   <Bar dataKey="impressions" name="Impressions" fill="#4F7CAC" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="clicks" name="Clicks" fill="#E85D3F" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="clicks" name="Clicks" fill="#4361EE" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -186,7 +186,7 @@ export function ExecutiveRollupClient({
         </div>
 
         {/* Global Portfolio Map + Provider Readiness */}
-        <div className="grid xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 [&>*]:min-w-0 xl:grid-cols-3 gap-4">
           <div className="xl:col-span-2">
             <WorldTrafficMap
               title="Portfolio Geographic Footprint"
@@ -263,7 +263,7 @@ export function ExecutiveRollupClient({
                   <td className="py-2.5 text-right">
                     <Link
                       href={`/agency/projects/${p.id}`}
-                      className="text-[#E85D3F] font-medium hover:underline"
+                      className="text-[#4361EE] font-medium hover:underline"
                     >
                       Dashboard →
                     </Link>

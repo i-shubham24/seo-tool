@@ -24,7 +24,7 @@ export const createOrganizationSchema = z.object({
   primaryColor: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Must be a 6-digit hex color')
-    .default('#E85D3F'),
+    .default('#4361EE'),
   monthlyApiBudgetCents: z.number().int().min(0).max(1_000_000).default(500),
 });
 
