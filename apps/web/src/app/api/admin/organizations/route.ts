@@ -43,6 +43,10 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ organization: created }, { status: 201 });
   } catch (err) {
+    const pg = (err as { code?: string; cause?: { code?: string } }) ?? {};
+    if (pg.code === '23505' || pg.cause?.code === '23505') {
+      return NextResponse.json({ error: 'A client with that short name (slug) already exists' }, { status: 409 });
+    }
     return handleApiError(err);
   }
 }

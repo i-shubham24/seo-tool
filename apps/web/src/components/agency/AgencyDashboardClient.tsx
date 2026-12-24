@@ -15,6 +15,7 @@ import {
 import { InsightsFeed } from '@/components/insights/InsightsFeed';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
+import { CountryCombobox } from '@/components/ui/CountryCombobox';
 import type { AppRole } from '@seo/db/schema';
 
 export interface ProjectRow {
@@ -56,6 +57,8 @@ export interface BudgetSummary {
   paidCallsCount: number;
   budgetUtilizationPct: string | null;
 }
+
+const NEW_CLIENT = '__new__';
 
 interface AgencyDashboardClientProps {
   user: { name: string; email: string; role: AppRole };
@@ -110,6 +113,10 @@ export function AgencyDashboardClient({
   // Modals (Super Admin only)
   const [showOrgModal, setShowOrgModal] = useState(false);
   const [showProjectModal, setShowProjectModal] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
+  const [removeConfirm, setRemoveConfirm] = useState('');
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Form States
@@ -120,7 +127,9 @@ export function AgencyDashboardClient({
 
   const [projName, setProjName] = useState('');
   const [projDomain, setProjDomain] = useState('');
-  const [projCountry, setProjCountry] = useState('US');
+  const [projCountry, setProjCountry] = useState('AU');
+  const [creatingProject, setCreatingProject] = useState(false);
+  const [projClient, setProjClient] = useState<string>(NEW_CLIENT);
 
   const [newCompetitor, setNewCompetitor] = useState('');
   const [newKeyword, setNewKeyword] = useState('');
@@ -172,25 +181,39 @@ export function AgencyDashboardClient({
   async function handleCreateProject(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
-    const res = await fetch('/api/admin/projects', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        organizationId: activeOrg.id,
-        name: projName,
-        domain: projDomain,
-        targetCountry: projCountry,
-      }),
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      setErrorMsg(data.error ?? 'Failed to create project');
-      return;
+    setCreatingProject(true);
+    try {
+      const res = await fetch('/api/admin/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          // A separate business gets its own client, created together with the project.
+          ...(projClient === NEW_CLIENT ? { newClient: true } : { organizationId: projClient }),
+          name: projName,
+          domain: projDomain,
+          targetCountry: projCountry,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error ?? 'Failed to create project');
+        return;
+      }
+      const organizationId: string = data.project?.organizationId ?? projClient;
+      if (organizationId !== activeOrg.id) {
+        await fetch('/api/admin/active-org', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ organizationId }),
+        });
+      }
+      setShowProjectModal(false);
+      setProjName('');
+      setProjDomain('');
+      router.refresh();
+    } finally {
+      setCreatingProject(false);
     }
-    setShowProjectModal(false);
-    setProjName('');
-    setProjDomain('');
-    router.refresh();
   }
 
   async function handleAddCompetitor(e: React.FormEvent) {
@@ -212,6 +235,30 @@ export function AgencyDashboardClient({
     }
     setNewCompetitor('');
     router.refresh();
+  }
+
+  async function handleRemoveProject(e: React.FormEvent) {
+    e.preventDefault();
+    if (!removeTarget) return;
+    setRemoving(true);
+    setRemoveError(null);
+    try {
+      const res = await fetch('/api/admin/projects', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: removeTarget.id, confirmName: removeConfirm }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRemoveError(data.error ?? 'Could not remove the project');
+        return;
+      }
+      setRemoveTarget(null);
+      setRemoveConfirm('');
+      router.refresh();
+    } finally {
+      setRemoving(false);
+    }
   }
 
   async function handleDeleteCompetitor(projectId: string, id: string) {
@@ -427,7 +474,7 @@ export function AgencyDashboardClient({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowProjectModal(true)}
+                    onClick={() => { setErrorMsg(null); setShowProjectModal(true); }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#E85D3F] text-white hover:bg-[#D64E31] cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -537,6 +584,19 @@ export function AgencyDashboardClient({
                               >
                                 <span>Keywords</span>
                               </button>
+                              {user.role === 'agency_super_admin' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRemoveTarget({ id: project.id, name: project.name });
+                                    setRemoveConfirm('');
+                                    setRemoveError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-[#FECACA] text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
+                                >
+                                  <span>Remove</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         )}
@@ -912,13 +972,86 @@ export function AgencyDashboardClient({
       )}
 
       {/* Modal: Create Project */}
+      {removeTarget && (
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
+          <div role="dialog" aria-modal="true" aria-labelledby="remove-project-title" className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-md p-6">
+            <h3 id="remove-project-title" className="text-base font-semibold mb-2">
+              Remove {removeTarget.name}?
+            </h3>
+            <p className="text-xs text-[#4B5563] mb-4">
+              This permanently deletes the project and all its audits, reports, keywords, competitors and history. It cannot be undone.
+              Spend records are kept so the monthly budget stays correct. If this is the client&apos;s only website and the client has no
+              logins or spend yet, the empty client is removed too.
+            </p>
+            <form onSubmit={handleRemoveProject} className="space-y-3">
+              {removeError && (
+                <div role="alert" className="px-3 py-2 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                  {removeError}
+                </div>
+              )}
+              <div>
+                <label htmlFor="remove-confirm" className="block text-xs font-medium text-[#374151] mb-1">
+                  Type <span className="font-semibold">{removeTarget.name}</span> to confirm
+                </label>
+                <input
+                  id="remove-confirm"
+                  value={removeConfirm}
+                  onChange={(e) => setRemoveConfirm(e.target.value)}
+                  autoComplete="off"
+                  className="w-full px-3 py-2 text-sm bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#E85D3F]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRemoveTarget(null)}
+                  className="px-4 py-2 text-xs font-medium rounded-xl border border-[#E6E8EC] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={removing || removeConfirm.trim().toLowerCase() !== removeTarget.name.trim().toLowerCase()}
+                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#B91C1C] text-white cursor-pointer disabled:opacity-50"
+                >
+                  {removing ? 'Removing…' : 'Remove project'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {showProjectModal && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center p-4 z-50">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-md p-6">
             <h3 className="text-base font-semibold mb-4">
-              New website project ({activeOrg.name})
+              New website project
             </h3>
             <form onSubmit={handleCreateProject} className="space-y-3">
+              {errorMsg && (
+                <div role="alert" className="px-3 py-2 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+                  {errorMsg}
+                </div>
+              )}
+              <div>
+                <span className="block text-xs font-medium text-[#374151] mb-1">Client</span>
+                <Select
+                  value={projClient}
+                  onChange={setProjClient}
+                  ariaLabel="Client"
+                  className="w-full"
+                  options={[
+                    { value: NEW_CLIENT, label: '+ New client (a separate business)' },
+                    ...organizations.map((o) => ({ value: o.id, label: `Add to ${o.name}` })),
+                  ]}
+                />
+                <p className="text-[11px] text-[#6B7280] mt-1">
+                  {projClient === NEW_CLIENT
+                    ? 'Creates a client named after the project, with its own data, budget and client logins.'
+                    : 'Use this for another site owned by the same business.'}
+                </p>
+              </div>
               <div>
                 <label className="block text-xs font-medium text-[#374151] mb-1">
                   Project Name
@@ -944,30 +1077,31 @@ export function AgencyDashboardClient({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#374151] mb-1">
-                  Target Country (ISO-2)
+                <label htmlFor="proj-country" className="block text-xs font-medium text-[#374151] mb-1">
+                  Target country
                 </label>
-                <input
-                  required
-                  maxLength={2}
-                  value={projCountry}
-                  onChange={(e) => setProjCountry(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 text-sm border border-[#E6E8EC] rounded-xl"
-                />
+                <CountryCombobox id="proj-country" value={projCountry} onChange={setProjCountry} />
+                <p className="text-[11px] text-[#6B7280] mt-1">
+                  The market you want to rank in. Rank checks, keyword ideas and the local grid search from this country.
+                </p>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowProjectModal(false)}
+                  onClick={() => {
+                    setShowProjectModal(false);
+                    setErrorMsg(null);
+                  }}
                   className="px-4 py-2 text-xs font-medium rounded-xl border border-[#E6E8EC] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer"
+                  disabled={creatingProject}
+                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer disabled:opacity-60"
                 >
-                  Create Project
+                  {creatingProject ? 'Creating…' : 'Create Project'}
                 </button>
               </div>
             </form>

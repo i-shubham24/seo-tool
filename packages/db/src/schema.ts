@@ -1571,3 +1571,29 @@ export const lighthousePageScans = pgTable(
   },
   (table) => [index('idx_lighthouse_scans_project').on(table.projectId, table.scannedAt)]
 );
+
+/** Page Inspector results (spec 13): one row per inspected URL, mobile + desktop merged. */
+export const pageInspections = pgTable(
+  'page_inspections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id').notNull(),
+    url: text('url').notNull(),
+    status: text('status').notNull().default('ok'),
+    errorMessage: text('error_message'),
+    score: smallint('score'),
+    categoryScoresJson: jsonb('category_scores_json').notNull().default({}),
+    issuesJson: jsonb('issues_json').notNull().default([]),
+    metricsJson: jsonb('metrics_json').notNull().default({}),
+    screenshotMobile: text('screenshot_mobile'),
+    screenshotDesktop: text('screenshot_desktop'),
+    inspectedAt: timestamp('inspected_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_page_inspections_project').on(table.projectId, table.inspectedAt)]
+);

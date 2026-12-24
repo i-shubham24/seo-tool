@@ -1,4 +1,5 @@
 import { processLighthouseJob, type LighthouseJob } from './workers/lighthouse-worker.js';
+import { processPageInspectJob, type PageInspectJob } from './workers/page-inspector-worker.js';
 import { config } from 'dotenv';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -128,10 +129,15 @@ async function main() {
     });
   });
 
-  const crawlWorker = new Worker<CrawlJobPayload | LighthouseJob>(
+  const crawlWorker = new Worker<CrawlJobPayload | LighthouseJob | PageInspectJob>(
     QUEUE_NAMES.CRAWL,
     async (job) => {
       log('info', 'Processing crawl job', { jobId: job.id, data: job.data });
+      if (job.name === 'page-inspect') {
+        const pi = await processPageInspectJob(job.data);
+        log('info', 'Completed page inspection', { jobId: job.id, result: pi });
+        return pi;
+      }
       if (job.name === 'lighthouse-site-scan') {
         const lh = await processLighthouseJob(job.data);
         log('info', 'Completed Lighthouse scan', { jobId: job.id, result: lh });

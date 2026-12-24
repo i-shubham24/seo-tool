@@ -23,7 +23,7 @@ import {
   submitIndexNowUrls,
   validateHttpTargetUrl,
 } from '@seo/providers';
-import { enqueueLighthouseScan } from '@/lib/queues';
+import { enqueueLighthouseScan, enqueuePageInspection } from '@/lib/queues';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 
@@ -73,6 +73,10 @@ const freeToolRequestSchema = z.discriminatedUnion('action', [
     action: z.literal('lighthouse_scan'),
     maxPages: z.number().int().min(1).max(30).default(15),
     formFactor: z.enum(['mobile', 'desktop']).default('mobile'),
+  }),
+  z.object({
+    action: z.literal('page_inspect'),
+    maxPages: z.number().int().min(1).max(25).default(10),
   }),
 ]);
 
@@ -264,6 +268,15 @@ export async function POST(
       const language = languageVariant(project.targetLanguage, project.targetCountry);
       const issues = await checkGrammar(text, language);
       return NextResponse.json({ action: 'grammar', language, checkedChars: Math.min(text.length, 20_000), issues });
+    }
+
+    if (body.action === 'page_inspect') {
+      const jobId = await enqueuePageInspection({
+        projectId: project.id,
+        organizationId: project.organizationId,
+        maxPages: body.maxPages,
+      });
+      return NextResponse.json({ action: 'page_inspect', queued: true, jobId }, { status: 202 });
     }
 
     if (body.action === 'lighthouse_scan') {

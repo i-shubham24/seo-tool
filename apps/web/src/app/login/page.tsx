@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
@@ -87,9 +88,9 @@ export default function LoginPage() {
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <PasswordInput
                 id="password"
-                type="password"
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

@@ -41,7 +41,9 @@ export const updateOrganizationSchema = z.object({
 });
 
 export const createProjectSchema = z.object({
-  organizationId: z.string().min(1),
+  /** Existing client to add the website to. Omit and set `newClient` to create a client named after the project. */
+  organizationId: z.string().min(1).optional(),
+  newClient: z.boolean().optional(),
   name: z.string().min(2).max(120),
   domain: z.string().min(3).max(255),
   gscPropertyUri: z.string().max(255).nullable().optional(),
@@ -58,6 +60,9 @@ export const createProjectSchema = z.object({
     .max(10)
     .transform((v) => v.toLowerCase())
     .default('en'),
+}).refine((v) => Boolean(v.organizationId) !== Boolean(v.newClient), {
+  message: 'Choose an existing client or a new client',
+  path: ['organizationId'],
 });
 
 export const addCompetitorSchema = z.object({
@@ -148,4 +153,10 @@ export const changeOwnPasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Enter the current password').max(128),
   newPassword: passwordSchema,
   signOutOthers: z.boolean().default(false),
+});
+
+/** Removing a project: the user must type the project name to confirm. */
+export const deleteProjectSchema = z.object({
+  projectId: z.string().uuid(),
+  confirmName: z.string().trim().min(1, 'Type the project name to confirm').max(200),
 });

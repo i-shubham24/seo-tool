@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { toSerpUrlList } from '@/lib/serp-urls';
 import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { AiBudgetExceededError } from '@seo/ai';
@@ -59,7 +60,8 @@ export async function GET(
           .where(eq(contentBriefs.projectId, projectId))
           .orderBy(desc(contentBriefs.createdAt));
 
-        return { project, briefs };
+        // Return the same shape the briefs page renders (URLs only, also for older briefs).
+        return { project, briefs: briefs.map((b) => ({ ...b, serpUrlsJson: toSerpUrlList(b.serpUrlsJson) })) };
       }
     );
 

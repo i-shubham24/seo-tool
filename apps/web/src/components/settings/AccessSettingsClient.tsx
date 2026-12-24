@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Check, Copy, KeyRound, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import type { AppRole } from '@seo/db/schema';
 import type { AccessOverview } from '@/lib/user-admin';
 
@@ -232,15 +233,15 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
           <div className="space-y-3">
             <div>
               <label className={label} htmlFor="cur-pw">Current password</label>
-              <input id="cur-pw" type="password" autoComplete="current-password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} className={input} required />
+              <PasswordInput id="cur-pw" autoComplete="current-password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} className={input} required />
             </div>
             <div>
               <label className={label} htmlFor="new-pw">New password</label>
-              <input id="new-pw" type="password" autoComplete="new-password" minLength={8} value={newPw} onChange={(e) => setNewPw(e.target.value)} className={input} required />
+              <PasswordInput id="new-pw" autoComplete="new-password" minLength={8} value={newPw} onChange={(e) => setNewPw(e.target.value)} className={input} required />
             </div>
             <div>
               <label className={label} htmlFor="confirm-pw">Repeat new password</label>
-              <input id="confirm-pw" type="password" autoComplete="new-password" minLength={8} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className={input} required />
+              <PasswordInput id="confirm-pw" autoComplete="new-password" minLength={8} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className={input} required />
             </div>
             <label className="flex items-center gap-2 text-xs text-[#374151] cursor-pointer">
               <input type="checkbox" checked={signOutOthers} onChange={(e) => setSignOutOthers(e.target.checked)} />

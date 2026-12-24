@@ -229,6 +229,17 @@ html.dark .text-\[\#059669\],
 html.dark .text-\[\#065F46\] {
   color: #6ee7b7 !important;
 }
+/* Login details box: the strongest green, so the credentials stand out. */
+html.dark .text-\[\#064E3B\] {
+  color: #d1fae5 !important;
+}
+/* Google result previews use Google's own dark-mode colours. */
+html.dark .text-\[\#1A0DAB\] {
+  color: #8ab4f8 !important;
+}
+html.dark .text-\[\#4D5156\] {
+  color: #bdc1c6 !important;
+}
 
 html.dark .bg-\[\#FEF2F2\],
 html.dark .bg-\[\#FEF2F2\]\/40 {

@@ -38,6 +38,7 @@ import {
 import { SiteHealthAiPanels } from '@/components/projects/SiteHealthAiPanels';
 import { FreeSeoToolkitPanel } from '@/components/projects/FreeSeoToolkitPanel';
 import { MoreFreeToolsPanel } from '@/components/projects/MoreFreeToolsPanel';
+import { PageInspectorPanel } from '@/components/projects/PageInspectorPanel';
 import { IndexationAndDriftPanel } from '@/components/projects/IndexationAndDriftPanel';
 import { AutomationAndSitemapPanel } from '@/components/projects/AutomationAndSitemapPanel';
 import type {
@@ -94,8 +95,8 @@ const TONE_CLASSES = {
   neutral: 'bg-[#F3F4F6] text-[#6B7280]',
 };
 
-type HealthView = 'audit' | 'performance' | 'indexing' | 'tools';
-const HEALTH_VIEWS: HealthView[] = ['audit', 'performance', 'indexing', 'tools'];
+type HealthView = 'audit' | 'inspector' | 'performance' | 'indexing' | 'tools';
+const HEALTH_VIEWS: HealthView[] = ['audit', 'inspector', 'performance', 'indexing', 'tools'];
 
 export function SiteHealthClient({
   mode,
@@ -277,6 +278,7 @@ export function SiteHealthClient({
     mode === 'agency'
       ? [
           { key: 'audit', label: 'Audit' },
+          { key: 'inspector', label: 'Page check' },
           { key: 'performance', label: 'Performance' },
           { key: 'indexing', label: 'Indexing & monitoring' },
           { key: 'tools', label: 'Tools' },
@@ -938,6 +940,8 @@ export function SiteHealthClient({
           initialLogAnalyses={initialLogAnalyses}
         />
       )}
+
+      {mode === 'agency' && view === 'inspector' && <PageInspectorPanel projectId={summary.project.id} />}
 
       {mode === 'agency' && view === 'indexing' && (
         <>

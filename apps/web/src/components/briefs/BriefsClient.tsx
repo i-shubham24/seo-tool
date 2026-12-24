@@ -494,8 +494,8 @@ export function BriefsClient({
                   </h3>
                 </div>
                 <ul className="space-y-1 text-xs text-[#4F7CAC] mb-4">
-                  {selectedBrief.serpUrlsJson.map((url) => (
-                    <li key={url} className="truncate">
+                  {selectedBrief.serpUrlsJson.map((url, i) => (
+                    <li key={`${i}-${url}`} className="truncate">
                       {url}
                     </li>
                   ))}

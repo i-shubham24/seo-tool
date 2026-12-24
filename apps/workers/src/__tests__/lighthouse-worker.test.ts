@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { Database } from '@seo/db';
-import { gscDimensionDaily, lighthousePageScans, projects } from '@seo/db/schema';
-import { processLighthouseJob, type LighthouseRunner } from '../workers/lighthouse-worker.js';
+import { auditIssues, auditRuns, gscDimensionDaily, lighthousePageScans, projects } from '@seo/db/schema';
+import { pickLighthouseUrls, processLighthouseJob, type LighthouseRunner } from '../workers/lighthouse-worker.js';
 
 const PROJECT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
-function fakeDb() {
+const DEFAULT_GSC_ROWS = [
+  { page: 'https://acmedental.example.com/services', impressions: 500 },
+  { page: 'https://acmedental.example.com/', impressions: 400 },
+  { page: 'https://other-site.example.org/x', impressions: 300 },
+  { page: 'https://acmedental.example.com/contact#top', impressions: 100 },
+];
+
+function fakeDb(fixtures: { gsc?: unknown[]; auditRuns?: unknown[]; auditIssues?: unknown[] } = {}) {
+  const rowsFor = (table: unknown): unknown[] => {
+    if (table === gscDimensionDaily) return fixtures.gsc ?? DEFAULT_GSC_ROWS;
+    if (table === auditRuns) return fixtures.auditRuns ?? [];
+    if (table === auditIssues) return fixtures.auditIssues ?? [];
+    return [];
+  };
   const inserted: Array<Record<string, unknown>> = [];
   const db = {
     select: () => ({
@@ -19,15 +32,7 @@ function fakeDb() {
           },
           groupBy: () => chain,
           orderBy: () => chain,
-          limit: () =>
-            table === gscDimensionDaily
-              ? Promise.resolve([
-                  { page: 'https://acmedental.example.com/services', impressions: 500 },
-                  { page: 'https://acmedental.example.com/', impressions: 400 },
-                  { page: 'https://other-site.example.org/x', impressions: 300 },
-                  { page: 'https://acmedental.example.com/contact#top', impressions: 100 },
-                ])
-              : Promise.resolve([]),
+          limit: () => Promise.resolve(rowsFor(table)),
         };
         return chain;
       },
@@ -73,6 +78,54 @@ describe('lighthouse worker', () => {
     expect(inserted.find((r) => r.status === 'error')?.errorMessage).toContain('Navigation timeout');
     expect(inserted[0]).toMatchObject({ performance: 72, cls: '0.050', status: 'ok' });
     expect(closed).toBe(true);
+  });
+
+  it('tops up from the latest completed crawl when GSC has no pages: same host, filtered, shallow first', async () => {
+    const { db } = fakeDb({
+      gsc: [],
+      auditRuns: [{ id: 'run-1' }],
+      auditIssues: [
+        { url: 'https://acmedental.example.com/' },
+        { url: 'https://www.acmedental.example.com/services/implants/pricing' },
+        { url: 'https://acmedental.example.com/about' },
+        { url: 'https://acmedental.example.com/search?q=teeth' },
+        { url: 'https://acmedental.example.com/brochure.pdf' },
+        { url: 'https://acmedental.example.com/images/hero.jpg' },
+        { url: 'https://acmedental.example.com/sitemap.xml' },
+        { url: 'https://acmedental.example.com/cart' },
+        { url: 'https://acmedental.example.com/my-account/orders' },
+        { url: 'https://acmedental.example.com/wp-admin/options.php' },
+        { url: 'https://acmedental.example.com/blog/tag/whitening/' },
+        { url: 'https://acmedental.example.com/blog/page/2' },
+        { url: 'https://acmedental.example.com/faq#hours' },
+        { url: 'https://other-site.example.org/about' },
+        { url: 'https://acmedental.example.com/services/implants' },
+        { url: 'https://acmedental.example.com/about/' },
+        { url: 'https://acmedental.example.com/contact' },
+        { url: 'not a url' },
+      ],
+    });
+    const urls = await pickLighthouseUrls(db, PROJECT_ID, 'acmedental.example.com', 10);
+    expect(urls).toEqual([
+      'https://acmedental.example.com/',
+      'https://acmedental.example.com/about',
+      'https://acmedental.example.com/contact',
+      'https://acmedental.example.com/services/implants',
+      'https://www.acmedental.example.com/services/implants/pricing',
+    ]);
+    // maxPages still caps the list, homepage first.
+    expect(await pickLighthouseUrls(db, PROJECT_ID, 'acmedental.example.com', 2)).toEqual([
+      'https://acmedental.example.com/',
+      'https://acmedental.example.com/about',
+    ]);
+  });
+
+  it('only reads GSC when it already fills maxPages', async () => {
+    const { db } = fakeDb({ auditRuns: [{ id: 'run-1' }], auditIssues: [{ url: 'https://acmedental.example.com/about' }] });
+    expect(await pickLighthouseUrls(db, PROJECT_ID, 'acmedental.example.com', 2)).toEqual([
+      'https://acmedental.example.com/',
+      'https://acmedental.example.com/services',
+    ]);
   });
 
   it('refuses a project from another organization', async () => {

@@ -281,7 +281,8 @@ export function CompetitorLabClient({
   }
 
   const filteredRows = useMemo(() => {
-    const rows = result?.data ?? [];
+    // Only list-shaped results can be shown as rows; anything else shows the empty state.
+    const rows = Array.isArray(result?.data) ? result.data : [];
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((row) =>

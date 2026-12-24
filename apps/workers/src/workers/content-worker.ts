@@ -203,7 +203,8 @@ export async function processContentJob(
       targetKeyword: payload.targetKeyword,
       country: payload.country.toUpperCase(),
       language: payload.language.toLowerCase(),
-      serpUrlsJson: top10Urls,
+      // The briefs page lists plain links, so store the URLs only.
+      serpUrlsJson: top10Urls.map((r) => r.url),
       briefMarkdown,
       structuredBriefJson: aiRes.output,
       modelUsed: aiRes.modelId,

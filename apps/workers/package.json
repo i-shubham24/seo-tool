@@ -18,6 +18,7 @@
     "chrome-launcher": "^1.2.3",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.38.3",
+    "impeccable": "4.13.20",
     "ioredis": "^5.4.2",
     "lighthouse": "^13.9.1",
     "playwright": "^1.50.0",

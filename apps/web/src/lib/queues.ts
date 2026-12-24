@@ -85,6 +85,21 @@ export async function enqueueLighthouseScan(payload: {
   return job.id ?? 'queued';
 }
 
+/** Page Inspector (spec 13): browser checks on up to 25 pages, in the crawl queue (1 at a time). */
+export async function enqueuePageInspection(payload: { projectId: string; organizationId: string; maxPages: number }): Promise<string> {
+  const job = await getCrawlQueue().add('page-inspect', { type: 'page-inspect', ...payload }, {
+    removeOnComplete: 50,
+    removeOnFail: 50,
+  });
+  return job.id ?? 'queued';
+}
+
+/** True while a page inspection for this project is waiting or running. */
+export async function isPageInspectionRunning(projectId: string): Promise<boolean> {
+  const jobs = await getCrawlQueue().getJobs(['waiting', 'active', 'delayed'], 0, 50);
+  return jobs.some((j) => j?.name === 'page-inspect' && (j.data as { projectId?: string } | undefined)?.projectId === projectId);
+}
+
 export function getSerpQueue(): Queue {
   if (!serpQueueInstance) {
     serpQueueInstance = new Queue('serp-queue', {
