@@ -47,6 +47,40 @@ interface GeoCitabilityResult {
   };
 }
 
+/** Reads a reply as JSON without throwing on HTML error pages (e.g. a Cloudflare 52x). */
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return {
+      error:
+        res.status >= 520
+          ? `The server did not answer in time (HTTP ${res.status}). Please try again.`
+          : `Unexpected reply from the server (HTTP ${res.status}).`,
+    };
+  }
+}
+
+/** Starts a background AI task and polls it until the result is ready (up to ~6 minutes). */
+async function runAiJob(url: string): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> {
+  const start = await fetch(url, { method: 'POST' });
+  const started = await readJson(start);
+  if (!start.ok || typeof started.jobId !== 'string') {
+    return { ok: false, error: (started.error as string) ?? 'Could not start the AI task' };
+  }
+  const deadline = Date.now() + 6 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const res = await fetch(`${url}?job=${encodeURIComponent(started.jobId)}`, { cache: 'no-store' });
+    if (res.status === 202) continue;
+    const json = await readJson(res);
+    if (!res.ok || json.error) return { ok: false, error: (json.error as string) ?? 'The AI task failed' };
+    return { ok: true, data: json };
+  }
+  return { ok: false, error: 'The AI task is taking too long. Please try again in a minute.' };
+}
+
 export function SiteHealthAiPanels({
   projectId,
   hasCompletedAudit = true,
@@ -67,16 +101,14 @@ export function SiteHealthAiPanels({
     setFixLoading(true);
     setFixError(null);
     try {
-      const res = await fetch(
-        `/api/agency/projects/${projectId}/ai/technical-fixes`,
-        { method: 'POST' }
-      );
-      const json = await res.json();
-      if (!res.ok) {
-        setFixError(json.error ?? 'Failed to prioritize technical fixes');
+      const out = await runAiJob(`/api/agency/projects/${projectId}/ai/technical-fixes`);
+      if (!out.ok) {
+        setFixError(out.error);
         return;
       }
-      setFixData(json as TechnicalFixResult);
+      setFixData(out.data as TechnicalFixResult);
+    } catch {
+      setFixError('Could not reach the server. Check your connection and try again.');
     } finally {
       setFixLoading(false);
     }
@@ -86,15 +118,14 @@ export function SiteHealthAiPanels({
     setGeoLoading(true);
     setGeoError(null);
     try {
-      const res = await fetch(`/api/agency/projects/${projectId}/ai/geo-audit`, {
-        method: 'POST',
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setGeoError(json.error ?? 'Failed to run GEO citability audit');
+      const out = await runAiJob(`/api/agency/projects/${projectId}/ai/geo-audit`);
+      if (!out.ok) {
+        setGeoError(out.error);
         return;
       }
-      setGeoData(json as GeoCitabilityResult);
+      setGeoData(out.data as GeoCitabilityResult);
+    } catch {
+      setGeoError('Could not reach the server. Check your connection and try again.');
     } finally {
       setGeoLoading(false);
     }

@@ -17,6 +17,9 @@ import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
 import type { AppRole } from '@seo/db/schema';
+import type { BacklinkIntelView } from '@/lib/backlink-intel';
+import { stableNumber } from '@/lib/stable-format';
+import { BacklinkIntelPanel } from './BacklinkIntelPanel';
 
 export interface OutreachProspectRow {
   id: string;
@@ -76,6 +79,7 @@ interface BacklinkEngineClientProps {
     openPageRank: number | null;
     referringDomainsCount: number | null;
   }>;
+  intelView: BacklinkIntelView;
 }
 
 const STATUS_BADGE: Record<OutreachProspectRow['status'], string> = {
@@ -93,6 +97,7 @@ export function BacklinkEngineClient({
   initialProspects,
   latestBing,
   authorityRows,
+  intelView,
 }: BacklinkEngineClientProps) {
   const isSuperAdmin = user.role === 'agency_super_admin';
   const [selectedDomain, setSelectedDomain] = useState(
@@ -242,20 +247,30 @@ export function BacklinkEngineClient({
       user={user}
       activeOrgId={organization.id}
     >
-            <ProjectHeader
+      <ProjectHeader
         projectId={project.id}
         projectName={project.name}
         domain={project.domain}
         title="Backlinks"
-        description="Referring domains, competitor broken links and outreach pitches."
+        description="Your link profile, new and lost links, competitor comparison and outreach targets."
       />
+
+      <BacklinkIntelPanel
+        projectId={project.id}
+        clientDomain={project.normalizedDomain}
+        competitorCount={competitors.length}
+        initialView={intelView}
+        isSuperAdmin={isSuperAdmin}
+      />
+
+      <h2 className="text-xs font-semibold text-[#6B7280] uppercase tracking-wide mb-3">Free link tools</h2>
 
       {/* Authority Summary Strip */}
       <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <div className="text-[11px] text-[#6B7280]">Bing Referring Domains</div>
           <div className="mt-1 text-xl font-semibold tabular-nums">
-            {latestBing ? latestBing.referringDomainsCount.toLocaleString() : 'Not synced'}
+            {latestBing ? stableNumber(latestBing.referringDomainsCount) : 'Not synced'}
           </div>
         </div>
         <div>

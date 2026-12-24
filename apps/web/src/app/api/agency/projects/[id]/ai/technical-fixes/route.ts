@@ -9,6 +9,7 @@ import {
 } from '@/lib/ai-web-ledger';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
+import { aiJobStatusResponse, startAiJob } from '@/lib/ai-jobs';
 
 export async function POST(
   req: Request,
@@ -77,51 +78,68 @@ export async function POST(
 
     if (!payload.latestRun) {
       return NextResponse.json(
-        { error: 'Run a completed site audit before generating AI fix priorities' },
+        {
+          error:
+            'Run a completed site audit before generating AI fix priorities',
+        },
         { status: 400 }
       );
     }
 
-    const rawSummary = (payload.latestRun.rawSummaryJson ?? {}) as Record<
+    const latestRun = payload.latestRun;
+    const rawSummary = (latestRun.rawSummaryJson ?? {}) as Record<
       string,
       unknown
     >;
 
-    const result = await runTechnicalFixPrioritizer({
-      organizationId: payload.project.organizationId,
-      projectId: payload.project.id,
-      userId: ctx.user.id,
-      contextData: {
-        projectDomain: payload.project.normalizedDomain,
-        auditSummary: {
-          pagesCrawled: payload.latestRun.pagesCrawled,
-          healthScore: payload.latestRun.healthScore,
-          geoScore: payload.latestRun.geoScore,
-          criticalCount: payload.latestRun.criticalCount,
-          warningCount: payload.latestRun.warningCount,
-          infoCount: payload.latestRun.infoCount,
-          newIssuesCount: payload.latestRun.newIssuesCount,
-          fixedIssuesCount: payload.latestRun.fixedIssuesCount,
-          orphanPagesCount: payload.latestRun.orphanPagesCount,
-          skippedRulesCount:
-            typeof rawSummary.skippedRulesCount === 'number'
-              ? rawSummary.skippedRulesCount
-              : 0,
-        },
-        cwvSnapshot: payload.latestRun.cwvSnapshotJson,
-        topIssues: payload.issues,
-      },
-      ledgerWriter: createWebAiLedgerWriter(),
-      budgetChecker: createWebAiBudgetChecker(),
-    });
+    const jobId = startAiJob(
+      ctx.orgId,
+      `technical-fixes:${payload.project.id}`,
+      async () => {
+        const result = await runTechnicalFixPrioritizer({
+          organizationId: payload.project.organizationId,
+          projectId: payload.project.id,
+          userId: ctx.user.id,
+          contextData: {
+            projectDomain: payload.project.normalizedDomain,
+            auditSummary: {
+              pagesCrawled: latestRun.pagesCrawled,
+              healthScore: latestRun.healthScore,
+              geoScore: latestRun.geoScore,
+              criticalCount: latestRun.criticalCount,
+              warningCount: latestRun.warningCount,
+              infoCount: latestRun.infoCount,
+              newIssuesCount: latestRun.newIssuesCount,
+              fixedIssuesCount: latestRun.fixedIssuesCount,
+              orphanPagesCount: latestRun.orphanPagesCount,
+              skippedRulesCount:
+                typeof rawSummary.skippedRulesCount === 'number'
+                  ? rawSummary.skippedRulesCount
+                  : 0,
+            },
+            cwvSnapshot: latestRun.cwvSnapshotJson,
+            topIssues: payload.issues,
+          },
+          ledgerWriter: createWebAiLedgerWriter(),
+          budgetChecker: createWebAiBudgetChecker(),
+        });
 
-    return NextResponse.json({
-      auditRunId: payload.latestRun.id,
-      modelUsed: result.modelId,
-      estimatedCostMicroUsd: result.estimatedCostMicroUsd,
-      output: result.output,
-    });
+        return {
+          auditRunId: latestRun.id,
+          modelUsed: result.modelId,
+          estimatedCostMicroUsd: result.estimatedCostMicroUsd,
+          output: result.output,
+        };
+      }
+    );
+
+    return NextResponse.json({ jobId }, { status: 202 });
   } catch (err) {
     return handleApiError(err);
   }
+}
+
+/** Polls a running AI task started by POST (keeps slow Gemini calls clear of Cloudflare's 100s limit). */
+export async function GET(req: Request) {
+  return aiJobStatusResponse(req);
 }

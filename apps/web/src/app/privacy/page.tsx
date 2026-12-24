@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EmailText } from '@/components/ui/EmailText';
 import { ArrowLeft, Compass, ShieldCheck } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -100,7 +101,7 @@ export default function PrivacyPolicyPage() {
                 <dt className="inline font-semibold text-[#111827]">
                   Privacy Contact:{' '}
                 </dt>
-                <dd className="inline">{privacyEmail}</dd>
+                <dd className="inline"><EmailText email={privacyEmail} /></dd>
               </div>
               <div>
                 <dt className="inline font-semibold text-[#111827]">
@@ -438,7 +439,7 @@ export default function PrivacyPolicyPage() {
               </li>
               <li>
                 <strong>Requesting Data Deletion:</strong> Email{' '}
-                <strong>{privacyEmail}</strong> with the subject line{' '}
+                <strong><EmailText email={privacyEmail} /></strong> with the subject line{' '}
                 <code>&quot;Data Deletion Request&quot;</code> and the connected
                 domain name. Stored OAuth tokens are revoked and purged
                 immediately (or within <strong>7 business days</strong>), live
@@ -457,7 +458,7 @@ export default function PrivacyPolicyPage() {
               Depending on your jurisdiction, you may request access to,
               correction of, export of, restriction of, or deletion of personal
               information we hold about you, as well as withdraw consent for
-              future processing, by emailing <strong>{privacyEmail}</strong>. We
+              future processing, by emailing <strong><EmailText email={privacyEmail} /></strong>. We
               respond to verified requests typically within 30 days (or shorter
               where required by applicable law).
             </p>
@@ -494,7 +495,7 @@ export default function PrivacyPolicyPage() {
               11. Contact Us
             </h2>
             <p>
-              <strong>Email:</strong> {privacyEmail}
+              <strong>Email:</strong> <EmailText email={privacyEmail} />
             </p>
             <p>
               <strong>Organization:</strong> {operatorName}

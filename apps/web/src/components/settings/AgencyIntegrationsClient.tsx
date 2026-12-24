@@ -1,5 +1,6 @@
 'use client';
 
+import { EmailText } from '@/components/ui/EmailText';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -323,7 +324,7 @@ export function AgencyIntegrationsClient({
                     {item.accountEmail && (
                       <div className="flex items-center gap-2 text-[11px] text-[#4B5563]">
                         <span className="font-mono truncate max-w-[320px]">
-                          {item.accountEmail}
+                          <EmailText email={item.accountEmail} />
                         </span>
                         <button
                           type="button"

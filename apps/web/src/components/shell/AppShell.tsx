@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { EmailText } from '@/components/ui/EmailText';
 import {
   Activity,
   BarChart3,
@@ -28,6 +29,7 @@ import {
   Sparkles,
   Sun,
   X,
+  Swords,
 } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import type { AppRole } from '@seo/db/schema';
@@ -45,6 +47,7 @@ export interface NavItem {
     | 'keywords'
     | 'tasks'
     | 'links'
+    | 'competitors'
     | 'ai'
     | 'content';
   /** Section heading this item sits under in the sidebar. */
@@ -81,6 +84,7 @@ const iconMap = {
   keywords: Search,
   tasks: ListChecks,
   links: Link2,
+  competitors: Swords,
   ai: Sparkles,
   content: PenLine,
 };
@@ -136,6 +140,7 @@ export function AppShell({
           { label: 'Overview', href: projectHref(''), icon: 'seo', group: 'Project', needsProject: true },
           { label: 'Site Health', href: projectHref('/health'), icon: 'health', group: 'Project', needsProject: true },
           { label: 'Keywords', href: projectHref('/competitors'), icon: 'keywords', group: 'Project', needsProject: true },
+          { label: 'Competitors', href: projectHref('/competitor-analysis'), icon: 'competitors', group: 'Project', needsProject: true },
           { label: 'Action Plan', href: projectHref('/action-plan'), icon: 'tasks', group: 'Project', needsProject: true },
           { label: 'Backlinks', href: projectHref('/backlinks'), icon: 'links', group: 'Project', needsProject: true },
           { label: 'AI Visibility', href: projectHref('/geo'), icon: 'ai', group: 'Project', needsProject: true },
@@ -510,9 +515,7 @@ export function AppShell({
                 <div className="text-xs font-medium text-[#111827] leading-tight">
                   {user.name}
                 </div>
-                <div className="text-[11px] text-[#6B7280] leading-tight">
-                  {user.email}
-                </div>
+                <EmailText className="block text-[11px] text-[#6B7280] leading-tight" email={user.email} />
               </div>
             </div>
           </div>

@@ -104,13 +104,12 @@ export function CompetitorLabClient({
   const accent = '#E85D3F';
 
   const [search, setSearch] = useState('');
-  const [mode, setMode] = useState<LookupMode>('keyword_intersection');
+  const [mode, setMode] = useState<LookupMode>('ranked_keywords');
   const [selectedCompetitor, setSelectedCompetitor] = useState(
     competitors[0]?.normalizedDomain ?? ''
   );
   const [seedKeyword, setSeedKeyword] = useState('');
   const [forceRefresh, setForceRefresh] = useState(false);
-  const [newCompetitor, setNewCompetitor] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [serpLoading, setSerpLoading] = useState(false);
@@ -179,27 +178,6 @@ export function CompetitorLabClient({
     }
   }
 
-  async function handleAddCompetitor(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newCompetitor.trim()) return;
-    setErrorMsg(null);
-    const res = await fetch(`/api/agency/projects/${project.id}/competitors`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ competitorDomain: newCompetitor }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      setErrorMsg(json.error ?? 'Failed to add competitor');
-    } else {
-      setNewCompetitor('');
-      if (json.competitor?.normalizedDomain) {
-        setSelectedCompetitor(json.competitor.normalizedDomain);
-      }
-      router.refresh();
-    }
-  }
-
   async function handleTrackKeyword(keyword: string) {
     const res = await fetch(`/api/agency/projects/${project.id}/keywords`, {
       method: 'POST',
@@ -238,24 +216,6 @@ export function CompetitorLabClient({
     } finally {
       setKdLoading(null);
     }
-  }
-
-  async function handleRemoveCompetitor(competitorId: string, domain: string) {
-    if (!window.confirm(`Stop tracking ${domain} as a competitor?`)) return;
-    setStatusMsg(null);
-    setErrorMsg(null);
-    const res = await fetch(`/api/agency/projects/${project.id}/competitors`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: competitorId }),
-    });
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      setErrorMsg(json.error ?? 'Could not remove competitor');
-      return;
-    }
-    setStatusMsg(`Removed ${domain}.`);
-    router.refresh();
   }
 
   async function handleTriggerSerpCheck() {
@@ -307,8 +267,8 @@ export function CompetitorLabClient({
         projectId={project.id}
         projectName={project.name}
         domain={project.domain}
-        title="Keywords & Competitors"
-        description="Keyword discovery, topic clusters and competitor gaps."
+        title="Keywords"
+        description="Rank tracking, keyword discovery and topic clusters."
       />
 
       {/* Top KPI Strip */}
@@ -415,10 +375,8 @@ export function CompetitorLabClient({
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: 'keyword_intersection', label: 'Keyword Gap' },
-                    { id: 'backlink_intersection', label: 'Backlink Gap' },
-                    { id: 'ranked_keywords', label: 'Ranked Keywords' },
-                    { id: 'keyword_suggestions', label: 'Keyword Ideas' },
+                    { id: 'ranked_keywords', label: 'Domain keywords' },
+                    { id: 'keyword_suggestions', label: 'Keyword ideas' },
                   ] as const
                 ).map((m) => (
                   <button
@@ -673,58 +631,22 @@ export function CompetitorLabClient({
         {/* Right Rail: Competitors & SERP Queue Trigger */}
         <div className="xl:col-span-4 space-y-5">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center gap-2 mb-2">
               <Globe className="w-4 h-4 text-[#4F7CAC]" />
-              <h2 className="text-sm font-semibold text-[#111827]">
-                Competitors
-              </h2>
+              <h2 className="text-sm font-semibold text-[#111827]">Competitors</h2>
             </div>
-
-            <form onSubmit={handleAddCompetitor} className="flex gap-2 mb-3">
-              <input
-                type="text"
-                value={newCompetitor}
-                onChange={(e) => setNewCompetitor(e.target.value)}
-                placeholder="competitor.com"
-                className="flex-1 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add
-              </button>
-            </form>
-
-            <ul className="space-y-1.5 text-xs">
-              {competitors.map((c) => {
-                const status = cachedStatuses[c.normalizedDomain];
-                return (
-                  <li
-                    key={c.id}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#F9FAFB]"
-                  >
-                    <span className="font-medium truncate">
-                      {c.normalizedDomain}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#E6E8EC] text-[#6B7280]">
-                        {status?.keywordGapCached ? 'KW Cached' : 'Uncached'}
-                      </span>
-                      <button
-                        type="button"
-                        title={`Stop tracking ${c.normalizedDomain}`}
-                        onClick={() => void handleRemoveCompetitor(c.id, c.normalizedDomain)}
-                        className="p-1 rounded-md text-[#9CA3AF] hover:text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <p className="text-xs text-[#6B7280] leading-relaxed mb-3">
+              {competitors.length === 0
+                ? 'No competitors yet.'
+                : `${competitors.length} competitor${competitors.length === 1 ? '' : 's'} tracked.`}{' '}
+              Keyword gap, traffic, share of voice and top pages are on the Competitors page.
+            </p>
+            <Link
+              href={`/agency/projects/${project.id}/competitor-analysis`}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
+            >
+              Open Competitors
+            </Link>
           </div>
 
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">

@@ -342,6 +342,8 @@ export const rankHistory = pgTable(
     position: smallint('position'),
     rankingUrl: text('ranking_url'),
     serpFeaturesJson: jsonb('serp_features_json').notNull().default([]),
+    /** Top 20 organic results of this check: [{ domain, rank }] (spec 15, share of voice). */
+    topResultsJson: jsonb('top_results_json').notNull().default([]),
     source: text('source').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1235,6 +1237,29 @@ export const globalCompetitorGapCache = pgTable(
       .default(sql`NOW() + INTERVAL '30 days'`),
   },
   (table) => [index('idx_global_gap_expires').on(table.expiresAt)]
+);
+
+/** Spec 15: shared cache for DataForSEO Labs / Backlinks competitor and link intel. */
+export const globalIntelCache = pgTable(
+  'global_intel_cache',
+  {
+    intelHash: char('intel_hash', { length: 64 }).primaryKey(),
+    kind: text('kind').notNull(),
+    target: text('target').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    language: text('language').notNull().default('en'),
+    paramsJson: jsonb('params_json').notNull().default({}),
+    resultsJson: jsonb('results_json').notNull().default({}),
+    provider: text('provider').notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull()
+      .default(sql`NOW() + INTERVAL '30 days'`),
+  },
+  (table) => [
+    index('idx_global_intel_expires').on(table.expiresAt),
+    index('idx_global_intel_kind_target').on(table.kind, table.target),
+  ]
 );
 
 // ============================================================================

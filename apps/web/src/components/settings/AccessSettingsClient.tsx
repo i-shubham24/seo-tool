@@ -6,6 +6,8 @@ import { ArrowLeft, Check, Copy, KeyRound, RefreshCw, Trash2, UserPlus } from 'l
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { EmailText } from '@/components/ui/EmailText';
+import { stableDate } from '@/lib/stable-format';
 import type { AppRole } from '@seo/db/schema';
 import type { AccessOverview } from '@/lib/user-admin';
 
@@ -227,7 +229,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
             <h2 className="text-sm font-semibold text-[#111827]">Agency admin password</h2>
           </div>
           <p className="text-xs text-[#6B7280] mb-4">
-            Changes the password for <span className="font-medium text-[#111827]">{user.email}</span>, the login your
+            Changes the password for <EmailText className="font-medium text-[#111827]" email={user.email} />, the login your
             SEO team shares. At least 8 characters.
           </p>
           <div className="space-y-3">
@@ -382,7 +384,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
                       <tr key={`${l.organizationId}:${l.userId}`} className="border-b border-[#F3F4F6] align-top">
                         <td className="py-2.5 pr-3">
                           <div className="font-medium text-[#111827]">{l.name}</div>
-                          <div className="text-[#6B7280]">{l.email}</div>
+                          <EmailText className="block text-[#6B7280]" email={l.email} />
                         </td>
                         <td className="py-2.5 pr-3">{l.organizationName}</td>
                         <td className="py-2.5 pr-3">
@@ -394,7 +396,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
                           </div>
                         </td>
                         <td className="py-2.5 pr-3 text-[#6B7280]">
-                          {l.lastSignInAt ? new Date(l.lastSignInAt).toLocaleDateString() : 'Never'}
+                          {l.lastSignInAt ? stableDate(l.lastSignInAt) : 'Never'}
                         </td>
                         <td className="py-2.5 text-right">
                           {resetFor === l.userId ? (
