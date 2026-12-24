@@ -1,12 +1,17 @@
 import { notFound } from 'next/navigation';
-import { AuthError, requireSession } from '@/lib/rbac';
+import { getLatestPublication, readableProjectName } from '@/lib/client-publication';
+import type { loadCwvAndBotLogs } from '@/lib/cwv-logs';
+import { requireSession } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
-import { loadCwvAndBotLogs } from '@/lib/cwv-logs';
-import { loadSiteHealthIssues, loadSiteHealthSummary } from '@/lib/site-health';
+import { loadSiteHealthIssues, type SiteHealthIssuesResponse } from '@/lib/site-health';
 import { SiteHealthClient } from '@/components/projects/SiteHealthClient';
+import { NotPublishedNotice } from '@/components/portal/NotPublishedNotice';
 
 export const dynamic = 'force-dynamic';
 
+type CwvAndLogs = Awaited<ReturnType<typeof loadCwvAndBotLogs>>;
+
+/** Client portal Site Health: the frozen copy from the latest publication (spec 14). */
 export default async function PortalSiteHealthPage({
   params,
 }: {
@@ -17,34 +22,36 @@ export default async function PortalSiteHealthPage({
   if (!parsed.success) notFound();
 
   const ctx = await requireSession();
+  const projectName = await readableProjectName(ctx, parsed.data);
+  if (!projectName) notFound();
 
-  let summary;
-  let issues;
-  let cwvAndLogs;
-  try {
-    summary = await loadSiteHealthSummary(ctx, parsed.data);
-    issues = await loadSiteHealthIssues(ctx, parsed.data, {
-      auditRunId: summary.latestCompletedRun?.id,
-      page: 1,
-      pageSize: 25,
-    });
-    cwvAndLogs = await loadCwvAndBotLogs(ctx, parsed.data);
-  } catch (err) {
-    if (err instanceof AuthError && err.status === 404) {
-      notFound();
-    }
-    throw err;
+  const user = { name: ctx.user.name, email: ctx.user.email, role: ctx.role };
+  const pub = await getLatestPublication(ctx, parsed.data);
+  const summary = pub?.snapshot.healthSummary;
+  if (!pub || !summary) {
+    return <NotPublishedNotice user={user} organization={ctx.organization} projectId={parsed.data} projectName={projectName} />;
   }
+
+  const issues: SiteHealthIssuesResponse = pub.auditRunId
+    ? await loadSiteHealthIssues(
+        ctx,
+        parsed.data,
+        { auditRunId: pub.auditRunId, page: 1, pageSize: 25 },
+        { asClient: true }
+      )
+    : { auditRunId: null, total: 0, page: 1, pageSize: 25, categories: [], issues: [] };
+  const cwvAndLogs = (pub.snapshot.cwvAndLogs ?? { cwvSnapshots: [], logAnalyses: [] }) as CwvAndLogs;
 
   return (
     <SiteHealthClient
       mode="portal"
-      user={{ name: ctx.user.name, email: ctx.user.email, role: ctx.role }}
+      user={user}
       organization={ctx.organization}
       initialSummary={summary}
       initialIssues={issues}
       initialCwvSnapshots={cwvAndLogs.cwvSnapshots}
       initialLogAnalyses={cwvAndLogs.logAnalyses}
+      hasPublishedPageCheck={Boolean(pub.pageCheckBatchId)}
     />
   );
 }

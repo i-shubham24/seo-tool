@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getTenantDb, handleApiError } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 import { loadSiteHealthIssues } from '@/lib/site-health';
+import { requirePublication } from '@/lib/client-publication';
 
 const issuesQuerySchema = z.object({
   auditRunId: z.string().uuid().optional(),
@@ -35,7 +36,12 @@ export async function GET(
     };
 
     const filters = issuesQuerySchema.parse(rawParams);
-    const data = await loadSiteHealthIssues(ctx, projectId, filters);
+    // Frozen copy (spec 14): only issues of the published audit run, in client wording.
+    const pub = await requirePublication(ctx, projectId);
+    if (!pub.auditRunId) {
+      return NextResponse.json({ auditRunId: null, total: 0, page: 1, pageSize: filters.pageSize, categories: [], issues: [] });
+    }
+    const data = await loadSiteHealthIssues(ctx, projectId, { ...filters, auditRunId: pub.auditRunId }, { asClient: true });
     return NextResponse.json(data);
   } catch (err) {
     return handleApiError(err);

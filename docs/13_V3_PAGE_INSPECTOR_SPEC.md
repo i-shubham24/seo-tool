@@ -39,6 +39,13 @@ For each inspected page, one fast-model call (Gemini Flash by default, routed th
 
 Guardrails: agency roles only; checked against the monthly budget and recorded in `api_usage_ledger` (provider `ai`); results cached by page content hash so an unchanged page is never re-reviewed.
 
+**Phase 2 as built (Dec 2026):**
+- Free writing checks run on every Page check and count in the score (new "Writing" category, weight 20): stock phrases, sentences over 30 words, thin pages (under 150 words, homepage exempt), sentences repeated 3+ times, exclamation overuse, and LanguageTool spelling/grammar (self-hosted sidecar).
+- The AI review is an opt-in switch per run. One `fast`-tier call per page (`gemini-3.1-flash-lite` on the server) gets the page text (6,000 characters max), title, meta description, headings, images without alt, the issues already found, and the first-screen screenshots for phone and laptop. Output is Zod-validated: summary, up to 6 writing and 6 visual findings, and suggested title, meta description, H1, slug and alt texts.
+- AI findings are shown separately and do not change the page score, so scores stay comparable between runs.
+- Cost control: the budget is checked before every call; every call is written to `api_usage_ledger`; the first budget or configuration failure stops AI for the rest of the batch; an unchanged page (same text hash, `content_hash` column) reuses its last review for $0.
+- Data: `page_inspections.ai_review_json` and `content_hash` (migration 0023).
+
 ### Phase 3: Fixes in the workflow
 
 - Inspector issues feed the Action Plan (one task per problem type, not per element).

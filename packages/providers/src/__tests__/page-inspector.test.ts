@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analyzeGrammar,
   analyzeImages,
+  analyzeWriting,
   analyzeLayout,
   analyzeSlug,
   analyzeSpeed,
@@ -109,10 +111,44 @@ describe('page inspector rules', () => {
     expect(merged[0]).toMatchObject({ severity: 'critical', devices: ['desktop', 'mobile'] });
   });
 
+  it('flags stock phrases, thin pages, long sentences and repeats, and never on clean copy', () => {
+    const stock = analyzeWriting({
+      text: 'We pride ourselves on world-class, cutting-edge solutions. Look no further for a one-stop shop that will take your business to the next level.',
+      isHomepage: true,
+    });
+    expect(stock.find((i) => i.rule === 'writing-stock-phrases')).toMatchObject({ severity: 'warning' });
+    expect(stock.find((i) => i.rule === 'writing-thin-content')).toBeUndefined(); // homepage may be short
+
+    const thin = analyzeWriting({ text: 'Over centre latch. Zinc plated. Buy now.', isHomepage: false });
+    expect(thin.map((i) => i.rule)).toContain('writing-thin-content');
+
+    const repeated = Array(3).fill('Free delivery on every order over one hundred dollars across Australia.').join(' ');
+    expect(analyzeWriting({ text: `${repeated} ${'Real detail here. '.repeat(60)}`, isHomepage: false }).map((i) => i.rule)).toContain(
+      'writing-repeated-text'
+    );
+
+    const clean = analyzeWriting({
+      text: 'This latch fits most truck bodies and trailers. It is made from zinc plated steel. ' +
+        'Each one holds up to 450 kg. We ship from Brisbane within one business day. '.repeat(12),
+      isHomepage: false,
+    });
+    expect(clean.filter((i) => i.rule !== 'writing-repeated-text')).toEqual([]);
+  });
+
+  it('groups spelling and grammar matches and ignores style notes', () => {
+    expect(analyzeGrammar([{ kind: 'style', message: 'x', context: 'a', suggestions: [] }])).toEqual([]);
+    const r = analyzeGrammar([
+      { kind: 'spelling', message: 'typo', context: 'Teh latch', suggestions: ['The'] },
+      { kind: 'grammar', message: 'agreement', context: 'they is', suggestions: ['they are'] },
+    ]);
+    expect(r[0]).toMatchObject({ rule: 'writing-grammar', category: 'writing' });
+    expect(r[0]!.evidence[0]).toContain('→ The');
+  });
+
   it('scores a clean page 100 and penalises by severity and weight', () => {
     expect(scoreInspection([]).score).toBe(100);
     const r = scoreInspection(analyzeLayout({ viewportWidth: 390, documentWidth: 500, overflowingElements: [], smallTapTargets: [], clippedText: [] }, 'mobile'));
     expect(r.categories.layout).toBe(55);
-    expect(r.score).toBe(89);
+    expect(r.score).toBe(91);
   });
 });

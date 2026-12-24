@@ -22,6 +22,7 @@ import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
 import type { AppRole } from '@seo/db/schema';
+import { stableNumber } from '@/lib/stable-format';
 import {
   KeywordDiscoveryPanel,
   type GscSeedQuery,
@@ -602,7 +603,7 @@ export function CompetitorLabClient({
                               <td className="py-2">
                                 {row.searchVolume !== null &&
                                 row.searchVolume !== undefined
-                                  ? Number(row.searchVolume).toLocaleString()
+                                  ? stableNumber(Number(row.searchVolume))
                                   : '—'}
                               </td>
                               <td className="py-2">

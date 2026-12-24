@@ -13,6 +13,7 @@ import {
   RefreshCw,
   TrendingDown,
 } from 'lucide-react';
+import { PublishToClientButton } from '@/components/projects/PublishToClientButton';
 import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { InsightsFeed } from '@/components/insights/InsightsFeed';
 import { AppShell } from '@/components/shell/AppShell';
@@ -356,6 +357,8 @@ export function ProjectOverviewClient({
         domain={data.project.domain}
         actions={
           mode === 'agency' ? (
+            <div className="flex items-center gap-2">
+            <PublishToClientButton projectId={data.project.id} />
             <button
               type="button"
               disabled={syncing}
@@ -366,6 +369,7 @@ export function ProjectOverviewClient({
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
               <span>{syncing ? 'Syncing…' : 'Sync data'}</span>
             </button>
+            </div>
           ) : undefined
         }
       />

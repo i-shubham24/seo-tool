@@ -1572,6 +1572,27 @@ export const lighthousePageScans = pgTable(
   (table) => [index('idx_lighthouse_scans_project').on(table.projectId, table.scannedAt)]
 );
 
+/** Publish to client (spec 14): what the client portal may show. Newest row per project wins. */
+export const clientPublications = pgTable(
+  'client_publications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    publishedBy: text('published_by'),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+    auditRunId: uuid('audit_run_id'),
+    pageCheckBatchId: uuid('page_check_batch_id'),
+    sections: text('sections').array().notNull().default([]),
+    snapshotJson: jsonb('snapshot_json').notNull().default({}),
+  },
+  (table) => [index('idx_client_publications_project').on(table.projectId, table.publishedAt)]
+);
+
 /** Page Inspector results (spec 13): one row per inspected URL, mobile + desktop merged. */
 export const pageInspections = pgTable(
   'page_inspections',
@@ -1593,7 +1614,16 @@ export const pageInspections = pgTable(
     metricsJson: jsonb('metrics_json').notNull().default({}),
     screenshotMobile: text('screenshot_mobile'),
     screenshotDesktop: text('screenshot_desktop'),
+    /** Phase 2 AI review: { status, model, costMicroUsd, cached, review?, reason? }. */
+    aiReviewJson: jsonb('ai_review_json'),
+    /** Hash of the text the AI review depends on, to reuse reviews of unchanged pages. */
+    contentHash: text('content_hash'),
+    /** Set on every row of a batch when the worker finishes it; only finished batches can be published. */
+    batchCompletedAt: timestamp('batch_completed_at', { withTimezone: true }),
     inspectedAt: timestamp('inspected_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('idx_page_inspections_project').on(table.projectId, table.inspectedAt)]
+  (table) => [
+    index('idx_page_inspections_project').on(table.projectId, table.inspectedAt),
+    index('idx_page_inspections_content_hash').on(table.projectId, table.contentHash),
+  ]
 );

@@ -86,7 +86,12 @@ export async function enqueueLighthouseScan(payload: {
 }
 
 /** Page Inspector (spec 13): browser checks on up to 25 pages, in the crawl queue (1 at a time). */
-export async function enqueuePageInspection(payload: { projectId: string; organizationId: string; maxPages: number }): Promise<string> {
+export async function enqueuePageInspection(payload: {
+  projectId: string;
+  organizationId: string;
+  maxPages: number;
+  aiReview: boolean;
+}): Promise<string> {
   const job = await getCrawlQueue().add('page-inspect', { type: 'page-inspect', ...payload }, {
     removeOnComplete: 50,
     removeOnFail: 50,

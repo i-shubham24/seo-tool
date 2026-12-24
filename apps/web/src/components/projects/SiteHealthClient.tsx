@@ -39,6 +39,7 @@ import { SiteHealthAiPanels } from '@/components/projects/SiteHealthAiPanels';
 import { FreeSeoToolkitPanel } from '@/components/projects/FreeSeoToolkitPanel';
 import { MoreFreeToolsPanel } from '@/components/projects/MoreFreeToolsPanel';
 import { PageInspectorPanel } from '@/components/projects/PageInspectorPanel';
+import { PublishToClientButton } from '@/components/projects/PublishToClientButton';
 import { IndexationAndDriftPanel } from '@/components/projects/IndexationAndDriftPanel';
 import { AutomationAndSitemapPanel } from '@/components/projects/AutomationAndSitemapPanel';
 import type {
@@ -60,6 +61,8 @@ interface SiteHealthClientProps {
   initialIssues: SiteHealthIssuesResponse;
   initialCwvSnapshots?: BulkCwvSnapshotItem[];
   initialLogAnalyses?: BotLogAnalysisItem[];
+  /** Portal only: the publication includes a Page check batch (spec 14). */
+  hasPublishedPageCheck?: boolean;
 }
 
 function formatMs(val: number | null): string {
@@ -106,21 +109,28 @@ export function SiteHealthClient({
   initialIssues,
   initialCwvSnapshots = [],
   initialLogAnalyses = [],
+  hasPublishedPageCheck = false,
 }: SiteHealthClientProps) {
   const accent =
     mode === 'portal' ? organization.primaryColor || '#E85D3F' : '#E85D3F';
+  // Agency screens read live results; the client portal reads the published copy (spec 14).
+  const apiBase = `/api/${mode === 'agency' ? 'agency' : 'portal'}/projects/${initialSummary.project.id}`;
 
   const [view, setView] = useState<HealthView>('audit');
   useEffect(() => {
     try {
       const v = new URLSearchParams(window.location.search).get('view') as HealthView | null;
-      if (v && HEALTH_VIEWS.includes(v) && (mode === 'agency' || v === 'audit' || v === 'performance')) {
+      if (
+        v &&
+        HEALTH_VIEWS.includes(v) &&
+        (mode === 'agency' || v === 'audit' || v === 'performance' || (v === 'inspector' && hasPublishedPageCheck))
+      ) {
         setView(v);
       }
     } catch {
       // ignore
     }
-  }, [mode]);
+  }, [mode, hasPublishedPageCheck]);
   const [summary, setSummary] = useState<SiteHealthSummaryResponse>(initialSummary);
   const [issuesData, setIssuesData] = useState<SiteHealthIssuesResponse>(initialIssues);
   const [loadingIssues, setLoadingIssues] = useState(false);
@@ -152,7 +162,7 @@ export function SiteHealthClient({
     const timer = setInterval(async () => {
       try {
         const res = await fetch(
-          `/api/portal/projects/${summary.project.id}/health`
+          `${apiBase}/health`
         );
         if (res.ok) {
           const nextSummary: SiteHealthSummaryResponse = await res.json();
@@ -192,7 +202,7 @@ export function SiteHealthClient({
         params.set('pageSize', String(pageSize));
 
         const res = await fetch(
-          `/api/portal/projects/${summary.project.id}/health/issues?${params.toString()}`,
+          `${apiBase}/health/issues?${params.toString()}`,
           { signal: controller.signal }
         );
         if (res.ok && active) {
@@ -245,7 +255,7 @@ export function SiteHealthClient({
         setShowAuditModal(false);
         setActionMsg('Site audit queued on crawl-worker.');
         const refreshRes = await fetch(
-          `/api/portal/projects/${summary.project.id}/health`
+          `${apiBase}/health`
         );
         if (refreshRes.ok) {
           setSummary(await refreshRes.json());
@@ -285,6 +295,7 @@ export function SiteHealthClient({
         ]
       : [
           { key: 'audit', label: 'Audit' },
+          ...(hasPublishedPageCheck ? [{ key: 'inspector' as const, label: 'Page check' }] : []),
           { key: 'performance', label: 'Performance' },
         ];
 
@@ -329,6 +340,8 @@ export function SiteHealthClient({
         description="Technical audit results, Core Web Vitals, crawler activity and indexation."
         actions={
           mode === 'agency' ? (
+            <div className="flex items-center gap-2">
+            <PublishToClientButton projectId={summary.project.id} />
             <button
               type="button"
               disabled={isRunning}
@@ -339,6 +352,7 @@ export function SiteHealthClient({
               <Play className="w-3.5 h-3.5" />
               <span>{isRunning ? 'Audit running…' : 'Run audit'}</span>
             </button>
+            </div>
           ) : undefined
         }
       />
@@ -553,6 +567,7 @@ export function SiteHealthClient({
 
           <AuditFixList
             projectId={summary.project.id}
+            mode={mode}
             canExport={user.role !== 'client_viewer'}
             refreshKey={summary.latestRunStatus?.status === 'completed' ? String(latest?.healthScore ?? '') + String(summary.latestRunStatus?.status) : summary.latestRunStatus?.status}
           />
@@ -941,7 +956,9 @@ export function SiteHealthClient({
         />
       )}
 
-      {mode === 'agency' && view === 'inspector' && <PageInspectorPanel projectId={summary.project.id} />}
+      {view === 'inspector' && (mode === 'agency' || hasPublishedPageCheck) && (
+        <PageInspectorPanel projectId={summary.project.id} mode={mode} />
+      )}
 
       {mode === 'agency' && view === 'indexing' && (
         <>

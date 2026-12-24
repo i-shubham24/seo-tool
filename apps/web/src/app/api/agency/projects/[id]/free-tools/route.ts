@@ -77,6 +77,8 @@ const freeToolRequestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('page_inspect'),
     maxPages: z.number().int().min(1).max(25).default(10),
+    /** Phase 2: also ask the AI model to review writing and screenshots (from this client's budget). */
+    aiReview: z.boolean().default(false),
   }),
 ]);
 
@@ -275,6 +277,7 @@ export async function POST(
         projectId: project.id,
         organizationId: project.organizationId,
         maxPages: body.maxPages,
+        aiReview: body.aiReview,
       });
       return NextResponse.json({ action: 'page_inspect', queued: true, jobId }, { status: 202 });
     }

@@ -1,15 +1,22 @@
 /// <reference lib="dom" />
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { AiBudgetExceededError, AiConfigError, pageReviewCacheKey, runPageAiReview, type PageAiReview, type PageAiReviewInput } from '@seo/ai';
 import { z } from 'zod';
 import { getAdminDb, type Database } from '@seo/db';
-import { pageInspections, projects } from '@seo/db/schema';
+import { clientPublications, pageInspections, projects } from '@seo/db/schema';
 import {
+  analyzeGrammar,
   analyzeImages,
+  analyzeWriting,
+  checkGrammar,
+  imageBaseName,
+  languageToolUrl,
+  languageVariant,
   analyzeLayout,
   analyzeSlug,
   analyzeSpeed,
@@ -17,12 +24,14 @@ import {
   mergeDeviceIssues,
   scoreInspection,
   validateHttpTargetUrl,
+  type GrammarFact,
   type ImageFact,
   type InspectorDevice,
   type InspectorIssue,
   type LayoutFact,
   type SpeedFact,
 } from '@seo/providers';
+import { createDbBudgetChecker, createDbLedgerWriter } from '../ai-ledger.js';
 import { pickLighthouseUrls } from './lighthouse-worker.js';
 
 /**
@@ -36,6 +45,8 @@ export const PageInspectJobSchema = z.object({
   projectId: z.string().uuid(),
   organizationId: z.string().min(1),
   maxPages: z.number().int().min(1).max(25).default(10),
+  /** Phase 2: ask the AI model to review writing and screenshots (budget-gated, logged). */
+  aiReview: z.boolean().default(false),
 });
 export type PageInspectJob = z.infer<typeof PageInspectJobSchema>;
 
@@ -49,6 +60,12 @@ export interface PageVisitFacts {
   /** Raw Impeccable JSON findings, or null when the detector could not run. */
   impeccable: unknown[] | null;
   screenshot: Buffer | null;
+  /** First screen only (viewport), sent to the AI review. */
+  firstScreen: Buffer | null;
+  metaDescription: string;
+  headings: string[];
+  /** Main visible text, navigation/header/footer removed. */
+  mainText: string;
 }
 
 export interface PageVisitor {
@@ -75,7 +92,7 @@ export function isBlockedHost(hostname: string): boolean {
 }
 
 /** Runs in the page: collects every fact the rules need. Kept as a string-free function for Playwright. */
-function collectFactsInPage(): Omit<PageVisitFacts, 'impeccable' | 'screenshot' | 'finalUrl'> {
+function collectFactsInPage(): Omit<PageVisitFacts, 'impeccable' | 'screenshot' | 'firstScreen' | 'finalUrl'> {
   const w = window as unknown as { __insp?: { cls: number; long: Array<{ start: number; duration: number }>; scrollStart: number } };
   const vw = document.documentElement.clientWidth || window.innerWidth;
   const label = (el: Element) => {
@@ -156,6 +173,22 @@ function collectFactsInPage(): Omit<PageVisitFacts, 'impeccable' | 'screenshot' 
   const fcp = performance.getEntriesByName('first-contentful-paint')[0];
   return {
     title: document.title ?? '',
+    metaDescription: (document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '').trim().slice(0, 400),
+    headings: Array.from(document.querySelectorAll('h2, h3'))
+      .map((h) => (h.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 120))
+      .filter(Boolean)
+      .slice(0, 25),
+    mainText: (() => {
+      const root = document.querySelector('main') ?? document.querySelector('article') ?? document.body;
+      let text = (root as HTMLElement | null)?.innerText ?? '';
+      if (root === document.body) {
+        for (const el of Array.from(document.querySelectorAll('header, nav, footer, [role="navigation"], [role="banner"], [role="contentinfo"]'))) {
+          const t = (el as HTMLElement).innerText;
+          if (t && t.length > 3) text = text.replace(t, ' ');
+        }
+      }
+      return text.replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim().slice(0, 20000);
+    })(),
     h1: (document.querySelector('h1')?.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 200),
     images,
     layout: {
@@ -271,6 +304,7 @@ export async function createChromiumVisitor(): Promise<PageVisitor> {
           await new Promise((r) => setTimeout(r, 400));
         });
         const facts = await page.evaluate(collectFactsInPage);
+        const firstScreen = await page.screenshot({ type: 'jpeg', quality: 60, timeout: 15_000 }).catch(() => null);
         const impeccable = await runImpeccable(cdpPort, page.url());
         const height = await page.evaluate(() => document.documentElement.scrollHeight);
         const screenshot = await page
@@ -282,7 +316,7 @@ export async function createChromiumVisitor(): Promise<PageVisitor> {
             timeout: 30_000,
           })
           .catch(() => null);
-        return { ...facts, finalUrl: page.url(), impeccable, screenshot };
+        return { ...facts, finalUrl: page.url(), impeccable, screenshot, firstScreen };
       } finally {
         await context.close();
       }
@@ -324,11 +358,13 @@ export async function createChromiumVisitor(): Promise<PageVisitor> {
   };
 }
 
-async function pruneOldBatches(projectDir: string) {
+/** Keeps the newest KEEP_BATCHES screenshot folders, plus any batch published to the client (spec 14). */
+export async function pruneOldBatches(projectDir: string, keep: Set<string> = new Set()) {
   try {
     const entries = await readdir(projectDir);
     const withTime = await Promise.all(entries.map(async (e) => ({ e, t: (await stat(path.join(projectDir, e))).mtimeMs })));
     for (const { e } of withTime.sort((a, b) => b.t - a.t).slice(KEEP_BATCHES)) {
+      if (keep.has(e)) continue;
       await rm(path.join(projectDir, e), { recursive: true, force: true });
     }
   } catch {
@@ -338,12 +374,24 @@ async function pruneOldBatches(projectDir: string) {
 
 export async function processPageInspectJob(
   raw: unknown,
-  deps: { db?: Database; visitor?: PageVisitor; storageDir?: string } = {}
-): Promise<{ batchId: string; inspected: number; failed: number }> {
+  deps: {
+    db?: Database;
+    visitor?: PageVisitor;
+    storageDir?: string;
+    grammar?: (text: string, language: string) => Promise<GrammarFact[]>;
+    aiReviewer?: (input: PageAiReviewInput) => Promise<{ output: PageAiReview; modelId: string; estimatedCostMicroUsd: number }>;
+  } = {}
+): Promise<{ batchId: string; inspected: number; failed: number; aiReviewed: number }> {
   const job = PageInspectJobSchema.parse(raw);
   const db = deps.db ?? getAdminDb();
   const [project] = await db
-    .select({ id: projects.id, organizationId: projects.organizationId, domain: projects.normalizedDomain })
+    .select({
+      id: projects.id,
+      organizationId: projects.organizationId,
+      domain: projects.normalizedDomain,
+      language: projects.targetLanguage,
+      country: projects.targetCountry,
+    })
     .from(projects)
     .where(eq(projects.id, job.projectId));
   if (!project || project.organizationId !== job.organizationId) throw new Error('Project not found');
@@ -354,6 +402,22 @@ export async function processPageInspectJob(
   const relDir = path.posix.join('inspections', project.id, batchId);
   let inspected = 0;
   let failed = 0;
+  let aiReviewed = 0;
+  /** Once the budget or configuration stops the AI review, skip it for the rest of the batch. */
+  let aiStop: string | null = null;
+  const grammar =
+    deps.grammar ??
+    (languageToolUrl() || process.env.MOCK_SIDECARS === 'true' ? (t: string, l: string) => checkGrammar(t, l) : null);
+  const aiReviewer =
+    deps.aiReviewer ??
+    ((input: PageAiReviewInput) =>
+      runPageAiReview({
+        organizationId: project.organizationId,
+        projectId: project.id,
+        input,
+        ledgerWriter: createDbLedgerWriter(db),
+        budgetChecker: createDbBudgetChecker(db),
+      }));
 
   try {
     const urls = await pickLighthouseUrls(db, project.id, project.domain, job.maxPages);
@@ -376,10 +440,20 @@ export async function processPageInspectJob(
         let title = '';
         let h1 = '';
         let finalUrl = safe;
+        let metaDescription = '';
+        let headings: string[] = [];
+        let mainText = '';
+        const imagesWithoutAlt = new Set<string>();
+        const firstScreens: Array<{ device: InspectorDevice; jpeg: Uint8Array }> = [];
         for (const device of ['mobile', 'desktop'] as const) {
           const v = await visitor.visit(safe, device);
           title ||= v.title;
           h1 ||= v.h1;
+          metaDescription ||= v.metaDescription;
+          if (!headings.length) headings = v.headings;
+          if (v.mainText.length > mainText.length) mainText = v.mainText;
+          for (const img of v.images) if (!img.decorative && !(img.alt ?? '').trim()) imagesWithoutAlt.add(imageBaseName(img.src) || img.src.slice(0, 100));
+          if (v.firstScreen) firstScreens.push({ device, jpeg: new Uint8Array(v.firstScreen) });
           finalUrl = v.finalUrl || finalUrl;
           issues.push(...analyzeImages(v.images, device), ...analyzeLayout(v.layout, device), ...analyzeSpeed(v.speed, device));
           if (v.impeccable) issues.push(...mapImpeccableFindings(v.impeccable, device));
@@ -397,10 +471,73 @@ export async function processPageInspectJob(
           }
         }
         issues.push(...analyzeSlug(finalUrl, title, h1));
+        const isHomepage = (() => {
+          try {
+            return new URL(finalUrl).pathname.replace(/\/+$/, '') === '';
+          } catch {
+            return false;
+          }
+        })();
+        issues.push(...analyzeWriting({ text: mainText, isHomepage }));
+        if (grammar && mainText.length > 80) {
+          const matches = await grammar(mainText.slice(0, 6000), languageVariant(project.language, project.country)).catch(() => null);
+          if (matches) issues.push(...analyzeGrammar(matches));
+          metrics.grammarChecks = matches ? 'ok' : 'unavailable';
+        }
         const merged = mergeDeviceIssues(issues);
         const { score, categories } = scoreInspection(merged);
         metrics.title = title.slice(0, 200);
         metrics.h1 = h1;
+        metrics.metaDescription = metaDescription;
+        metrics.words = mainText ? mainText.split(/\s+/).length : 0;
+
+        const reviewInput: PageAiReviewInput = {
+          url: finalUrl,
+          title,
+          metaDescription,
+          h1,
+          headings,
+          text: mainText,
+          imagesWithoutAlt: [...imagesWithoutAlt].slice(0, 8),
+          alreadyFound: merged.map((i) => i.title),
+          screenshots: firstScreens,
+        };
+        const contentHash = createHash('sha256').update(pageReviewCacheKey(reviewInput)).digest('hex').slice(0, 40);
+        let aiReviewJson: Record<string, unknown> | null = null;
+        if (job.aiReview) {
+          if (aiStop) {
+            aiReviewJson = { status: 'skipped', reason: aiStop };
+          } else {
+            const [previous] = await db
+              .select({ ai: pageInspections.aiReviewJson })
+              .from(pageInspections)
+              .where(
+                and(
+                  eq(pageInspections.projectId, project.id),
+                  eq(pageInspections.contentHash, contentHash),
+                  sql`${pageInspections.aiReviewJson}->>'status' = 'ok'`
+                )
+              )
+              .orderBy(desc(pageInspections.inspectedAt))
+              .limit(1);
+            if (previous?.ai) {
+              aiReviewJson = { ...(previous.ai as Record<string, unknown>), cached: true, costMicroUsd: 0 };
+              aiReviewed += 1;
+            } else {
+              try {
+                const r = await aiReviewer(reviewInput);
+                aiReviewJson = { status: 'ok', model: r.modelId, costMicroUsd: r.estimatedCostMicroUsd, cached: false, review: r.output };
+                aiReviewed += 1;
+              } catch (err) {
+                if (err instanceof AiBudgetExceededError) aiStop = 'The monthly budget for this client is used up.';
+                else if (err instanceof AiConfigError) aiStop = 'AI is not set up on the server.';
+                aiReviewJson = aiStop
+                  ? { status: 'skipped', reason: aiStop }
+                  : { status: 'error', reason: (err as Error).message.slice(0, 300) };
+              }
+            }
+          }
+        }
         await db.insert(pageInspections).values({
           organizationId: project.organizationId,
           projectId: project.id,
@@ -413,6 +550,8 @@ export async function processPageInspectJob(
           metricsJson: metrics,
           screenshotMobile: shots.mobile ?? null,
           screenshotDesktop: shots.desktop ?? null,
+          aiReviewJson,
+          contentHash,
         });
         inspected += 1;
       } catch (err) {
@@ -429,7 +568,24 @@ export async function processPageInspectJob(
     }
   } finally {
     await visitor.close();
-    await pruneOldBatches(path.join(storageRoot, 'inspections', project.id));
+    // Marks the batch finished so it can be published to the client (spec 14).
+    await db
+      .update(pageInspections)
+      .set({ batchCompletedAt: new Date() })
+      .where(eq(pageInspections.batchId, batchId))
+      .catch(() => undefined);
+    const published = await db
+      .select({ batchId: clientPublications.pageCheckBatchId })
+      .from(clientPublications)
+      .where(eq(clientPublications.projectId, project.id))
+      .orderBy(desc(clientPublications.publishedAt))
+      .limit(5)
+      .catch(() => null);
+    // If publications cannot be read, keep everything rather than delete what a client may be viewing.
+    if (published) {
+      const keep = new Set(published.map((r) => r.batchId).filter((b): b is string => Boolean(b)));
+      await pruneOldBatches(path.join(storageRoot, 'inspections', project.id), keep);
+    }
   }
-  return { batchId, inspected, failed };
+  return { batchId, inspected, failed, aiReviewed };
 }

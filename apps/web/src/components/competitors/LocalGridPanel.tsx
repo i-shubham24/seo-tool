@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapPin, Play, Search, Store } from 'lucide-react';
 import { Select } from '@/components/ui/Select';
+import { stableDate, stableDateTime } from '@/lib/stable-format';
 
 export interface LocalGridScanView {
   id: string;
@@ -265,7 +266,7 @@ export function LocalGridPanel({
                 options={scans.map((s) => ({
                   value: s.id,
                   label: `${s.keyword} · ${s.gridSize}×${s.gridSize}`,
-                  hint: new Date(s.createdAt).toLocaleDateString(),
+                  hint: stableDate(s.createdAt),
                 }))}
                 ariaLabel="Previous scans"
                 size="sm"
@@ -320,7 +321,7 @@ export function LocalGridPanel({
                   <div className="font-medium text-[#111827]">“{selected.keyword}”</div>
                   <div className="text-[#6B7280]">
                     {selected.gridSize}×{selected.gridSize} grid, {Number(selected.spacingKm)} km apart ·{' '}
-                    {new Date(selected.createdAt).toLocaleString()}
+                    {stableDateTime(selected.createdAt)}
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 tabular-nums">

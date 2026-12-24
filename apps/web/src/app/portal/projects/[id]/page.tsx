@@ -1,11 +1,14 @@
 import { notFound } from 'next/navigation';
-import { loadProjectOverview } from '@/lib/project-overview';
-import { AuthError, requireSession } from '@/lib/rbac';
+import { getLatestPublication, readableProjectName } from '@/lib/client-publication';
+import type { ProjectOverviewData } from '@/lib/project-overview';
+import { requireSession } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 import { ProjectOverviewClient } from '@/components/projects/ProjectOverviewClient';
+import { NotPublishedNotice } from '@/components/portal/NotPublishedNotice';
 
 export const dynamic = 'force-dynamic';
 
+/** Client portal overview: the frozen copy from the latest publication (spec 14). */
 export default async function PortalProjectOverviewPage({
   params,
 }: {
@@ -16,23 +19,15 @@ export default async function PortalProjectOverviewPage({
   if (!parsed.success) notFound();
 
   const ctx = await requireSession();
+  const projectName = await readableProjectName(ctx, parsed.data);
+  if (!projectName) notFound();
 
-  let overview;
-  try {
-    overview = await loadProjectOverview(ctx, parsed.data);
-  } catch (err) {
-    if (err instanceof AuthError && err.status === 404) {
-      notFound();
-    }
-    throw err;
+  const user = { name: ctx.user.name, email: ctx.user.email, role: ctx.role };
+  const pub = await getLatestPublication(ctx, parsed.data);
+  const overview = pub?.snapshot.overview as ProjectOverviewData | undefined;
+  if (!overview) {
+    return <NotPublishedNotice user={user} organization={ctx.organization} projectId={parsed.data} projectName={projectName} />;
   }
 
-  return (
-    <ProjectOverviewClient
-      mode="portal"
-      user={{ name: ctx.user.name, email: ctx.user.email, role: ctx.role }}
-      organization={ctx.organization}
-      data={overview}
-    />
-  );
+  return <ProjectOverviewClient mode="portal" user={user} organization={ctx.organization} data={overview} />;
 }

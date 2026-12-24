@@ -1,20 +1,19 @@
 import { NextResponse } from 'next/server';
-import { loadProAnalytics } from '@/lib/pro-analytics';
-import { getTenantDb, handleApiError } from '@/lib/rbac';
+import { requirePublication } from '@/lib/client-publication';
+import { AuthError, getTenantDb, handleApiError } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 
 /**
- * Strictly $0 read-only PostgreSQL Pro Analytics feed for client portal.
+ * GET — Pro analytics for the client portal, from the latest publication (spec 14: frozen copy).
+ * $0: stored data only; nothing new reaches the client until the agency publishes again.
  */
-export async function GET(
-  req: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = await context.params;
-    const projectId = uuidParamSchema.parse(id);
+    const projectId = uuidParamSchema.parse((await context.params).id);
     const { ctx } = await getTenantDb(req);
-    const data = await loadProAnalytics(ctx, projectId);
+    const pub = await requirePublication(ctx, projectId);
+    const data = pub.snapshot.proAnalytics;
+    if (data === undefined || data === null) throw new AuthError(404, 'Not published yet');
     return NextResponse.json(data);
   } catch (err) {
     return handleApiError(err);

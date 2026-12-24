@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { buildAuditReportDocx, buildAuditReportHtml, InternalToolLeakError } from '@seo/providers';
 import { loadClientAuditReport } from '@/lib/audit-report';
+import { requirePublication } from '@/lib/client-publication';
 import { AuthError, getTenantDb, handleApiError } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 
@@ -18,7 +19,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     const { ctx } = await getTenantDb(req);
     if (ctx.role === 'client_viewer') throw new AuthError(403, 'Viewers cannot export audit reports');
 
-    const report = await loadClientAuditReport(ctx, projectId);
+    // Frozen copy (spec 14): the report is built from the published audit run only.
+    const pub = await requirePublication(ctx, projectId);
+    if (!pub.auditRunId) return NextResponse.json({ error: 'No audit has been published yet' }, { status: 404 });
+    const report = await loadClientAuditReport(ctx, projectId, pub.auditRunId);
     if (!report) return NextResponse.json({ error: 'No completed audit yet' }, { status: 404 });
 
     const day = report.crawlDate.slice(0, 10);

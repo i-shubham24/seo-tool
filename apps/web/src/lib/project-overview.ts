@@ -131,8 +131,11 @@ function pctChange(curr: number, prev: number): number | null {
 
 export async function loadProjectOverview(
   ctx: SessionContext,
-  projectId: string
+  projectId: string,
+  /** asClient: build the client's view even when agency staff run it (used when publishing). */
+  opts: { asClient?: boolean } = {}
 ): Promise<ProjectOverviewData> {
+  const agencyView = isAgencyRole(ctx.role) && !opts.asClient;
   return withTenantContext(
     { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
     async (tx) => {
@@ -369,13 +372,16 @@ export async function loadProjectOverview(
           clientVisible: projectAnnotations.clientVisible,
         })
         .from(projectAnnotations)
-        .where(eq(projectAnnotations.projectId, projectId))
+        // Internal notes stay agency-only even when agency staff build the client view (spec 14).
+        .where(
+          and(eq(projectAnnotations.projectId, projectId), agencyView ? undefined : eq(projectAnnotations.clientVisible, true))
+        )
         .orderBy(desc(projectAnnotations.annotationDate), desc(projectAnnotations.createdAt))
         .limit(40);
 
       let integrations: ProjectOverviewData['integrations'];
       let sharedAgencyIntegrations: ProjectOverviewData['sharedAgencyIntegrations'];
-      if (isAgencyRole(ctx.role)) {
+      if (agencyView) {
         const intRows = await tx
           .select({
             provider: projectIntegrations.provider,
@@ -408,7 +414,7 @@ export async function loadProjectOverview(
         sharedAgencyIntegrations = sharedRows;
       }
 
-      const safeProject = isAgencyRole(ctx.role)
+      const safeProject = agencyView
         ? project
         : {
             id: project.id,

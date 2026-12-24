@@ -7,7 +7,7 @@ import { z } from 'zod';
  */
 
 export type InspectorDevice = 'mobile' | 'desktop';
-export type InspectorCategory = 'images' | 'layout' | 'speed' | 'design' | 'slug';
+export type InspectorCategory = 'images' | 'layout' | 'speed' | 'design' | 'writing' | 'slug';
 export type InspectorSeverity = 'critical' | 'warning' | 'info';
 
 export interface InspectorIssue {
@@ -354,6 +354,146 @@ export function analyzeSlug(url: string, title: string, h1: string): InspectorIs
   return issues;
 }
 
+/**
+ * Stock marketing phrases that make copy read as generic. Our own list, informed by the
+ * patterns catalogued in stop-slop (MIT, © Hardik Pandya). It flags weak writing only:
+ * it never claims a page was written by AI, because that cannot be detected reliably.
+ */
+export const STOCK_PHRASES: string[] = [
+  "in today's fast-paced world", "in today's digital age", 'in the ever-evolving', 'ever-evolving landscape',
+  'unlock the power', 'unlock the potential', 'unleash', 'elevate your', 'take your business to the next level',
+  'to the next level', 'look no further', 'whether you are a', "whether you're a", 'we pride ourselves',
+  'one-stop shop', 'one stop shop', 'world-class', 'state-of-the-art', 'cutting-edge', 'game-changer', 'game changer',
+  'seamless experience', 'seamlessly', 'tailored solutions', 'tailor-made solutions', 'robust solutions',
+  'leverage the power', 'harness the power', 'delve into', 'dive deep', 'deep dive', 'embark on', 'journey of',
+  'navigate the complexities', 'in the realm of', 'a testament to', "it's important to note", 'it is important to note',
+  'unparalleled', 'best-in-class', 'second to none', 'top-notch', 'innovative solutions', 'end-to-end solutions',
+  'customer-centric', 'synergy', 'paradigm', 'revolutionize', 'revolutionise', 'empower your', 'empowering businesses',
+  'stand out from the crowd', 'peace of mind', 'without further ado', 'at the end of the day', 'needless to say',
+  'commitment to excellence', 'passion for excellence', 'quality you can trust', 'your trusted partner',
+];
+
+export interface WritingFact {
+  /** Main visible text of the page (navigation and footer removed). */
+  text: string;
+  /** True for the homepage, which is allowed to be shorter. */
+  isHomepage: boolean;
+}
+
+function sentencesOf(text: string): string[] {
+  return text
+    .replace(/\s+/g, ' ')
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/)
+    .map((s) => s.trim())
+    .filter((s) => s.split(' ').length >= 4);
+}
+
+/** Free writing checks: stock phrases, long sentences, thin content, repeated text, shouting. */
+export function analyzeWriting(f: WritingFact): InspectorIssue[] {
+  const issues: InspectorIssue[] = [];
+  const text = f.text.replace(/\s+/g, ' ').trim();
+  const lower = text.toLowerCase();
+  const words = text ? text.split(' ').length : 0;
+  const both: InspectorDevice[] = ['mobile', 'desktop'];
+
+  const found = STOCK_PHRASES.filter((p) => lower.includes(p));
+  if (found.length >= 2) {
+    issues.push({
+      category: 'writing',
+      severity: found.length >= 5 ? 'warning' : 'info',
+      rule: 'writing-stock-phrases',
+      title: `Uses ${found.length} stock marketing phrases`,
+      fix: 'Replace generic claims with specifics: what you sell, for whom, numbers, places and proof (reviews, years, results).',
+      evidence: found.slice(0, 8).map((p) => `"${p}"`),
+      devices: both,
+    });
+  }
+
+  const sentences = sentencesOf(text);
+  const long = sentences.filter((s) => s.split(' ').length > 30);
+  if (sentences.length >= 5 && long.length / sentences.length > 0.25) {
+    issues.push({
+      category: 'writing',
+      severity: 'info',
+      rule: 'writing-long-sentences',
+      title: `${long.length} of ${sentences.length} sentences are over 30 words`,
+      fix: 'Split long sentences; aim for 15 to 20 words so the page is easy to scan on a phone.',
+      evidence: long.slice(0, 3).map((s) => `${s.slice(0, 140)}…`),
+      devices: both,
+    });
+  }
+
+  if (!f.isHomepage && words > 0 && words < 150) {
+    issues.push({
+      category: 'writing',
+      severity: 'warning',
+      rule: 'writing-thin-content',
+      title: `Very little text (${words} words)`,
+      fix: 'Add useful detail: what it is, who it is for, specifications, pricing or delivery, and common questions.',
+      evidence: [`${words} words of main content`],
+      devices: both,
+    });
+  }
+
+  const seen = new Map<string, number>();
+  for (const s of sentences) {
+    const key = s.toLowerCase().replace(/[^a-z0-9 ]/g, '');
+    if (key.split(' ').length >= 8) seen.set(key, (seen.get(key) ?? 0) + 1);
+  }
+  const repeated = [...seen.entries()].filter(([, n]) => n >= 3);
+  if (repeated.length) {
+    issues.push({
+      category: 'writing',
+      severity: 'info',
+      rule: 'writing-repeated-text',
+      title: `${repeated.length === 1 ? 'A sentence is' : `${repeated.length} sentences are`} repeated 3 or more times`,
+      fix: 'Say it once; repeated blocks read as filler and dilute what the page is about.',
+      evidence: repeated.slice(0, 3).map(([k, n]) => `${n}× "${k.slice(0, 100)}"`),
+      devices: both,
+    });
+  }
+
+  const exclaims = (text.match(/!/g) ?? []).length;
+  if (exclaims >= 6 && exclaims > sentences.length * 0.2) {
+    issues.push({
+      category: 'writing',
+      severity: 'info',
+      rule: 'writing-exclamations',
+      title: `${exclaims} exclamation marks`,
+      fix: 'Use plain statements; frequent exclamation marks make copy feel like an advert.',
+      evidence: [`${exclaims} "!" in ${sentences.length} sentences`],
+      devices: both,
+    });
+  }
+  return issues;
+}
+
+export interface GrammarFact {
+  kind: string;
+  message: string;
+  context: string;
+  suggestions: string[];
+}
+
+/** Groups LanguageTool spelling and grammar matches into one writing issue. */
+export function analyzeGrammar(matches: GrammarFact[]): InspectorIssue[] {
+  const real = matches.filter((m) => m.kind === 'spelling' || m.kind === 'grammar');
+  if (real.length < 2) return [];
+  return [
+    {
+      category: 'writing',
+      severity: real.length >= 8 ? 'warning' : 'info',
+      rule: 'writing-grammar',
+      title: `${real.length} possible spelling or grammar mistakes`,
+      fix: 'Proofread these lines; typos on product and service pages cost trust.',
+      evidence: real
+        .slice(0, 6)
+        .map((m) => `${m.context.trim().slice(0, 90)}${m.suggestions[0] ? ` → ${m.suggestions[0]}` : ''}`),
+      devices: ['mobile', 'desktop'],
+    },
+  ];
+}
+
 /** Merges the same rule seen on mobile and desktop into one issue with both devices. */
 export function mergeDeviceIssues(issues: InspectorIssue[]): InspectorIssue[] {
   const out = new Map<string, InspectorIssue>();
@@ -374,14 +514,14 @@ export function mergeDeviceIssues(issues: InspectorIssue[]): InspectorIssue[] {
   return [...out.values()];
 }
 
-const WEIGHTS: Record<InspectorCategory, number> = { images: 25, layout: 25, speed: 20, design: 20, slug: 10 };
+const WEIGHTS: Record<InspectorCategory, number> = { images: 20, layout: 20, speed: 15, design: 15, writing: 20, slug: 10 };
 const PENALTY: Record<InspectorSeverity, number> = { critical: 45, warning: 20, info: 6 };
 /** Design notes are often matters of taste, so minor ones weigh less. */
 const DESIGN_INFO_PENALTY = 3;
 
 /** 0–100 per category (100 = clean) and a weighted overall score. */
 export function scoreInspection(issues: InspectorIssue[]): { score: number; categories: Record<InspectorCategory, number> } {
-  const categories = { images: 100, layout: 100, speed: 100, design: 100, slug: 100 } as Record<InspectorCategory, number>;
+  const categories = { images: 100, layout: 100, speed: 100, design: 100, writing: 100, slug: 100 } as Record<InspectorCategory, number>;
   for (const i of issues) {
     const p = i.category === 'design' && i.severity === 'info' ? DESIGN_INFO_PENALTY : PENALTY[i.severity];
     categories[i.category] = Math.max(0, categories[i.category] - p);

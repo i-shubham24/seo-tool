@@ -193,7 +193,9 @@ export async function loadSiteHealthIssues(
     q?: string;
     page: number;
     pageSize: number;
-  }
+  },
+  /** asClient: white-labelled copy even for agency staff previewing the portal. */
+  opts: { asClient?: boolean } = {}
 ): Promise<SiteHealthIssuesResponse> {
   return withTenantContext(
     { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
@@ -306,7 +308,7 @@ export async function loadSiteHealthIssues(
         categories,
         // Every role gets display severity overrides; client roles also get white-labelled copy.
         issues: rows.map((r) => {
-          const client = !isAgencyRole(ctx.role);
+          const client = opts.asClient || !isAgencyRole(ctx.role);
           const copy = (t: string | null) => (client ? sanitizeAuditReportCopy(t) || null : t);
           return {
             id: r.id,
