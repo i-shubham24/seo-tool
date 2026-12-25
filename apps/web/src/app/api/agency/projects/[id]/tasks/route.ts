@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { withTenantContext } from '@seo/db';
-import { projectAutomations, projects, seoTasks } from '@seo/db/schema';
+import { projectAnnotations, projectAutomations, projects, seoTasks } from '@seo/db/schema';
 import { submitIndexNowUrls } from '@seo/providers';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
@@ -223,6 +223,33 @@ export async function PATCH(
 
         if (!row) {
           throw new AuthError(404, 'Task not found');
+        }
+
+        if (nextStatus === 'done' && existing.status !== 'done') {
+          const todayIso = new Date().toISOString().slice(0, 10);
+          const annTitle = `SEO Fix: ${row.title}`.slice(0, 180);
+          const [existingAnn] = await tx
+            .select({ id: projectAnnotations.id })
+            .from(projectAnnotations)
+            .where(
+              and(
+                eq(projectAnnotations.projectId, projectId),
+                eq(projectAnnotations.annotationDate, todayIso),
+                eq(projectAnnotations.title, annTitle)
+              )
+            );
+          if (!existingAnn) {
+            await tx.insert(projectAnnotations).values({
+              organizationId: row.organizationId,
+              projectId,
+              annotationDate: todayIso,
+              title: annTitle,
+              description: [row.targetUrl, row.targetKeyword].filter(Boolean).join(' · ') || null,
+              category: 'seo_fix',
+              clientVisible: row.clientVisible,
+              createdByUserId: ctx.user.id,
+            });
+          }
         }
 
         const [automation] = await tx

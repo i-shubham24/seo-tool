@@ -10,8 +10,10 @@ import {
   Globe,
   Plus,
   ShieldAlert,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
+import { AutoOnboardModal } from '@/components/agency/AutoOnboardModal';
 import { InsightsFeed } from '@/components/insights/InsightsFeed';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
@@ -113,6 +115,7 @@ export function AgencyDashboardClient({
   // Modals (Super Admin only)
   const [showOrgModal, setShowOrgModal] = useState(false);
   const [showProjectModal, setShowProjectModal] = useState(false);
+  const [showOnboardModal, setShowOnboardModal] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<{ id: string; name: string } | null>(null);
   const [removeConfirm, setRemoveConfirm] = useState('');
   const [removing, setRemoving] = useState(false);
@@ -471,6 +474,14 @@ export function AgencyDashboardClient({
                   >
                     <Plus className="w-3.5 h-3.5" />
                     New Org
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setErrorMsg(null); setShowOnboardModal(true); }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#10B981] text-white hover:bg-[#059669] cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Auto-Onboard
                   </button>
                   <button
                     type="button"
@@ -1108,6 +1119,13 @@ export function AgencyDashboardClient({
           </div>
         </div>
       )}
+      <AutoOnboardModal
+        open={showOnboardModal}
+        organizationId={activeOrg.id}
+        organizationName={activeOrg.name}
+        onClose={() => setShowOnboardModal(false)}
+        onSuccess={() => router.refresh()}
+      />
     </AppShell>
   );
 }

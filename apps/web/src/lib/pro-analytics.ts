@@ -12,6 +12,7 @@ import {
 } from '@seo/db/schema';
 import { AuthError, type SessionContext } from './rbac';
 import { latestGa4Date, latestGscDate, rangeEnding } from './google-windows';
+import { loadTaskRoiAttribution, type TaskRoiSummary } from './task-roi';
 
 function isoDaysAgo(days: number): string {
   const d = new Date();
@@ -69,6 +70,7 @@ export interface ProAnalyticsData {
     status: string;
     resolvedAt: string;
   }>;
+  taskRoi?: TaskRoiSummary;
 }
 
 export async function loadProAnalytics(
@@ -199,6 +201,20 @@ export async function loadProAnalytics(
         .where(eq(vGscKeywordCannibalization.projectId, projectId));
       const cannibMap = new Map(currentCannib.map((c) => [c.query, c]));
 
+      const gscEnd = rangeEnding(await latestGscDate(tx, projectId), 28).end;
+      const taskRoi = await loadTaskRoiAttribution(tx, {
+        projectId,
+        latestGscDateIso: gscEnd,
+        avgConversionValueCents: project.avgConversionValueCents,
+        clientOnly: ctx.role.startsWith('client_'),
+      }).catch(() => ({
+        totalCompletedTracked: 0,
+        netClicksGain14d: 0,
+        netImpressionsGain14d: 0,
+        estimatedValueLiftMonthly: 0,
+        items: [],
+      }));
+
       return {
         revenue: {
           avgConversionValueCents: project.avgConversionValueCents,
@@ -249,6 +265,7 @@ export async function loadProAnalytics(
             resolvedAt: c.resolvedAt.toISOString(),
           };
         }),
+        taskRoi,
       };
     }
   );

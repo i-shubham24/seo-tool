@@ -336,6 +336,83 @@ export function ProAnalyticsPanel({
           </div>
         </div>
       )}
+      {/* Before / After Task ROI Attribution */}
+      {data.taskRoi && data.taskRoi.items.length > 0 && (
+        <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
+                <TrendingUp className="w-4 h-4 text-[#059669]" />
+                <span>Before / After SEO Task ROI (14d Attribution)</span>
+              </h3>
+              <p className="text-xs text-[#6B7280] mt-0.5">
+                Compares 14 days before vs. after completed tasks using Search Console traffic for the target URL or keyword.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+              <span className="px-2.5 py-1 rounded-lg bg-[#ECFDF5] text-[#059669] font-medium">
+                {data.taskRoi.netClicksGain14d >= 0 ? '+' : ''}
+                {data.taskRoi.netClicksGain14d} clicks / 14d
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-[#EEF1FE] text-[#4361EE] font-medium">
+                {data.taskRoi.estimatedValueLiftMonthly >= 0 ? '+' : ''}$
+                {data.taskRoi.estimatedValueLiftMonthly.toLocaleString()}/mo est. lift
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+            {data.taskRoi.items.slice(0, 6).map((item) => (
+              <div
+                key={item.taskId}
+                className="p-3 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-1.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-medium text-[#111827] line-clamp-1">{item.title}</div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] shrink-0 font-medium ${
+                      item.outcome === 'positive'
+                        ? 'bg-[#ECFDF5] text-[#059669]'
+                        : item.outcome === 'negative'
+                          ? 'bg-[#FEF2F2] text-[#B91C1C]'
+                          : 'bg-[#F3F4F6] text-[#374151]'
+                    }`}
+                  >
+                    {item.outcome === 'measuring'
+                      ? `measuring (${item.after.daysWithData}d)`
+                      : item.outcome}
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#6B7280] truncate">
+                  {item.targetKeyword ? `Keyword: ${item.targetKeyword}` : item.targetUrl} · Done{' '}
+                  {item.completedAt.slice(0, 10)}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums text-[#374151]">
+                  <span>
+                    Clicks: {item.before.clicks} → <strong>{item.after.clicks}</strong>
+                  </span>
+                  <span>
+                    Impr: {item.before.impressions} → <strong>{item.after.impressions}</strong>
+                  </span>
+                  {item.positionDelta !== null && (
+                    <span
+                      className={
+                        item.positionDelta > 0
+                          ? 'text-[#059669] font-medium'
+                          : item.positionDelta < 0
+                            ? 'text-[#B91C1C]'
+                            : ''
+                      }
+                    >
+                      Rank: {item.positionDelta > 0 ? `+${item.positionDelta}` : item.positionDelta}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
