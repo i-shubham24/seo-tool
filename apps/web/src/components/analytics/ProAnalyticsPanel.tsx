@@ -173,7 +173,7 @@ export function ProAnalyticsPanel({
         <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-[#4F7CAC]" />
+              <Activity className="w-4 h-4 text-[#4361EE]" />
               <span>GSC Anomaly Radar (7d vs 28d)</span>
             </h3>
             <span

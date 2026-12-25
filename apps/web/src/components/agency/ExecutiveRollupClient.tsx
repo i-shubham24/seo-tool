@@ -103,7 +103,7 @@ export function ExecutiveRollupClient({
     >
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-semibold text-[#111827]">
+          <h1 className="text-[22px] sm:text-2xl font-bold uppercase tracking-tight text-[#111827] leading-tight">
             Executive rollup
           </h1>
           <p className="text-xs text-[#6B7280] mt-0.5">
@@ -121,9 +121,9 @@ export function ExecutiveRollupClient({
             { label: 'GA4 Sessions', value: totalSessions.toLocaleString() },
             { label: 'Total API Spend', value: `$${totalSpendUsd.toFixed(4)}` },
           ].map((k) => (
-            <div key={k.label} className="bg-white border border-[#E6E8EC] rounded-2xl p-4">
-              <div className="text-[11px] text-[#6B7280]">{k.label}</div>
-              <div className="mt-1 text-lg font-semibold text-[#111827] tabular-nums">
+            <div key={k.label} className="tile lift bg-white border border-[#E6E8EC] rounded-xl px-4 pt-3.5 pb-3">
+              <div className="text-[12.5px] font-medium text-[#1F2937]">{k.label}</div>
+              <div className="mt-1 text-2xl font-bold text-[#111C44] tabular-nums">
                 {k.value}
               </div>
             </div>
@@ -143,7 +143,7 @@ export function ExecutiveRollupClient({
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#6B7280' }} />
                   <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} />
                   <Tooltip />
-                  <Bar dataKey="impressions" name="Impressions" fill="#4F7CAC" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="impressions" name="Impressions" fill="#A5B4FC" radius={[6, 6, 0, 0]} />
                   <Bar dataKey="clicks" name="Clicks" fill="#4361EE" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>

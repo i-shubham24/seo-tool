@@ -21,7 +21,7 @@ const SEVERITY_STYLE: Record<
   critical: { icon: AlertOctagon, iconClass: 'text-[#DC2626]', chip: 'bg-[#FEF2F2] text-[#991B1B]', label: 'Needs action' },
   warning: { icon: AlertTriangle, iconClass: 'text-[#D97706]', chip: 'bg-[#FFFBEB] text-[#92400E]', label: 'Watch' },
   positive: { icon: TrendingUp, iconClass: 'text-[#059669]', chip: 'bg-[#ECFDF5] text-[#065F46]', label: 'Win' },
-  info: { icon: Info, iconClass: 'text-[#4F7CAC]', chip: 'bg-[#EFF6FF] text-[#1E40AF]', label: 'Update' },
+  info: { icon: Info, iconClass: 'text-[#4361EE]', chip: 'bg-[#EFF6FF] text-[#1E40AF]', label: 'Update' },
 };
 
 /** Portal has fewer sections; anything else lands on the overview. */

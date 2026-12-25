@@ -1018,7 +1018,7 @@ export function ProjectOverviewClient({
                       className="h-full rounded-full"
                       style={{
                         width: `${Math.min(100, ((item.openPageRank ?? 0) / 10) * 100)}%`,
-                        backgroundColor: item.isClient ? accent : '#4F7CAC',
+                        backgroundColor: item.isClient ? accent : '#A5B4FC',
                       }}
                     />
                   </div>
@@ -1041,7 +1041,7 @@ export function ProjectOverviewClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Link2 className="w-4 h-4 text-[#4F7CAC]" />
+                <Link2 className="w-4 h-4 text-[#4361EE]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
                   Bing backlinks
                 </h2>
@@ -1052,13 +1052,13 @@ export function ProjectOverviewClient({
             </div>
 
             <div className="grid grid-cols-2 gap-3 mb-3 tabular-nums">
-              <div className="p-3 rounded-xl bg-[#F9FAFB]">
+              <div className="mini-tile p-3 rounded-xl bg-[#F9FAFB]">
                 <div className="text-[11px] text-[#6B7280]">Referring Domains</div>
                 <div className="text-lg font-semibold mt-0.5">
                   {data.bingBacklinks.referringDomainsCount}
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-[#F9FAFB]">
+              <div className="mini-tile p-3 rounded-xl bg-[#F9FAFB]">
                 <div className="text-[11px] text-[#6B7280]">Total Links</div>
                 <div className="text-lg font-semibold mt-0.5">
                   {data.bingBacklinks.totalLinksCount}

@@ -192,7 +192,7 @@ export function WorldTrafficMap({
                 <span style={{ color: accentColor }}>{active.clicks.toLocaleString()} clicks</span>
               )}
               {active.impressions !== undefined && (
-                <span className="text-[#4F7CAC]">{active.impressions.toLocaleString()} impr.</span>
+                <span className="text-[#4361EE]">{active.impressions.toLocaleString()} impr.</span>
               )}
               {active.sessions !== undefined && (
                 <span className="text-[#059669]">{active.sessions.toLocaleString()} sessions</span>

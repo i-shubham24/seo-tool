@@ -272,7 +272,7 @@ export function CompetitorLabClient({
       />
 
       {/* Top KPI Strip */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div>
           <div className="text-[11px] text-[#6B7280] font-medium">
             Remaining Monthly Budget
@@ -584,7 +584,7 @@ export function CompetitorLabClient({
                                     type="button"
                                     disabled={kdLoading === kw}
                                     onClick={() => void checkDifficulty(kw)}
-                                    className="text-[11px] text-[#4F7CAC] hover:underline cursor-pointer disabled:opacity-50"
+                                    className="text-[11px] text-[#4361EE] hover:underline cursor-pointer disabled:opacity-50"
                                   >
                                     {kdLoading === kw ? '…' : 'Check'}
                                   </button>
@@ -632,7 +632,7 @@ export function CompetitorLabClient({
         <div className="xl:col-span-4 space-y-5">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-2">
-              <Globe className="w-4 h-4 text-[#4F7CAC]" />
+              <Globe className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">Competitors</h2>
             </div>
             <p className="text-xs text-[#6B7280] leading-relaxed mb-3">
@@ -677,7 +677,7 @@ export function CompetitorLabClient({
 
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-2">
-              <Database className="w-4 h-4 text-[#4F7CAC]" />
+              <Database className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">
                 Shared 30-day cache
               </h2>

@@ -365,7 +365,7 @@ export function ActionPlanClient({
 
       {/* Tabs */}
       <div className="max-w-full overflow-x-auto no-scrollbar mb-5">
-        <div className="inline-flex bg-white border border-[#E6E8EC] rounded-xl p-1 text-xs font-medium whitespace-nowrap">
+        <div className="seg-wrap inline-flex bg-white border border-[#E6E8EC] rounded-xl p-1 text-xs font-medium whitespace-nowrap">
           <button
             type="button"
             onClick={() => setTab('sprint')}

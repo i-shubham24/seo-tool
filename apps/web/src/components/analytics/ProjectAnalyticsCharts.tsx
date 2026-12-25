@@ -19,7 +19,7 @@ import {
 } from 'recharts';
 import { WorldTrafficMap, type GeoMarkerDatum } from './WorldTrafficMap';
 
-const CHART_COLORS = ['#4361EE', '#4F7CAC', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
+const CHART_COLORS = ['#4361EE', '#A5B4FC', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
 
 interface TopPageRow {
   page: string;
@@ -129,7 +129,7 @@ export function ProjectAnalyticsCharts({
             </h2>
             <div className="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-[#6B7280]">
               <LegendDot color={accent} label="Clicks (left axis)" />
-              <LegendDot color="#4F7CAC" label="Impressions (right axis)" />
+              <LegendDot color="#A5B4FC" label="Impressions (right axis)" />
               {showPosition && <LegendDot color="#10B981" label="Avg position" dashed />}
               {sparse && (
                 <span className="text-[#B45309]">
@@ -215,9 +215,9 @@ export function ProjectAnalyticsCharts({
                   type="monotone"
                   dataKey="impressions"
                   name="Impressions"
-                  stroke="#4F7CAC"
+                  stroke="#A5B4FC"
                   strokeWidth={2}
-                  dot={sparse ? { r: 3, fill: '#4F7CAC', strokeWidth: 0 } : false}
+                  dot={sparse ? { r: 3, fill: '#A5B4FC', strokeWidth: 0 } : false}
                 />
                 {showPosition && (
                   <Line
@@ -323,7 +323,7 @@ export function ProjectAnalyticsCharts({
           title="Top queries"
           caption="Last 28 days · by impressions"
           emptyText="Query data appears after the first Search Console sync."
-          color="#4F7CAC"
+          color="#A5B4FC"
           rows={(extra?.topQueries ?? []).slice(0, 6).map((q) => ({
             key: q.query,
             label: q.query,
@@ -439,7 +439,7 @@ function TrendTooltip({ accent, active, label, payload }: TrendTooltipProps) {
         <Row color={accent} name="Clicks" value={clicks.toLocaleString()} />
       )}
       {impressions !== undefined && (
-        <Row color="#4F7CAC" name="Impressions" value={impressions.toLocaleString()} />
+        <Row color="#A5B4FC" name="Impressions" value={impressions.toLocaleString()} />
       )}
       {ctr !== null && <Row color="#9CA3AF" name="CTR" value={`${ctr.toFixed(2)}%`} />}
       {position !== undefined && (

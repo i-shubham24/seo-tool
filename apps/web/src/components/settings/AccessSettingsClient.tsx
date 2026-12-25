@@ -203,7 +203,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
           Projects
         </Link>
         <div>
-          <h1 className="text-base font-semibold text-[#111827]">Access &amp; logins</h1>
+          <h1 className="text-[22px] sm:text-2xl font-bold uppercase tracking-tight text-[#111827] leading-tight">Access &amp; logins</h1>
           <p className="text-xs text-[#6B7280]">
             Set the shared agency admin password and create read-only logins for clients.
           </p>

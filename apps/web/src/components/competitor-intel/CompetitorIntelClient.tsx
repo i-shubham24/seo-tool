@@ -206,7 +206,7 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
         }
       />
 
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 lg:grid-cols-4 gap-5">
         <Kpi label="Competitors" value={`${view.competitors.length}`} hint={`of ${view.maxCompetitors} allowed`} />
         <Kpi
           label="Your share of voice"
@@ -233,7 +233,7 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
           <Card
             className="xl:col-span-5"
             title="Your competitors"
-            icon={<Users className="w-4 h-4 text-[#4F7CAC]" />}
+            icon={<Users className="w-4 h-4 text-[#4361EE]" />}
             subtitle="Domains compared everywhere on this page and on Backlinks."
           >
             <form
@@ -637,7 +637,7 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
           <Card
             title="Top pages"
-            icon={<FileText className="w-4 h-4 text-[#4F7CAC]" />}
+            icon={<FileText className="w-4 h-4 text-[#4361EE]" />}
             subtitle="The pages that bring a site the most Google traffic."
             actions={
               <RefreshButton
@@ -669,7 +669,7 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
                     {pages.rows.map((p) => (
                       <tr key={p.url}>
                         <td className="py-2 pr-3 max-w-[280px]">
-                          <a href={p.url} target="_blank" rel="noreferrer noopener" className="text-[#4F7CAC] hover:underline truncate block" title={p.url}>
+                          <a href={p.url} target="_blank" rel="noreferrer noopener" className="text-[#4361EE] hover:underline truncate block" title={p.url}>
                             {hostOf(p.url) === pagesDomain ? pathOf(p.url) : p.url}
                           </a>
                         </td>

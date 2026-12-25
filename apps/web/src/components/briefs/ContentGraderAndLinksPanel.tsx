@@ -276,7 +276,7 @@ export function ContentGraderAndLinksPanel({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E8EC] pb-3">
           <div>
             <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-              <Link2 className="w-4 h-4 text-[#4F7CAC]" />
+              <Link2 className="w-4 h-4 text-[#4361EE]" />
               Internal Link Anchor &amp; Placement Finder
             </h2>
             <p className="text-xs text-[#6B7280] mt-0.5">

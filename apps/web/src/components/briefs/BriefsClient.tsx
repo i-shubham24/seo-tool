@@ -488,12 +488,12 @@ export function BriefsClient({
               {/* Analyzed Competitors + Full Markdown */}
               <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-2">
-                  <FileText className="w-4 h-4 text-[#4F7CAC]" />
+                  <FileText className="w-4 h-4 text-[#4361EE]" />
                   <h3 className="text-xs font-semibold text-[#111827]">
                     SERP results analyzed ({selectedBrief.serpUrlsJson.length})
                   </h3>
                 </div>
-                <ul className="space-y-1 text-xs text-[#4F7CAC] mb-4">
+                <ul className="space-y-1 text-xs text-[#4361EE] mb-4">
                   {selectedBrief.serpUrlsJson.map((url, i) => (
                     <li key={`${i}-${url}`} className="truncate">
                       {url}

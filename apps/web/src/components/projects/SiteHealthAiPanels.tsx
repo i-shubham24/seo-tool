@@ -250,7 +250,7 @@ export function SiteHealthAiPanels({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[#4F7CAC]" />
+            <Globe className="w-4 h-4 text-[#4361EE]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
                 AI search readiness
@@ -265,7 +265,7 @@ export function SiteHealthAiPanels({
             type="button"
             disabled={geoLoading || !hasCompletedAudit}
             onClick={runGeoAudit}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4F7CAC] text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4361EE] text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             {geoLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

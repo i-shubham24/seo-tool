@@ -179,7 +179,7 @@ export function LocalGridPanel({
                     setBusiness(null);
                     setMatches([]);
                   }}
-                  className="text-[11px] text-[#4F7CAC] hover:underline cursor-pointer"
+                  className="text-[11px] text-[#4361EE] hover:underline cursor-pointer"
                 >
                   Change
                 </button>

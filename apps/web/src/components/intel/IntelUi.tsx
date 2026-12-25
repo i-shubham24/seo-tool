@@ -62,10 +62,10 @@ export function Card({
 }) {
   return (
     <section className={`bg-white border border-[#E6E8EC] rounded-2xl p-5 ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-3 mb-4 border-b border-[#E6E8EC]">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            {icon}
+            <span className="card-icon shrink-0">{icon}</span>
             <h2 className="text-sm font-semibold text-[#111827]">{title}</h2>
           </div>
           {subtitle && <p className="text-xs text-[#6B7280] mt-1 leading-relaxed">{subtitle}</p>}
@@ -118,9 +118,9 @@ export function RefreshButton({
 
 export function Kpi({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <div className="text-[11px] text-[#6B7280] font-medium">{label}</div>
-      <div className="mt-1 text-xl font-semibold tabular-nums text-[#111827] truncate">{value}</div>
+    <div className="tile lift min-w-0 rounded-xl border border-[#E6E8EC] bg-white px-4 pt-3 pb-2.5">
+      <div className="text-[12.5px] text-[#1F2937] font-medium truncate">{label}</div>
+      <div className="mt-1 text-2xl font-bold tabular-nums text-[#111C44] truncate">{value}</div>
       {hint && <div className="text-[11px] text-[#6B7280] mt-0.5 truncate">{hint}</div>}
     </div>
   );
@@ -248,7 +248,7 @@ export function Tabs<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="tablist">
+    <div className="seg-tabs" role="tablist">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -256,12 +256,10 @@ export function Tabs<T extends string>({
           role="tab"
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-            value === t.id ? 'bg-[#F3F4F6] text-[#111827]' : 'text-[#6B7280] hover:text-[#111827]'
-          }`}
+          className="seg-tab"
         >
           {t.label}
-          {t.count !== undefined && <span className="ml-1 tabular-nums text-[#9CA3AF]">{fmtNum(t.count)}</span>}
+          {t.count !== undefined && <span className="seg-count">{fmtNum(t.count)}</span>}
         </button>
       ))}
     </div>
@@ -269,4 +267,4 @@ export function Tabs<T extends string>({
 }
 
 /** Domain colours for charts: you first (accent), then a fixed palette. */
-export const SERIES_COLORS = ['#4361EE', '#4F7CAC', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B'];
+export const SERIES_COLORS = ['#4361EE', '#A5B4FC', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B'];

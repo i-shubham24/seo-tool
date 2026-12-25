@@ -168,7 +168,7 @@ export function RankTrackingPanel({
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
         {tiles.map(([label, value, hint]) => (
-          <div key={label} className="p-3 rounded-xl bg-[#F9FAFB] tabular-nums">
+          <div key={label} className="mini-tile p-3 rounded-xl bg-[#F9FAFB] tabular-nums">
             <div className="text-[11px] text-[#6B7280]">{label}</div>
             <div className="text-lg font-semibold mt-0.5 text-[#111827]">{value}</div>
             {hint && <div className="text-[10px] text-[#9CA3AF] mt-0.5">{hint}</div>}
@@ -281,7 +281,7 @@ export function RankTrackingPanel({
                             `kd-${k.id}`
                           )
                         }
-                        className="text-[11px] text-[#4F7CAC] hover:underline cursor-pointer disabled:opacity-50"
+                        className="text-[11px] text-[#4361EE] hover:underline cursor-pointer disabled:opacity-50"
                       >
                         {busy === `kd-${k.id}` ? '…' : 'Check'}
                       </button>
@@ -296,7 +296,7 @@ export function RankTrackingPanel({
                         href={k.latest.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="truncate block text-[#4F7CAC] hover:underline"
+                        className="truncate block text-[#4361EE] hover:underline"
                       >
                         {k.latest.url.replace(/^https?:\/\/(www\.)?[^/]+/, '') || '/'}
                       </a>

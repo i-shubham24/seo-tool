@@ -266,7 +266,7 @@ export function BacklinkEngineClient({
       <h2 className="text-xs font-semibold text-[#6B7280] uppercase tracking-wide mb-3">Free link tools</h2>
 
       {/* Authority Summary Strip */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <div className="text-[11px] text-[#6B7280]">Bing Referring Domains</div>
           <div className="mt-1 text-xl font-semibold tabular-nums">
@@ -304,7 +304,7 @@ export function BacklinkEngineClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#4F7CAC]" />
+                <Globe className="w-4 h-4 text-[#4361EE]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
                   Referring domains (Common Crawl)
                 </h2>

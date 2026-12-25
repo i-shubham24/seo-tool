@@ -170,7 +170,7 @@ export function MoreFreeToolsPanel({ projectId, defaultDomain }: { projectId: st
             >
               Scan pages
             </button>
-            <button type="button" className="text-xs text-[#4F7CAC] hover:underline cursor-pointer" onClick={() => void loadLighthouse()}>
+            <button type="button" className="text-xs text-[#4361EE] hover:underline cursor-pointer" onClick={() => void loadLighthouse()}>
               Refresh results
             </button>
           </div>
@@ -192,7 +192,7 @@ export function MoreFreeToolsPanel({ projectId, defaultDomain }: { projectId: st
                     ['SEO', avg('seo')],
                   ] as const
                 ).map(([label, v]) => (
-                  <div key={label} className="p-3 rounded-xl bg-[#F9FAFB]">
+                  <div key={label} className="mini-tile p-3 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">{label} (avg)</div>
                     <div className="text-lg font-semibold" style={{ color: scoreColor(v) }}>{v ?? '—'}</div>
                   </div>

@@ -213,7 +213,7 @@ export function AgencyIntegrationsClient({
             Projects
           </Link>
           <div>
-            <h1 className="text-base font-semibold text-[#111827]">
+            <h1 className="text-[22px] sm:text-2xl font-bold uppercase tracking-tight text-[#111827] leading-tight">
               Integrations
             </h1>
             <p className="text-xs text-[#6B7280]">
@@ -377,7 +377,7 @@ export function AgencyIntegrationsClient({
         {/* Bing Webmaster Tools */}
         <div className="xl:col-span-5 bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
           <div className="pb-3 border-b border-[#E6E8EC] flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-[#4F7CAC]" />
+            <KeyRound className="w-4 h-4 text-[#4361EE]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
                 Bing Webmaster Tools
@@ -418,7 +418,7 @@ export function AgencyIntegrationsClient({
               <button
                 type="submit"
                 disabled={bingSubmitting}
-                className="px-4 py-2 rounded-xl bg-[#4F7CAC] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+                className="px-4 py-2 rounded-xl bg-[#4361EE] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
               >
                 {bingSubmitting ? 'Encrypting...' : 'Save Shared Bing Key'}
               </button>

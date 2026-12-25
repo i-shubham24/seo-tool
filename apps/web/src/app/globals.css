@@ -625,3 +625,233 @@ button.bg-\[\#111827\] *,
 a.bg-\[\#111827\] * {
   color: inherit;
 }
+
+/* ------------------------------------------------------------------ */
+/* All pages in the Dribbble look (docs/16 §5). Unlayered, so these    */
+/* win over Tailwind utilities without !important.                     */
+/* ------------------------------------------------------------------ */
+
+/* Card titles: bold navy, like the Overview cards. */
+main h2.text-sm.font-semibold,
+main h2.text-base.font-semibold {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #111c44;
+}
+main h3.text-sm.font-semibold {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #111c44;
+}
+main h2 svg,
+main .card-icon svg {
+  color: var(--accent);
+}
+
+/* Cards: softer border. */
+main .bg-white.border.rounded-2xl {
+  border-color: #e9ecf5;
+}
+
+/* Top-of-page stats bar becomes separate tiles with a green underline. */
+.stat-strip {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: 0.75rem;
+}
+.stat-strip > * {
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #e6e8ec;
+  border-bottom: 3px solid #16a34a;
+  border-radius: 0.75rem;
+  padding: 0.8rem 1rem 0.7rem;
+  box-shadow: var(--card-shadow);
+  transition: transform 460ms var(--ease-spring), box-shadow 300ms var(--ease-ios);
+}
+@media (hover: hover) {
+  .stat-strip > *:hover {
+    transform: translateY(-2px);
+  }
+}
+.stat-strip > * > div:first-child {
+  font-size: 12.5px;
+  color: #1f2937;
+}
+.stat-strip .text-xl {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #111c44;
+}
+html.dark .stat-strip {
+  background: transparent !important;
+}
+html.dark .stat-strip > * {
+  background: #111b2e;
+  border-color: #22314d;
+  border-bottom-color: #22c55e;
+}
+html.dark .stat-strip > * > div:first-child {
+  color: #cbd5e6;
+}
+html.dark .stat-strip .text-xl {
+  color: #eef2f8;
+}
+
+/* Segmented tabs: lavender bar, blue active pill. */
+.seg-tabs,
+.seg-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.8rem;
+  background: #eef1fb;
+  border: 1px solid #e3e8f8;
+}
+.seg-tab,
+.seg-wrap > button {
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.6rem;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4b5563;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, transform 300ms var(--ease-spring);
+}
+.seg-tab:hover,
+.seg-wrap > button:hover {
+  color: var(--accent);
+}
+.seg-tab[aria-selected='true'],
+.seg-wrap > button[aria-selected='true'] {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 6px 14px -8px rgba(67, 97, 238, 0.7);
+}
+.seg-count {
+  margin-left: 0.3rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.65;
+}
+html.dark .seg-tabs,
+html.dark .seg-wrap {
+  background: #15213a !important;
+  border-color: #22314d !important;
+}
+html.dark .seg-tab,
+html.dark .seg-wrap > button {
+  color: #9aa8c0;
+}
+html.dark .seg-tab[aria-selected='true'],
+html.dark .seg-wrap > button[aria-selected='true'] {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+/* Tables: soft header band, row hover. */
+main table thead tr {
+  background: #f6f8fd;
+}
+main table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+main table thead th:first-child {
+  border-top-left-radius: 0.6rem;
+  border-bottom-left-radius: 0.6rem;
+}
+main table thead th:last-child {
+  border-top-right-radius: 0.6rem;
+  border-bottom-right-radius: 0.6rem;
+}
+main table tbody tr {
+  transition: background-color 140ms ease;
+}
+main table tbody tr:hover {
+  background: #f8faff;
+}
+html.dark main table thead tr {
+  background: #15213a;
+}
+html.dark main table thead th {
+  color: #9aa8c0;
+}
+html.dark main table tbody tr:hover {
+  background: rgba(123, 145, 247, 0.07);
+}
+
+/* Secondary buttons: blue outline, like "Publish to client" (not dropdowns or toggles). */
+main button.bg-white.border:not([role='combobox']):not([aria-haspopup]):not([aria-pressed]):not(.w-full),
+main a.bg-white.border.rounded-lg,
+main a.bg-white.border.rounded-xl {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+@media (hover: hover) {
+  main button.bg-white.border:not([role='combobox']):not([aria-haspopup]):not([aria-pressed]):not(.w-full):hover:not(:disabled),
+  main a.bg-white.border.rounded-lg:hover,
+  main a.bg-white.border.rounded-xl:hover {
+    background-color: var(--accent-soft);
+    border-color: var(--accent);
+  }
+}
+html.dark main button.bg-white.border:not([role='combobox']):not([aria-haspopup]):not([aria-pressed]):not(.w-full),
+html.dark main a.bg-white.border.rounded-lg,
+html.dark main a.bg-white.border.rounded-xl {
+  color: var(--accent) !important;
+  border-color: #2b3b5a !important;
+}
+
+/* Inputs: blue focus ring. */
+main input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+main select:focus,
+main textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(67, 97, 238, 0.12);
+}
+
+/* Small stat boxes inside cards: white tiles with the green underline. */
+.mini-tile {
+  background: #ffffff;
+  border: 1px solid #e6e8ec;
+  border-bottom: 3px solid #16a34a;
+  transition: transform 460ms var(--ease-spring);
+}
+@media (hover: hover) {
+  .mini-tile:hover {
+    transform: translateY(-2px);
+  }
+}
+.mini-tile > div:first-child {
+  font-size: 12px;
+  font-weight: 500;
+  color: #374151;
+}
+.mini-tile .text-lg,
+.mini-tile .text-base {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+html.dark .mini-tile {
+  background: #111b2e !important;
+  border-color: #22314d !important;
+  border-bottom-color: #22c55e !important;
+}
+html.dark .mini-tile > div:first-child {
+  color: #cbd5e6;
+}
+
+/* Older in-card tab buttons (grey active pill) get the blue active pill too. */
+main button.rounded-lg.bg-\[\#F3F4F6\].text-\[\#111827\] {
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 14px -8px rgba(67, 97, 238, 0.7);
+}

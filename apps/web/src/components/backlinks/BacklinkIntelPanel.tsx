@@ -108,7 +108,7 @@ export function BacklinkIntelPanel({
           </EmptyNote>
         ) : (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-5 mb-5">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
               <Kpi label="Domain rank" value={`${s.rank}`} hint="out of 100" />
               <Kpi label="Referring domains" value={fmtNum(s.referringDomains)} hint={lastMonth ? `+${lastMonth.newReferringDomains} / −${lastMonth.lostReferringDomains} last month` : undefined} />
               <Kpi label="Backlinks" value={fmtNum(s.backlinks)} />
@@ -163,7 +163,7 @@ export function BacklinkIntelPanel({
       {hasProfile && (
         <Card
           title="Link details"
-          icon={<FileStack className="w-4 h-4 text-[#4F7CAC]" />}
+          icon={<FileStack className="w-4 h-4 text-[#4361EE]" />}
           actions={
             <Tabs
               tabs={[
@@ -198,7 +198,7 @@ export function BacklinkIntelPanel({
                 empty="No new links found."
                 head={['From', 'Anchor', 'To', 'Domain rank', 'Type', 'Found']}
                 rows={view.profile.newLinks.map((l) => [
-                  <a key="f" href={l.urlFrom} target="_blank" rel="noreferrer noopener nofollow" className="text-[#4F7CAC] hover:underline block max-w-[260px] truncate" title={l.urlFrom}>
+                  <a key="f" href={l.urlFrom} target="_blank" rel="noreferrer noopener nofollow" className="text-[#4361EE] hover:underline block max-w-[260px] truncate" title={l.urlFrom}>
                     {l.domainFrom}
                     <span className="text-[#9CA3AF]">{pathOf(l.urlFrom)}</span>
                   </a>,
@@ -259,7 +259,7 @@ export function BacklinkIntelPanel({
                 empty="No linked pages found."
                 head={['Page', 'Referring domains', 'Backlinks', 'Broken links in']}
                 rows={view.profile.pages.map((p) => [
-                  <a key="p" href={p.url} target="_blank" rel="noreferrer noopener" className="text-[#4F7CAC] hover:underline block max-w-[360px] truncate" title={p.url}>
+                  <a key="p" href={p.url} target="_blank" rel="noreferrer noopener" className="text-[#4361EE] hover:underline block max-w-[360px] truncate" title={p.url}>
                     {pathOf(p.url)}
                   </a>,
                   fmtNum(p.referringDomains),
@@ -381,7 +381,7 @@ export function BacklinkIntelPanel({
                   empty="No sites match this filter."
                   head={['Site', 'Domain rank', 'Spam', 'Links to']}
                   rows={opportunities.slice(0, 300).map((o) => [
-                    <a key="d" href={`https://${o.domain}`} target="_blank" rel="noreferrer noopener nofollow" className="font-medium text-[#4F7CAC] hover:underline inline-flex items-center gap-1">
+                    <a key="d" href={`https://${o.domain}`} target="_blank" rel="noreferrer noopener nofollow" className="font-medium text-[#4361EE] hover:underline inline-flex items-center gap-1">
                       {o.domain}
                       <ArrowUpRight className="w-3 h-3" />
                     </a>,

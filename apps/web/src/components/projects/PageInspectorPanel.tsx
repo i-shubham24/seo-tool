@@ -108,7 +108,7 @@ function IssueItem({ issue }: { issue: Issue }) {
               </span>
             ))}
             {issue.evidence.length > 0 && (
-              <button type="button" onClick={() => setOpen((o) => !o)} className="text-[10px] text-[#4F7CAC] hover:underline cursor-pointer">
+              <button type="button" onClick={() => setOpen((o) => !o)} className="text-[10px] text-[#4361EE] hover:underline cursor-pointer">
                 {open ? 'Hide where' : 'Show where'}
               </button>
             )}
@@ -268,7 +268,7 @@ function PageRow({ row, projectId, mode }: { row: InspectionRow; projectId: stri
       {open && row.status === 'ok' && (
         <div className="pl-14 pr-1 pb-4 grid gap-4 md:grid-cols-[1fr_auto]">
           <div>
-            <a href={row.url} target="_blank" rel="noreferrer" className="text-[11px] text-[#4F7CAC] hover:underline break-all">
+            <a href={row.url} target="_blank" rel="noreferrer" className="text-[11px] text-[#4361EE] hover:underline break-all">
               {row.url}
             </a>
             {issues.length ? (

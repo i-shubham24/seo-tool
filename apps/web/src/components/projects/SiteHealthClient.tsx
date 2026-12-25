@@ -393,7 +393,7 @@ export function SiteHealthClient({
         <div
           role="tablist"
           aria-label="Site health views"
-          className="inline-flex bg-white border border-[#E6E8EC] rounded-xl p-1 text-xs font-medium whitespace-nowrap"
+          className="seg-wrap inline-flex bg-white border border-[#E6E8EC] rounded-xl p-1 text-xs font-medium whitespace-nowrap"
         >
           {healthViews.map((v) => (
             <button
@@ -415,7 +415,7 @@ export function SiteHealthClient({
       {view === 'audit' && (
         <>
       {/* KPI & Regression Diff Strip */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         <div>
           <div className="text-[11px] text-[#6B7280] font-medium">
             Health Score
@@ -518,7 +518,7 @@ export function SiteHealthClient({
                   Health Score
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#4F7CAC]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#A5B4FC]" />
                   GEO Score
                 </span>
               </div>
@@ -554,7 +554,7 @@ export function SiteHealthClient({
                       type="monotone"
                       dataKey="geoScore"
                       name="GEO Score"
-                      stroke="#4F7CAC"
+                      stroke="#A5B4FC"
                       strokeWidth={2}
                       dot={{ r: 3.5 }}
                       connectNulls
@@ -692,7 +692,7 @@ export function SiteHealthClient({
                           ) : issue.severity === 'warning' ? (
                             <AlertTriangle className="w-4 h-4 text-[#C2410C] shrink-0" />
                           ) : (
-                            <Info className="w-4 h-4 text-[#4F7CAC] shrink-0" />
+                            <Info className="w-4 h-4 text-[#4361EE] shrink-0" />
                           )}
                           <div className="min-w-0">
                             <div className="text-xs font-semibold text-[#111827] truncate">
@@ -814,7 +814,7 @@ export function SiteHealthClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Gauge className="w-4 h-4 text-[#4F7CAC]" />
+                <Gauge className="w-4 h-4 text-[#4361EE]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
                   Mobile Core Web Vitals
                 </h2>
@@ -837,13 +837,13 @@ export function SiteHealthClient({
             ) : (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums">
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">Performance</div>
                     <div className="text-base font-semibold mt-0.5">
                       {primaryCwv.performanceScore} / 100
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">LCP</div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       <span className="text-base font-semibold">
@@ -860,7 +860,7 @@ export function SiteHealthClient({
                       </span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">INP</div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       <span className="text-base font-semibold">
@@ -877,7 +877,7 @@ export function SiteHealthClient({
                       </span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">CLS</div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       <span className="text-base font-semibold">
@@ -894,13 +894,13 @@ export function SiteHealthClient({
                       </span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">FCP</div>
                     <div className="text-sm font-semibold mt-0.5">
                       {formatMs(primaryCwv.fcpMs)}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">TTFB</div>
                     <div className="text-sm font-semibold mt-0.5">
                       {formatMs(primaryCwv.ttfbMs)}

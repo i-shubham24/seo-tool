@@ -69,7 +69,7 @@ export function PortalDashboardClient({
       onSearchChange={setSearch}
     >
       {/* Top KPI Strip (Read-Only Client Metrics) */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div>
           <div className="text-[11px] text-[#6B7280] font-medium">
             Visible Properties

@@ -285,7 +285,7 @@ export function GeoSovClient({
       />
 
       {/* KPI Strip */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
           <div className="text-[11px] text-[#6B7280]">AI Share-of-Voice</div>
           <div className="mt-1 text-xl font-semibold tabular-nums text-[#4361EE]">
@@ -472,7 +472,7 @@ export function GeoSovClient({
         <div className="xl:col-span-5 bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
             <div className="flex items-center gap-2">
-              <Radar className="w-4 h-4 text-[#4F7CAC]" />
+              <Radar className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">
                 Competitor page changes
               </h2>

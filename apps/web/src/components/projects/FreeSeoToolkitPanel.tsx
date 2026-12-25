@@ -274,7 +274,7 @@ export function FreeSeoToolkitPanel({
           className="p-4 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-3"
         >
           <h3 className="text-xs font-semibold text-[#111827] flex items-center gap-1.5">
-            <Globe className="w-3.5 h-3.5 text-[#4F7CAC]" />
+            <Globe className="w-3.5 h-3.5 text-[#4361EE]" />
             Wikidata entity schema
           </h3>
           <div className="flex gap-1.5">
