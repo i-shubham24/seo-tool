@@ -8,6 +8,7 @@ import { fetchOnPageSnapshot, lookupSerpWithWaterfall } from '@seo/providers';
 import { createWebAiBudgetChecker, createWebAiLedgerWriter } from '@/lib/ai-web-ledger';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
+import { loadInsights, saveInsight } from '@/lib/saved-insights';
 
 const ctrOptimizeSchema = z.object({
   targetUrl: z.string().url(),
@@ -145,7 +146,7 @@ export async function POST(
       budgetChecker,
     });
 
-    return NextResponse.json({
+    const payload = {
       currentTitle: liveSnap.title,
       currentMetaDescription: liveSnap.metaDescription,
       modelUsed: res.modelId,
@@ -153,7 +154,35 @@ export async function POST(
       competitorSerp,
       competitorSerpSource,
       competitorSerpError,
-    });
+    };
+    // Keep the paid result so reopening the optimizer shows it again (docs/17).
+    await saveInsight(
+      ctx,
+      projectId,
+      'ctr_optimize',
+      `${body.targetUrl}|${body.targetQuery.toLowerCase()}`,
+      { targetUrl: body.targetUrl, targetQuery: body.targetQuery },
+      payload
+    );
+    return NextResponse.json(payload);
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+/** Saved CTR results for one URL (or all), newest first: `{ saved: SavedInsight[] }`. */
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const projectId = uuidParamSchema.parse(id);
+    const ctx = await requireAgencyRole(req);
+    const url = z.string().url().max(2000).optional().parse(new URL(req.url).searchParams.get('url') ?? undefined);
+    const all = await loadInsights(ctx, projectId, 'ctr_optimize', 50);
+    const saved = url ? all.filter((s) => s.input.targetUrl === url) : all;
+    return NextResponse.json({ saved });
   } catch (err) {
     return handleApiError(err);
   }

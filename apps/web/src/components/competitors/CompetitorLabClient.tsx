@@ -4,7 +4,7 @@ import { RankTrackingPanel, kdStyle } from './RankTrackingPanel';
 import { LocalGridPanel, type LocalGridScanView } from './LocalGridPanel';
 import type { RankTrackingData } from '@/lib/rank-tracking';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -22,7 +22,7 @@ import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
 import type { AppRole } from '@seo/db/schema';
-import { stableNumber } from '@/lib/stable-format';
+import { stableDate, stableNumber } from '@/lib/stable-format';
 import {
   KeywordDiscoveryPanel,
   type GscSeedQuery,
@@ -117,6 +117,51 @@ export function CompetitorLabClient({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [result, setResult] = useState<WaterfallApiResponse | null>(null);
   const [trackedSet, setTrackedSet] = useState<Set<string>>(new Set());
+  // Paid lookups already run (docs/17): shown again after a refresh, until run again.
+  const [savedLookups, setSavedLookups] = useState<Record<string, { result: WaterfallApiResponse; savedAt: string }>>({});
+  const [resultSavedAt, setResultSavedAt] = useState<string | null>(null);
+  const currentLookupKey = [
+    mode,
+    mode !== 'keyword_suggestions' ? selectedCompetitor.trim().toLowerCase().replace(/^www\./, '') : '',
+    mode === 'keyword_suggestions' ? seedKeyword.trim().toLowerCase() : '',
+  ].join('|');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/agency/projects/${project.id}/competitor-gap?saved=1`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (json: {
+          saved?: { inputKey: string; input: { mode?: LookupMode; competitorDomain?: string | null; seedKeyword?: string | null }; result: WaterfallApiResponse; savedAt: string }[];
+        } | null) => {
+          const list = json?.saved ?? [];
+          if (cancelled || list.length === 0) return;
+          const map: Record<string, { result: WaterfallApiResponse; savedAt: string }> = {};
+          for (const row of list) map[row.inputKey] ??= { result: row.result, savedAt: row.savedAt };
+          setSavedLookups(map);
+          // Open on the most recent lookup.
+          const latest = list[0]!;
+          if (latest.input.mode) setMode(latest.input.mode);
+          if (latest.input.competitorDomain) setSelectedCompetitor(latest.input.competitorDomain);
+          if (latest.input.seedKeyword) setSeedKeyword(latest.input.seedKeyword);
+          setResult((cur) => cur ?? latest.result);
+          setResultSavedAt(latest.savedAt);
+        }
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [project.id]);
+
+  // Switching lookup type or competitor shows that lookup's saved result, if there is one.
+  useEffect(() => {
+    const hit = savedLookups[currentLookupKey];
+    if (hit) {
+      setResult(hit.result);
+      setResultSavedAt(hit.savedAt);
+    }
+  }, [currentLookupKey, savedLookups]);
 
   const isSuperAdmin = user.role === 'agency_super_admin';
 
@@ -169,6 +214,9 @@ export function CompetitorLabClient({
         setErrorMsg(json.error ?? `Request failed (${res.status})`);
       } else {
         setResult(json as WaterfallApiResponse);
+        const now = new Date().toISOString();
+        setResultSavedAt(now);
+        setSavedLookups((prev) => ({ ...prev, [currentLookupKey]: { result: json as WaterfallApiResponse, savedAt: now } }));
         router.refresh();
       }
     } catch {
@@ -481,6 +529,11 @@ export function CompetitorLabClient({
             {/* Results Area */}
             {result && (
               <div className="mt-5 pt-4 border-t border-[#E6E8EC]">
+                {resultSavedAt && (
+                  <p className="text-[11px] text-[#6B7280] mb-2">
+                    Saved {stableDate(resultSavedAt)}. Opening it again costs nothing; it stays until you run this lookup again.
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 text-xs">
                     <span

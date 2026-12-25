@@ -281,8 +281,17 @@ export interface IntelCacheHit {
   expiresAt: Date;
 }
 
-/** Read several cache rows at once ($0, no ledger). Expired rows are ignored. */
-export async function readIntelCache(db: Database | undefined, hashes: string[]): Promise<Map<string, IntelCacheHit>> {
+/**
+ * Read several cache rows at once ($0, no ledger). Expired rows are ignored unless
+ * `includeExpired` is set: pages pass it so data that was paid for stays on screen, with
+ * its date, until someone refreshes it (docs/17). Lookups keep the default, so a stale
+ * row is fetched again only when a user asks for it.
+ */
+export async function readIntelCache(
+  db: Database | undefined,
+  hashes: string[],
+  opts: { includeExpired?: boolean } = {}
+): Promise<Map<string, IntelCacheHit>> {
   const out = new Map<string, IntelCacheHit>();
   const unique = Array.from(new Set(hashes));
   if (unique.length === 0) return out;
@@ -294,7 +303,11 @@ export async function readIntelCache(db: Database | undefined, hashes: string[])
       expiresAt: globalIntelCache.expiresAt,
     })
     .from(globalIntelCache)
-    .where(and(inArray(globalIntelCache.intelHash, unique), gt(globalIntelCache.expiresAt, new Date())));
+    .where(
+      opts.includeExpired
+        ? inArray(globalIntelCache.intelHash, unique)
+        : and(inArray(globalIntelCache.intelHash, unique), gt(globalIntelCache.expiresAt, new Date()))
+    );
   for (const r of rows) {
     out.set(r.intelHash, { data: r.resultsJson, fetchedAt: r.fetchedAt, expiresAt: r.expiresAt });
   }

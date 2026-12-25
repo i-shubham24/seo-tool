@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { stableDate } from '@/lib/stable-format';
 import {
   Check,
   Copy,
@@ -96,6 +97,34 @@ export function SiteHealthAiPanels({
   const [geoError, setGeoError] = useState<string | null>(null);
   const [geoData, setGeoData] = useState<GeoCitabilityResult | null>(null);
   const [copiedLlms, setCopiedLlms] = useState(false);
+  const [fixSavedAt, setFixSavedAt] = useState<string | null>(null);
+  const [geoSavedAt, setGeoSavedAt] = useState<string | null>(null);
+
+  // Show the last paid result again after a refresh (docs/17), until it is run again.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSaved(path: string, apply: (data: unknown, savedAt: string) => void) {
+      try {
+        const res = await fetch(`/api/agency/projects/${projectId}/ai/${path}`);
+        if (!res.ok) return;
+        const json = (await res.json()) as { saved?: { result: unknown; savedAt: string } | null };
+        if (!cancelled && json.saved?.result) apply(json.saved.result, json.saved.savedAt);
+      } catch {
+        // Nothing saved yet is fine; the Run buttons still work.
+      }
+    }
+    void loadSaved('technical-fixes', (d, at) => {
+      setFixData((cur) => cur ?? (d as TechnicalFixResult));
+      setFixSavedAt(at);
+    });
+    void loadSaved('geo-audit', (d, at) => {
+      setGeoData((cur) => cur ?? (d as GeoCitabilityResult));
+      setGeoSavedAt(at);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
 
   async function runTechnicalFixes() {
     setFixLoading(true);
@@ -107,6 +136,7 @@ export function SiteHealthAiPanels({
         return;
       }
       setFixData(out.data as TechnicalFixResult);
+      setFixSavedAt(new Date().toISOString());
     } catch {
       setFixError('Could not reach the server. Check your connection and try again.');
     } finally {
@@ -124,6 +154,7 @@ export function SiteHealthAiPanels({
         return;
       }
       setGeoData(out.data as GeoCitabilityResult);
+      setGeoSavedAt(new Date().toISOString());
     } catch {
       setGeoError('Could not reach the server. Check your connection and try again.');
     } finally {
@@ -183,6 +214,7 @@ export function SiteHealthAiPanels({
           </p>
         ) : (
           <div className="mt-4 space-y-4">
+            {fixSavedAt && <SavedNote at={fixSavedAt} />}
             <p className="text-xs text-[#374151] leading-relaxed bg-[#FAFAFB] p-3 rounded-xl border border-[#E6E8EC]">
               {fixData.output.summary}
             </p>
@@ -297,6 +329,7 @@ export function SiteHealthAiPanels({
           </p>
         ) : (
           <div className="mt-4 space-y-4">
+            {geoSavedAt && <SavedNote at={geoSavedAt} />}
             <div className="flex items-center justify-between p-3 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC]">
               <span className="text-xs font-medium text-[#374151]">
                 AI Citability Readiness Score
@@ -358,5 +391,14 @@ export function SiteHealthAiPanels({
         )}
       </div>
     </div>
+  );
+}
+
+/** "Saved" marker for a kept paid result (docs/17). */
+function SavedNote({ at }: { at: string }) {
+  return (
+    <p className="text-[11px] text-[#6B7280]">
+      Saved {stableDate(at)}. It stays here until you run it again.
+    </p>
   );
 }

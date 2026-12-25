@@ -59,7 +59,9 @@ export async function loadBacklinkIntel(params: {
     ...params.competitors.map((d) => ({ kind: 'bl_summary', domain: d }) as IntelRequest),
     ...gapCompetitors.map((c) => ({ kind: 'bl_gap', client, competitor: c }) as IntelRequest),
   ];
-  const cache = await readIntelCache(getAdminDb(), requests.map((r) => intelKey(r, loc).hash));
+  const cache = await readIntelCache(getAdminDb(), requests.map((r) => intelKey(r, loc).hash), {
+    includeExpired: true, // paid data stays visible until refreshed (docs/17)
+  });
 
   const summary = pickIntel(cache, { kind: 'bl_summary', domain: client }, loc);
   const history = pickIntel(cache, { kind: 'bl_history', domain: client }, loc);

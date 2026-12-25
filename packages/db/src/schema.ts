@@ -1652,3 +1652,30 @@ export const pageInspections = pgTable(
     index('idx_page_inspections_content_hash').on(table.projectId, table.contentHash),
   ]
 );
+
+/**
+ * Saved insights (docs/17): the last result of each paid or AI action per project, so a
+ * page refresh shows it again instead of charging for it twice. RLS: agency roles only.
+ */
+export const savedInsights = pgTable(
+  'saved_insights',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    feature: text('feature').notNull(),
+    inputKey: text('input_key').notNull().default(''),
+    inputJson: jsonb('input_json').notNull().default({}),
+    resultJson: jsonb('result_json').notNull(),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_saved_insights').on(table.projectId, table.feature, table.inputKey),
+    index('idx_saved_insights_project_feature').on(table.projectId, table.feature, table.createdAt),
+  ]
+);

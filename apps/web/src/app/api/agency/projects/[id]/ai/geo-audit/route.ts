@@ -15,6 +15,7 @@ import {
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 import { aiJobStatusResponse, startAiJob } from '@/lib/ai-jobs';
+import { latestSavedInsightResponse, saveInsight } from '@/lib/saved-insights';
 
 export async function POST(
   req: Request,
@@ -141,12 +142,15 @@ export async function POST(
           budgetChecker: createWebAiBudgetChecker(),
         });
 
-        return {
+        const out = {
           auditRunId: latestRun.id,
           modelUsed: result.modelId,
           estimatedCostMicroUsd: result.estimatedCostMicroUsd,
           output: result.output,
         };
+        // Keep the paid result so a page refresh shows it again (docs/17).
+        await saveInsight(ctx, projectId, 'ai_geo_audit', '', { auditRunId: latestRun.id }, out);
+        return out;
       }
     );
 
@@ -157,6 +161,14 @@ export async function POST(
 }
 
 /** Polls a running AI task started by POST (keeps slow Gemini calls clear of Cloudflare's 100s limit). */
-export async function GET(req: Request) {
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  // With ?job=… this polls a running task; without it, it returns the last saved result.
+  if (!new URL(req.url).searchParams.get('job')) {
+    const { id } = await context.params;
+    return latestSavedInsightResponse(req, id, 'ai_geo_audit');
+  }
   return aiJobStatusResponse(req);
 }

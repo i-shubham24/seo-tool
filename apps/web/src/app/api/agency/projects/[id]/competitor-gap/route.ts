@@ -20,6 +20,7 @@ import {
 } from '@seo/providers';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
+import { loadInsights, saveInsight } from '@/lib/saved-insights';
 
 const competitorGapRequestSchema = z.object({
   mode: z.enum([
@@ -43,6 +44,12 @@ export async function GET(
     const { id } = await context.params;
     const projectId = uuidParamSchema.parse(id);
     const ctx = await requireAgencyRole(req);
+
+    // ?saved=1 → the last paid lookups, so a refresh shows them again (docs/17).
+    if (new URL(req.url).searchParams.get('saved')) {
+      const saved = await loadInsights(ctx, projectId, 'competitor_lookup', 30);
+      return NextResponse.json({ saved });
+    }
 
     const state = await withTenantContext(
       { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
@@ -158,6 +165,17 @@ export async function POST(
     const projectId = uuidParamSchema.parse(id);
     const ctx = await requireAgencyRole(req);
     const body = competitorGapRequestSchema.parse(await req.json());
+    const remember = async <T,>(res: T): Promise<T> => {
+      await saveInsight(
+        ctx,
+        projectId,
+        'competitor_lookup',
+        savedLookupKey(body),
+        { mode: body.mode, competitorDomain: body.competitorDomain ?? null, seedKeyword: body.seedKeyword ?? null },
+        res
+      );
+      return res;
+    };
 
     const project = await withTenantContext(
       { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
@@ -202,7 +220,7 @@ export async function POST(
         language: project.targetLanguage,
         limit: body.limit,
       });
-      return NextResponse.json(res);
+      return NextResponse.json(await remember(res));
     }
 
     if (body.mode === 'ranked_keywords') {
@@ -216,7 +234,7 @@ export async function POST(
         language: project.targetLanguage,
         limit: body.limit,
       });
-      return NextResponse.json(res);
+      return NextResponse.json(await remember(res));
     }
 
     if (body.mode === 'keyword_suggestions') {
@@ -233,7 +251,7 @@ export async function POST(
         language: project.targetLanguage,
         limit: body.limit,
       });
-      return NextResponse.json(res);
+      return NextResponse.json(await remember(res));
     }
 
     // backlinks_summary
@@ -245,8 +263,17 @@ export async function POST(
       domain: target,
       country: project.targetCountry,
     });
-    return NextResponse.json(res);
+    return NextResponse.json(await remember(res));
   } catch (err) {
     return handleApiError(err);
   }
+}
+
+/** One saved row per lookup type + competitor (or seed keyword). */
+function savedLookupKey(body: z.infer<typeof competitorGapRequestSchema>): string {
+  return [
+    body.mode,
+    body.competitorDomain ? normalizeDomain(body.competitorDomain) : '',
+    body.seedKeyword?.trim().toLowerCase() ?? '',
+  ].join('|');
 }

@@ -167,7 +167,9 @@ export async function loadCompetitorIntel(ctx: SessionContext, projectId: string
     requests.push({ kind: 'labs_kw_shared', client, competitor: c }, { kind: 'labs_kw_missing', client, competitor: c });
   }
   const admin = getAdminDb();
-  const cache = await readIntelCache(admin, requests.map((r) => intelKey(r, loc).hash));
+  const cache = await readIntelCache(admin, requests.map((r) => intelKey(r, loc).hash), {
+    includeExpired: true, // paid data stays visible until refreshed (docs/17)
+  });
 
   const authorityRows = await admin
     .select({

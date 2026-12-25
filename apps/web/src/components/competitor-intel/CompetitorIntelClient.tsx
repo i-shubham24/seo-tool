@@ -170,8 +170,15 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
   }
 
   // ---------------- Top pages / history ----------------
-  const [pagesDomain, setPagesDomain] = useState(view.competitors[0]?.domain ?? client);
-  const [historyDomain, setHistoryDomain] = useState(client);
+  // Open on a domain that already has paid data, so a refresh never looks empty (docs/17).
+  const firstWithData = (have: Record<string, unknown>, preferred: string[]) =>
+    preferred.find((d) => d && have[d]) ?? Object.keys(have)[0] ?? preferred[0] ?? client;
+  const [pagesDomain, setPagesDomain] = useState(() =>
+    firstWithData(view.topPages, [view.competitors[0]?.domain ?? '', client, ...view.competitors.map((c) => c.domain)])
+  );
+  const [historyDomain, setHistoryDomain] = useState(() =>
+    firstWithData(view.history, [client, ...view.competitors.map((c) => c.domain)])
+  );
   const pages = view.topPages[pagesDomain];
   const history = view.history[historyDomain];
 
