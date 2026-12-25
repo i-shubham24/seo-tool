@@ -9,7 +9,10 @@ import {
   trackedKeywords,
   user,
 } from '@seo/db/schema';
-import { loadDbAnalyticsVisuals } from './analytics-visuals';
+import {
+  loadAnalyticsVisualsWithBreakdowns,
+  loadDbAnalyticsVisuals,
+} from './analytics-visuals';
 import { loadCwvAndBotLogs } from './cwv-logs';
 import { loadProjectInsights } from './insights/load';
 import { loadProAnalytics } from './pro-analytics';
@@ -80,8 +83,21 @@ function tenant(ctx: SessionContext) {
   return { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role };
 }
 
-/** Same JSON the portal analytics-visuals route used to build live. */
+/** Same JSON the portal analytics-visuals route used to build live (now includes GA4 channels/devices). */
 export async function buildPortalAnalyticsVisuals(ctx: SessionContext, projectId: string) {
+  if (typeof loadAnalyticsVisualsWithBreakdowns === 'function') {
+    const full = await loadAnalyticsVisualsWithBreakdowns(ctx, projectId);
+    if (!full) throw new AuthError(404, 'Project not found');
+    return {
+      topQueries: full.topQueries,
+      topPages: full.topPages,
+      channels: full.channels,
+      countries: full.countries,
+      devices: full.devices,
+      liveSourceNote: full.liveSourceNote,
+    };
+  }
+
   const dbData = await loadDbAnalyticsVisuals(ctx, projectId);
   if (!dbData) throw new AuthError(404, 'Project not found');
   const totalClicks = dbData.topQueries.reduce((s, q) => s + q.clicks, 0);

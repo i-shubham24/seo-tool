@@ -72,7 +72,7 @@ const freeToolRequestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('lighthouse_scan'),
     maxPages: z.number().int().min(1).max(30).default(15),
-    formFactor: z.enum(['mobile', 'desktop']).default('mobile'),
+    formFactor: z.enum(['mobile', 'desktop', 'both']).default('both'),
   }),
   z.object({
     action: z.literal('page_inspect'),
@@ -283,13 +283,22 @@ export async function POST(
     }
 
     if (body.action === 'lighthouse_scan') {
-      const jobId = await enqueueLighthouseScan({
-        projectId: project.id,
-        organizationId: project.organizationId,
-        maxPages: body.maxPages,
-        formFactor: body.formFactor,
-      });
-      return NextResponse.json({ action: 'lighthouse_scan', queued: true, jobId }, { status: 202 });
+      const formFactors: Array<'mobile' | 'desktop'> =
+        body.formFactor === 'both' ? ['mobile', 'desktop'] : [body.formFactor];
+      const jobIds = await Promise.all(
+        formFactors.map((ff) =>
+          enqueueLighthouseScan({
+            projectId: project.id,
+            organizationId: project.organizationId,
+            maxPages: body.maxPages,
+            formFactor: ff,
+          })
+        )
+      );
+      return NextResponse.json(
+        { action: 'lighthouse_scan', queued: true, jobId: jobIds[0], jobIds },
+        { status: 202 }
+      );
     }
 
     const submission = await submitIndexNowUrls({

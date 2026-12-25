@@ -79,7 +79,7 @@ export function MoreFreeToolsPanel({ projectId, defaultDomain }: { projectId: st
 
   // Inputs
   const [lhPages, setLhPages] = useState('15');
-  const [lhForm, setLhForm] = useState('mobile');
+  const [lhForm, setLhForm] = useState('both');
   const [cruxDomain, setCruxDomain] = useState('');
   const [cruxForm, setCruxForm] = useState('PHONE');
   const [techDomain, setTechDomain] = useState(defaultDomain);
@@ -161,7 +161,7 @@ export function MoreFreeToolsPanel({ projectId, defaultDomain }: { projectId: st
           </p>
           <div className="flex flex-wrap gap-2 mb-3">
             <Select value={lhPages} onChange={setLhPages} size="sm" className="w-32" ariaLabel="Pages" options={['5', '10', '15', '25'].map((v) => ({ value: v, label: `${v} pages` }))} />
-            <Select value={lhForm} onChange={setLhForm} size="sm" className="w-32" ariaLabel="Device" options={[{ value: 'mobile', label: 'Mobile' }, { value: 'desktop', label: 'Desktop' }]} />
+            <Select value={lhForm} onChange={setLhForm} size="sm" className="w-40" ariaLabel="Device" options={[{ value: 'both', label: 'Mobile + Desktop' }, { value: 'mobile', label: 'Mobile' }, { value: 'desktop', label: 'Desktop' }]} />
             <button
               type="button"
               disabled={busy}
