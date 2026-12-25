@@ -855,3 +855,11 @@ main button.rounded-lg.bg-\[\#F3F4F6\].text-\[\#111827\] {
   color: #ffffff !important;
   box-shadow: 0 6px 14px -8px rgba(67, 97, 238, 0.7);
 }
+
+
+/* Dark-mode contrast fix for unlayered card title rules above */
+html.dark main h2.text-sm.font-semibold,
+html.dark main h2.text-base.font-semibold,
+html.dark main h3.text-sm.font-semibold {
+  color: #eef2f8;
+}
