@@ -17,9 +17,13 @@ import { loadCompetitorIntel } from '@/lib/competitor-intel';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 
+/** v2: v1 rows could hold Transparency Center page text reported as ads. */
+const ADS_CACHE_SUFFIX = 'ads_transparency_v2';
+const countrySchema = z.string().trim().regex(/^[A-Za-z]{2}$/).transform((c) => c.toUpperCase());
+
 const scanAdsSchema = z.object({
   domain: z.string().trim().min(3).max(253),
-  country: z.string().trim().length(2).optional(),
+  country: countrySchema.optional(),
 });
 
 export async function GET(
@@ -58,9 +62,11 @@ export async function GET(
       state.project.normalizedDomain,
       ...state.competitors.map((c) => c.domain),
     ];
-    const hashes = domains.map((d) =>
-      domainCacheHash(d, `${state.project.targetCountry}:ads_transparency`)
-    );
+    // Read the region the scan was run for (defaults to the project's own country).
+    const country = countrySchema
+      .optional()
+      .parse(new URL(req.url).searchParams.get('country') ?? undefined) ?? state.project.targetCountry.toUpperCase();
+    const hashes = domains.map((d) => domainCacheHash(d, `${country}:${ADS_CACHE_SUFFIX}`));
 
     const cachedRows = hashes.length
       ? await getAdminDb()
@@ -103,7 +109,7 @@ export async function GET(
 
     return NextResponse.json({
       domains,
-      country: state.project.targetCountry,
+      country,
       snapshots,
       commercialKeywords,
     });
@@ -162,7 +168,7 @@ export async function POST(
       country,
     });
 
-    const hash = domainCacheHash(targetDomain, `${country}:ads_transparency`);
+    const hash = domainCacheHash(targetDomain, `${country}:${ADS_CACHE_SUFFIX}`);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 

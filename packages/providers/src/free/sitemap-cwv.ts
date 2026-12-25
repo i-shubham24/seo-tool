@@ -92,7 +92,7 @@ export async function discoverSitemapTemplateUrls(params: {
     const res = await fetchWithRetry(
       sitemapCandidate,
       { headers: { Accept: 'application/xml, text/xml' } },
-      { timeoutMs: 8_000, maxRetries: 1 }
+      { timeoutMs: 8_000, maxRetries: 1, ssrfGuard: true }
     );
     if (res.ok) {
       const xml = (await res.text()).slice(0, 800_000);

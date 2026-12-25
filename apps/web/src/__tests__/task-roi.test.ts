@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addUtcDaysIso, computeTaskRoiDelta } from '@/lib/task-roi';
+import { addUtcDaysIso, computeTaskRoiDelta, normalizeUrlMatchPath } from '@/lib/task-roi';
 
 describe('M11 Before/After Task ROI Attribution', () => {
   it('adds UTC days accurately across month boundaries', () => {
@@ -40,5 +40,22 @@ describe('M11 Before/After Task ROI Attribution', () => {
     expect(res.projected14dClickDelta).toBe(-42);
     expect(res.positionDelta).toBe(-6.5);
     expect(res.outcome).toBe('negative');
+  });
+
+  it('matches pages exactly, ignoring trailing slash and query string', () => {
+    expect(normalizeUrlMatchPath('https://x.com.au/shop/')).toBe('/shop');
+    expect(normalizeUrlMatchPath('https://x.com.au/shop?utm=1#top')).toBe('/shop');
+    expect(normalizeUrlMatchPath('https://x.com.au/')).toBe('');
+    expect(normalizeUrlMatchPath('/Truck_Parts/')).toBe('/truck_parts');
+  });
+
+  it('shows no dollar lift when no conversion value is set', () => {
+    const res = computeTaskRoiDelta({
+      before: { clicks: 10, impressions: 500, avgPosition: 12, daysWithData: 14 },
+      after: { clicks: 40, impressions: 900, avgPosition: 8, daysWithData: 14 },
+      avgConversionValueCents: 0,
+    });
+    expect(res.projected14dClickDelta).toBe(30);
+    expect(res.estimatedMonthlyValueLift).toBe(0);
   });
 });

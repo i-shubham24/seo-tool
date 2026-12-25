@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyGscRankBucket,
   classifyHybridTier,
+  isStrikingDistance,
 } from '@/lib/hybrid-rank-tracker';
 
 describe('M13 3-Tier Hybrid Rank Tracker classification', () => {
@@ -17,5 +18,13 @@ describe('M13 3-Tier Hybrid Rank Tracker classification', () => {
     expect(classifyHybridTier(40.0, false, 'daily')).toBe('tier_c_daily');
     expect(classifyHybridTier(11.5, false, null)).toBe('tier_b_weekly');
     expect(classifyHybridTier(45.0, false, null)).toBe('tier_a_gsc_free');
+  });
+
+  it('treats #4–#25 as striking distance, including page-1 positions', () => {
+    expect(isStrikingDistance(4)).toBe(true);
+    expect(isStrikingDistance(8.4)).toBe(true);
+    expect(isStrikingDistance(25.4)).toBe(true);
+    expect(isStrikingDistance(3.2)).toBe(false);
+    expect(isStrikingDistance(26)).toBe(false);
   });
 });

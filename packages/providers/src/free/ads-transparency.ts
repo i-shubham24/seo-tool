@@ -30,38 +30,42 @@ export function buildAdsTransparencyUrl(domain: string, country = 'AU'): string 
   return `https://adstransparency.google.com/?region=${encodeURIComponent(region)}&domain=${encodeURIComponent(norm)}`;
 }
 
+/** Lines that belong to the Transparency Center page itself, never to an advertiser's ad. */
+const PAGE_CHROME =
+  /(ads transparency|transparency center|google|home page|privacy|terms|help|sign in|cookie|learn more|about this|see all|region|filter|date range|platform|format|report|feedback|menu|search for)/i;
+
+/**
+ * Reads crawled Transparency Center text. The page renders client-side, so a crawl often
+ * returns only the page shell (links, nav, "home page"). We report ads only when the text
+ * carries a real advertiser signal (an ad count or "verified advertiser"), and drop every
+ * line that is a link, a URL or page chrome. Anything else is `unknown`, which the caller
+ * turns into `link_only` instead of inventing creatives.
+ */
 export function parseAdsTransparencyText(
   domain: string,
   text: string
 ): {
-  status: 'active' | 'none_detected';
+  status: 'active' | 'none_detected' | 'unknown';
   advertiserName: string | null;
   formatsDetected: string[];
   creatives: CompetitorAdCreative[];
 } {
   const clean = text.replace(/\r/g, '').trim();
   const lower = clean.toLowerCase();
+  const empty = { advertiserName: null, formatsDetected: [], creatives: [] };
 
   if (
-    !clean ||
     lower.includes('no ads found') ||
     lower.includes('didn’t find any ads') ||
-    lower.includes("didn't find any ads")
+    lower.includes("didn't find any ads") ||
+    /\b0 ads\b/.test(lower)
   ) {
-    return {
-      status: 'none_detected',
-      advertiserName: null,
-      formatsDetected: [],
-      creatives: [],
-    };
+    return { status: 'none_detected', ...empty };
   }
 
-  const formats = new Set<CompetitorAdCreative['format']>();
-  if (/\bshopping\b/i.test(clean)) formats.add('Shopping');
-  if (/\bvideo\b|\byoutube\b/i.test(clean)) formats.add('Video');
-  if (/\bimage\b|\bdisplay\b/i.test(clean)) formats.add('Display');
-  if (/\btext\b|\bsearch\b/i.test(clean)) formats.add('Search');
-  if (formats.size === 0) formats.add('Search');
+  const adCount = /\b(\d[\d,]*)\s+ads?\b/i.exec(clean);
+  const verified = /verified (advertiser|by google)/i.test(clean);
+  if (!adCount && !verified) return { status: 'unknown', ...empty };
 
   const lines = clean
     .split('\n')
@@ -70,30 +74,33 @@ export function parseAdsTransparencyText(
       (l) =>
         l.length >= 12 &&
         l.length <= 180 &&
-        !/^(ads transparency center|privacy|terms|help|sign in|cookie)/i.test(l)
+        !/\]\(|https?:\/\/|www\.|\.com\b|\.co\.|!\[/i.test(l) && // links, URLs, images
+        !PAGE_CHROME.test(l)
     );
 
-  const advertiserLine = lines.find(
-    (l) =>
-      /pty ltd|ltd|inc|llc|group|australia|parts|corp/i.test(l) ||
-      l.toLowerCase().includes(domain.split('.')[0] ?? domain)
-  );
+  const brand = (domain.split('.')[0] ?? domain).toLowerCase();
+  const advertiserLine =
+    lines.find((l) => /\b(pty ltd|ltd|inc|llc|limited|corp)\b/i.test(l)) ??
+    lines.find((l) => brand.length >= 4 && l.toLowerCase().includes(brand)) ??
+    null;
+
+  const formats = new Set<CompetitorAdCreative['format']>();
+  if (/\bshopping\b/i.test(clean)) formats.add('Shopping');
+  if (/\bvideo\b|\byoutube\b/i.test(clean)) formats.add('Video');
+  if (/\bimage\b|\bdisplay\b/i.test(clean)) formats.add('Display');
+  if (/\btext ads?\b|\bsearch ads?\b/i.test(clean)) formats.add('Search');
 
   const creatives: CompetitorAdCreative[] = [];
-  const defaultFormat = Array.from(formats)[0] ?? 'Search';
-  for (const line of lines.slice(0, 12)) {
+  const defaultFormat = Array.from(formats)[0] ?? 'Text';
+  for (const line of lines) {
     if (line === advertiserLine) continue;
-    creatives.push({
-      headline: line.slice(0, 90),
-      format: defaultFormat,
-      snippet: line,
-    });
+    creatives.push({ headline: line.slice(0, 90), format: defaultFormat, snippet: line });
     if (creatives.length >= 6) break;
   }
 
   return {
-    status: creatives.length > 0 ? 'active' : 'none_detected',
-    advertiserName: advertiserLine ?? null,
+    status: 'active',
+    advertiserName: advertiserLine,
     formatsDetected: Array.from(formats),
     creatives,
   };
@@ -140,8 +147,8 @@ export async function inspectCompetitorAds(params: {
     try {
       const crawled = await crawlPagesWithCrawl4Ai([transparencyUrl]);
       const md = crawled[0]?.cleanMarkdown ?? '';
-      if (md.length > 40) {
-        const parsed = parseAdsTransparencyText(norm, md);
+      const parsed = md.length > 40 ? parseAdsTransparencyText(norm, md) : null;
+      if (parsed && parsed.status !== 'unknown') {
         return {
           domain: norm,
           country,
@@ -150,7 +157,10 @@ export async function inspectCompetitorAds(params: {
           advertiserName: parsed.advertiserName,
           formatsDetected: parsed.formatsDetected,
           creatives: parsed.creatives,
-          note: 'Fetched via Crawl4AI from Google Ads Transparency Center ($0).',
+          note:
+            parsed.status === 'active'
+              ? 'Read from Google Ads Transparency Center via Crawl4AI ($0). Ad images and videos are not captured; open the Center to see them.'
+              : 'Google Ads Transparency Center shows no ads for this domain in this region.',
           fetchedAt,
         };
       }
@@ -167,7 +177,7 @@ export async function inspectCompetitorAds(params: {
     advertiserName: null,
     formatsDetected: [],
     creatives: [],
-    note: 'Open Google Ads Transparency Center directly or configure CRAWL4AI_API_TOKEN in web env for automated creative extraction.',
+    note: 'The Transparency Center loads its ads with JavaScript, so they could not be read automatically. Open it to see this advertiser\'s ads.',
     fetchedAt,
   };
 }

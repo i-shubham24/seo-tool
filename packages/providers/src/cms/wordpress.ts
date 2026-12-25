@@ -66,7 +66,7 @@ async function wpFetch(url: string, creds: WordPressCredentials, init: RequestIn
           ...(init.headers ?? {}),
         },
       },
-      { timeoutMs: 15_000, maxRetries: 1 }
+      { timeoutMs: 15_000, maxRetries: 1, ssrfGuard: true }
     );
   } catch (err) {
     if (err instanceof ProviderHttpError && (err.status === 401 || err.status === 403)) {

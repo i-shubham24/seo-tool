@@ -345,7 +345,6 @@ async function checkExternalUrlStatus(
 
   const opts = (method: 'HEAD' | 'GET') => ({
     method,
-    redirect: 'follow' as const,
     headers: { 'User-Agent': 'SEOAgencyPlatform/2.0 (LinkChecker)' },
   });
 
@@ -353,11 +352,13 @@ async function checkExternalUrlStatus(
     let res = await fetchWithRetry(safeUrl, opts('HEAD'), {
       timeoutMs: 6_000,
       maxRetries: 0,
+      ssrfGuard: true,
     });
     if (res.status === 405 || res.status === 403) {
       res = await fetchWithRetry(safeUrl, opts('GET'), {
         timeoutMs: 6_000,
         maxRetries: 0,
+        ssrfGuard: true,
       });
     }
     if (res.status === 404 || res.status === 410 || res.status >= 500) {
@@ -427,7 +428,7 @@ export async function scanCompetitorBrokenOutboundLinks(params: {
             'User-Agent': 'SEOAgencyPlatform/2.0 (ResourceScanner)',
           },
         },
-        { timeoutMs: 8_000, maxRetries: 1 }
+        { timeoutMs: 8_000, maxRetries: 1, ssrfGuard: true }
       );
       if (!res.ok) continue;
 

@@ -43,6 +43,11 @@ export function classifyGscRankBucket(
   return 'page2plus';
 }
 
+/** Striking distance as the spec defines it: average position #4–#25 (overlaps "Page 1"). */
+export function isStrikingDistance(avgPosition: number): boolean {
+  return avgPosition > 3.5 && avgPosition <= 25.5;
+}
+
 export function classifyHybridTier(
   avgPosition: number,
   isPriority: boolean,
@@ -95,7 +100,8 @@ export async function loadUnlimitedGscRankExplorer(
       const currentRows = await tx
         .select({
           query: gscDailyMetrics.query,
-          topPage: sql<string>`MIN(${gscDailyMetrics.page})`,
+          // The page that earned the most clicks (then impressions) for this query.
+          topPage: sql<string>`(ARRAY_AGG(${gscDailyMetrics.page} ORDER BY ${gscDailyMetrics.clicks} DESC, ${gscDailyMetrics.impressions} DESC))[1]`,
           clicks: sql<number>`COALESCE(SUM(${gscDailyMetrics.clicks}), 0)::int`,
           impressions: sql<number>`COALESCE(SUM(${gscDailyMetrics.impressions}), 0)::int`,
           avgPosition: sql<number>`COALESCE(ROUND((SUM(${gscDailyMetrics.avgPosition} * GREATEST(${gscDailyMetrics.impressions}, 1)) / NULLIF(SUM(GREATEST(${gscDailyMetrics.impressions}, 1)), 0))::numeric, 1), 0)::float`,
@@ -145,12 +151,15 @@ export async function loadUnlimitedGscRankExplorer(
         if (!q) continue;
         const pos = Number(r.avgPosition ?? 0);
         const bucket = classifyGscRankBucket(pos);
-        counts[bucket] += 1;
+        const striking = isStrikingDistance(pos);
+        // Page buckets are exclusive; "striking" (#4–#25) is counted on its own and overlaps.
+        if (bucket !== 'striking') counts[bucket] += 1;
+        if (striking) counts.striking += 1;
 
         if (search && !q.toLowerCase().includes(search) && !r.topPage.toLowerCase().includes(search)) {
           continue;
         }
-        if (bucketFilter !== 'all' && bucket !== bucketFilter) {
+        if (bucketFilter === 'striking' ? !striking : bucketFilter !== 'all' && bucket !== bucketFilter) {
           continue;
         }
 

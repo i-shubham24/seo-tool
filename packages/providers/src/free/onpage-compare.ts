@@ -1,3 +1,4 @@
+import { fetchFollowingSafely } from '../http.js';
 import { z } from 'zod';
 import { validateHttpTargetUrl } from '../audit/validate-target.js';
 import { normalizeDomain } from '../normalize.js';
@@ -252,9 +253,9 @@ export async function fetchOnPageSnapshot(rawUrl: string): Promise<OnPageSnapsho
   }
 
   try {
-    const res = await fetch(safeUrl, {
+    // Follows redirects itself, re-checking each hop against internal addresses.
+    const res = await fetchFollowingSafely(safeUrl, {
       method: 'GET',
-      redirect: 'follow',
       signal: AbortSignal.timeout(12_000),
       headers: {
         'User-Agent':
@@ -282,7 +283,7 @@ export async function fetchOnPageSnapshot(rawUrl: string): Promise<OnPageSnapsho
     let hasLlmsTxt: boolean | null = null;
     try {
       const origin = new URL(res.url || safeUrl).origin;
-      const llmsRes = await fetch(`${origin}/llms.txt`, {
+      const llmsRes = await fetchFollowingSafely(`${origin}/llms.txt`, {
         method: 'GET',
         signal: AbortSignal.timeout(4_000),
       });

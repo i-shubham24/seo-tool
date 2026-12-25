@@ -460,7 +460,7 @@ export async function captureCompetitorPageSnapshot(params: {
         'User-Agent': 'SEOAgencyPlatform/2.0 (ChangeRadar)',
       },
     },
-    { timeoutMs: 12_000, maxRetries: 1 }
+    { timeoutMs: 12_000, maxRetries: 1, ssrfGuard: true }
   );
 
   if (!res.ok) {

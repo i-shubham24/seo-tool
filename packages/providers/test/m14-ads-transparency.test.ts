@@ -16,7 +16,9 @@ describe('M14 Competitor Ad & Creative Spy', () => {
     const parsed = parseAdsTransparencyText(
       'maxiparts.com.au',
       `MaxiPARTS Operations Pty Ltd
-       Search
+       Verified advertiser
+       12 ads
+       Search ads
        Shopping
        Heavy Duty Truck Parts & Fleet Supplies Australia Wide
        Brake Chambers, Drum Kits & LED Trailer Lighting In Stock`
@@ -26,6 +28,26 @@ describe('M14 Competitor Ad & Creative Spy', () => {
     expect(parsed.formatsDetected).toContain('Search');
     expect(parsed.formatsDetected).toContain('Shopping');
     expect(parsed.creatives.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('never invents ads from the Transparency Center page shell', () => {
+    const shell = [
+      '[Ads Transparency Centre](https://adstransparency.google.com/)',
+      'Ads Transparency Center home page.',
+      '[Ads Transparency Centre](https://adstransparency.google.com/)',
+      '[About products](https://about.google.co.in/intl/en-GB/about/products)',
+      'Ads Transparency Center home page.',
+      'Search for an advertiser or website in Australia',
+    ].join('\n');
+    const parsed = parseAdsTransparencyText('maxiparts.com.au', shell);
+    expect(parsed.status).toBe('unknown');
+    expect(parsed.creatives).toHaveLength(0);
+  });
+
+  it('reports none_detected when the Center says there are no ads', () => {
+    expect(parseAdsTransparencyText('x.com.au', "We didn't find any ads for this advertiser").status).toBe(
+      'none_detected'
+    );
   });
 
   it('returns structured active creatives in MOCK_FREE_PROVIDERS mode', async () => {

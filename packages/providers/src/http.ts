@@ -1,7 +1,56 @@
+import { InvalidAuditTargetError, validateHttpTargetUrl } from './audit/validate-target.js';
+
 export interface FetchWithRetryOptions {
   timeoutMs?: number;
   maxRetries?: number;
   baseDelayMs?: number;
+  /**
+   * For URLs that come from users or crawled sites: follow redirects by hand and re-check
+   * every hop against internal/private addresses (a public page can redirect to
+   * 169.254.169.254 or a Docker service). Leave off for fixed provider APIs.
+   */
+  ssrfGuard?: boolean | { skipDnsLookup?: boolean };
+}
+
+const MAX_SAFE_REDIRECTS = 5;
+
+const CREDENTIAL_HEADER = /^(authorization|proxy-authorization|cookie)$|token|secret|api-?key/i;
+
+function stripCredentialHeaders(headers: RequestInit['headers']): Headers {
+  const out = new Headers(headers);
+  for (const name of Array.from(out.keys())) {
+    if (CREDENTIAL_HEADER.test(name)) out.delete(name);
+  }
+  return out;
+}
+
+/** fetch that follows up to 5 redirects itself, validating each target first. */
+export async function fetchFollowingSafely(
+  url: string,
+  init: RequestInit = {},
+  skipDnsLookup = false
+): Promise<Response> {
+  let current = await validateHttpTargetUrl(url, { skipDnsLookup });
+  const firstOrigin = new URL(current).origin;
+  let method = (init.method ?? 'GET').toUpperCase();
+  let body = init.body;
+  for (let hop = 0; ; hop++) {
+    // Never carry credentials to a different site (same rule browsers apply).
+    const headers =
+      new URL(current).origin === firstOrigin ? init.headers : stripCredentialHeaders(init.headers);
+    const res = await fetch(current, { ...init, headers, method, body, redirect: 'manual' });
+    const location = res.headers.get('location');
+    if (res.status < 300 || res.status >= 400 || !location) return res;
+    if (hop >= MAX_SAFE_REDIRECTS) {
+      throw new InvalidAuditTargetError(`Too many redirects starting at ${url}`);
+    }
+    await res.body?.cancel().catch(() => undefined);
+    current = await validateHttpTargetUrl(new URL(location, current).toString(), { skipDnsLookup });
+    if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) {
+      method = 'GET';
+      body = undefined;
+    }
+  }
 }
 
 const RETRYABLE_STATUS_CODES = new Set([429, 502, 503, 504]);
@@ -42,10 +91,16 @@ export async function fetchWithRetry(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const response = await fetch(url, {
-        ...init,
-        signal: controller.signal,
-      });
+      const response = options.ssrfGuard
+        ? await fetchFollowingSafely(
+            url,
+            { ...init, signal: controller.signal },
+            typeof options.ssrfGuard === 'object' ? Boolean(options.ssrfGuard.skipDnsLookup) : false
+          )
+        : await fetch(url, {
+            ...init,
+            signal: controller.signal,
+          });
       clearTimeout(timer);
 
       if (response.ok) {
@@ -67,8 +122,8 @@ export async function fetchWithRetry(
       await sleep(backoff + jitter);
     } catch (err) {
       clearTimeout(timer);
-      if (err instanceof ProviderHttpError) {
-        throw err;
+      if (err instanceof ProviderHttpError || err instanceof InvalidAuditTargetError) {
+        throw err; // blocked targets are never retried
       }
       lastError = err;
       if (attempt === maxRetries) {

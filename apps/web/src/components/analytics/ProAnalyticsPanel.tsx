@@ -354,10 +354,16 @@ export function ProAnalyticsPanel({
                 {data.taskRoi.netClicksGain14d >= 0 ? '+' : ''}
                 {data.taskRoi.netClicksGain14d} clicks / 14d
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-[#EEF1FE] text-[#4361EE] font-medium">
-                {data.taskRoi.estimatedValueLiftMonthly >= 0 ? '+' : ''}$
-                {data.taskRoi.estimatedValueLiftMonthly.toLocaleString()}/mo est. lift
-              </span>
+              {data.revenue.avgConversionValueCents > 0 ? (
+                <span className="px-2.5 py-1 rounded-lg bg-[#EEF1FE] text-[#4361EE] font-medium">
+                  {data.taskRoi.estimatedValueLiftMonthly >= 0 ? '+' : '−'}$
+                  {Math.abs(data.taskRoi.estimatedValueLiftMonthly).toLocaleString()}/mo est. lift
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-lg bg-[#F3F4F6] text-[#6B7280]">
+                  Set a conversion value to see $ lift
+                </span>
+              )}
             </div>
           </div>
 

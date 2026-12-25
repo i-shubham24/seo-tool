@@ -96,6 +96,9 @@ export function HybridGscRankExplorer({ projectId }: { projectId: string }) {
         );
         await load(bucket, search);
         router.refresh();
+      } else {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setNotice(json.error ?? `Could not add "${keyword}".`);
       }
     } finally {
       setBusyKey(null);

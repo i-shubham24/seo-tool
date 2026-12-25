@@ -1,12 +1,41 @@
 import { NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { and, count, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { withTenantContext } from '@seo/db';
 import { projects, trackedKeywords } from '@seo/db/schema';
 import { normalizeKeyword } from '@seo/providers';
 import { loadUnlimitedGscRankExplorer, type GscRankBucket } from '@/lib/hybrid-rank-tracker';
+import { maxDailyKeywords, maxTrackedKeywords } from '@/lib/limits';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
+
+const getHybridQuerySchema = z.object({
+  search: z.string().trim().max(200).optional(),
+  bucket: z.enum(['all', 'top3', 'page1', 'striking', 'page2plus']).catch('all').default('all'),
+  limit: z.coerce.number().int().min(10).max(250).catch(100).default(100),
+});
+
+/** A tracking cap was reached: answered with 409 and the message. */
+class KeywordLimitError extends Error {}
+
+/** Active keywords on the project, and how many of them are checked daily. */
+async function keywordUsage(tx: Parameters<Parameters<typeof withTenantContext>[1]>[0], projectId: string) {
+  const [all] = await tx
+    .select({ n: count() })
+    .from(trackedKeywords)
+    .where(and(eq(trackedKeywords.projectId, projectId), eq(trackedKeywords.isActive, true)));
+  const [daily] = await tx
+    .select({ n: count() })
+    .from(trackedKeywords)
+    .where(
+      and(
+        eq(trackedKeywords.projectId, projectId),
+        eq(trackedKeywords.isActive, true),
+        or(eq(trackedKeywords.isPriority, true), eq(trackedKeywords.trackFrequency, 'daily'))
+      )
+    );
+  return { active: Number(all?.n ?? 0), daily: Number(daily?.n ?? 0) };
+}
 
 const postHybridSchema = z.discriminatedUnion('action', [
   z.object({
@@ -29,21 +58,23 @@ export async function GET(
     const projectId = uuidParamSchema.parse(id);
     const ctx = await requireAgencyRole(req);
 
-    const url = new URL(req.url);
-    const search = url.searchParams.get('search') ?? undefined;
-    const rawBucket = url.searchParams.get('bucket') ?? 'all';
-    const bucket = (['all', 'top3', 'page1', 'striking', 'page2plus'].includes(rawBucket)
-      ? rawBucket
-      : 'all') as GscRankBucket;
-    const limit = Number(url.searchParams.get('limit') ?? 100);
+    const params = new URL(req.url).searchParams;
+    const q = getHybridQuerySchema.parse({
+      search: params.get('search') ?? undefined,
+      bucket: params.get('bucket') ?? undefined,
+      limit: params.get('limit') ?? undefined,
+    });
 
     const data = await loadUnlimitedGscRankExplorer(ctx, projectId, {
-      search,
-      bucket,
-      limit: Number.isFinite(limit) ? limit : 100,
+      search: q.search,
+      bucket: q.bucket as GscRankBucket,
+      limit: q.limit,
     });
     return NextResponse.json(data);
   } catch (err) {
+    if (err instanceof KeywordLimitError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
     return handleApiError(err);
   }
 }
@@ -86,6 +117,18 @@ export async function POST(
                 eq(trackedKeywords.normalizedKeyword, kw)
               )
             );
+
+          const usage = await keywordUsage(tx, projectId);
+          if (!existing && usage.active >= maxTrackedKeywords()) {
+            throw new KeywordLimitError(
+              `This project already tracks ${usage.active} keywords (limit ${maxTrackedKeywords()}).`
+            );
+          }
+          if (isPriority && usage.daily >= maxDailyKeywords()) {
+            throw new KeywordLimitError(
+              `Daily tracking is limited to ${maxDailyKeywords()} keywords per project. Move one to weekly first.`
+            );
+          }
 
           if (existing) {
             const [updated] = await tx
@@ -145,10 +188,13 @@ export async function POST(
           .where(eq(projects.id, projectId));
         if (!project) throw new AuthError(404, 'Project not found');
 
+        const usage = await keywordUsage(tx, projectId);
+        const room = Math.max(0, maxTrackedKeywords() - usage.active);
         const inserted: string[] = [];
         for (const c of candidates) {
+          if (inserted.length >= room) break;
           const norm = normalizeKeyword(c.query);
-          await tx
+          const row = await tx
             .insert(trackedKeywords)
             .values({
               organizationId: project.organizationId,
@@ -162,8 +208,10 @@ export async function POST(
               isPriority: false,
               isActive: true,
             })
-            .onConflictDoNothing();
-          inserted.push(c.query);
+            .onConflictDoNothing()
+            .returning({ id: trackedKeywords.id });
+          // Count only keywords that were really added (existing ones are skipped).
+          if (row.length > 0) inserted.push(c.query);
         }
         return inserted;
       }
@@ -174,6 +222,9 @@ export async function POST(
       keywords: added,
     });
   } catch (err) {
+    if (err instanceof KeywordLimitError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
     return handleApiError(err);
   }
 }

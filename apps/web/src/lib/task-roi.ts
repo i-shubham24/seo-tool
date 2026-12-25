@@ -83,11 +83,12 @@ export function computeTaskRoiDelta(params: {
       ? Number((before.avgPosition - after.avgPosition).toFixed(1))
       : null;
 
-  // Conservative 3% organic click -> conversion attribution when conversion value is configured
-  const unitValueUsd = (avgConversionValueCents > 0 ? avgConversionValueCents : 15000) / 100;
-  const estimatedMonthlyValueLift = Math.round(
-    projected14dClickDelta * (30 / 14) * 0.03 * unitValueUsd
-  );
+  // Conservative 3% organic click -> conversion attribution, only when the project has a
+  // conversion value set. Without one we show no dollar figure rather than an invented one.
+  const estimatedMonthlyValueLift =
+    avgConversionValueCents > 0
+      ? Math.round(projected14dClickDelta * (30 / 14) * 0.03 * (avgConversionValueCents / 100))
+      : 0;
 
   const outcome: 'positive' | 'neutral' | 'negative' =
     projected14dClickDelta > 0 || (positionDelta !== null && positionDelta >= 1)
@@ -105,13 +106,19 @@ export function computeTaskRoiDelta(params: {
   };
 }
 
-function normalizeUrlMatchPath(rawUrl: string): string {
+/**
+ * Path used to match a task's target URL against GSC pages: lower-case, no query string or
+ * fragment, no trailing slash (the homepage is ''). Exact match, never a suffix match, so
+ * '/parts' does not pick up '/truck/parts' and '/' does not pick up every page.
+ */
+export function normalizeUrlMatchPath(rawUrl: string): string {
+  let path: string;
   try {
-    const parsed = new URL(rawUrl);
-    return parsed.pathname.toLowerCase();
+    path = new URL(rawUrl.trim()).pathname;
   } catch {
-    return rawUrl.trim().toLowerCase();
+    path = rawUrl.trim().replace(/^[a-z]+:\/\/[^/]+/i, '').split(/[?#]/)[0] ?? '';
   }
+  return path.toLowerCase().replace(/\/+$/, '');
 }
 
 export async function loadTaskRoiAttribution(
@@ -170,11 +177,13 @@ export async function loadTaskRoiAttribution(
     const urlPath = targetUrl ? normalizeUrlMatchPath(targetUrl) : null;
     const kwLower = targetKeyword ? targetKeyword.trim().toLowerCase() : null;
 
+    // Same normalisation in SQL: drop scheme+host, query/fragment and trailing slashes.
+    const pagePath = sql`RTRIM(SPLIT_PART(SPLIT_PART(REGEXP_REPLACE(LOWER(${gscDailyMetrics.page}), '^[a-z]+://[^/]+', ''), '?', 1), '#', 1), '/')`;
     const filterCond =
-      urlPath && kwLower
-        ? sql`(LOWER(${gscDailyMetrics.page}) LIKE ${`%${urlPath}`} OR LOWER(${gscDailyMetrics.query}) = ${kwLower})`
-        : urlPath
-          ? sql`LOWER(${gscDailyMetrics.page}) LIKE ${`%${urlPath}`}`
+      urlPath !== null && kwLower
+        ? sql`(${pagePath} = ${urlPath} OR LOWER(${gscDailyMetrics.query}) = ${kwLower})`
+        : urlPath !== null
+          ? sql`${pagePath} = ${urlPath}`
           : sql`LOWER(${gscDailyMetrics.query}) = ${kwLower ?? ''}`;
 
     const [agg] = await tx

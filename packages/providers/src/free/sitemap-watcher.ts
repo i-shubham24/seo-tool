@@ -213,7 +213,7 @@ export async function fetchAndDiffSitemap(params: {
         Accept: 'application/xml,text/xml;q=0.9,*/*;q=0.8',
       },
     },
-    { timeoutMs: 15_000, maxRetries: 1 }
+    { timeoutMs: 15_000, maxRetries: 1, ssrfGuard: true }
   );
 
   const xml = await res.text();
@@ -226,7 +226,7 @@ export async function fetchAndDiffSitemap(params: {
       const childRes = await fetchWithRetry(
         safeChild,
         { method: 'GET', headers: { 'User-Agent': 'AssignXpertsSitemapWatcher/1.0' } },
-        { timeoutMs: 12_000, maxRetries: 0 }
+        { timeoutMs: 12_000, maxRetries: 0, ssrfGuard: true }
       );
       const childParsed = parseSitemapXmlUrls(await childRes.text());
       collected.push(...childParsed.pageUrls);
