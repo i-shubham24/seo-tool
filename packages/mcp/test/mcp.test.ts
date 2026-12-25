@@ -7,10 +7,14 @@ import {
 import type { QueryableClient, TenantDbRunner } from "../src/db.js";
 import {
   executeGetAuditDiff,
+  executeGetBacklinkOpportunities,
   executeGetCachedKeywordGaps,
   executeGetDecliningPages,
   executeGetGscCannibalization,
+  executeGetGscStrikingDistance,
   executeGetProjectOverview,
+  executeGetSeoTasks,
+  executeListProjects,
 } from "../src/tools.js";
 
 const PROJECT_A1 = "11111111-1111-4111-8111-111111111111";
@@ -336,5 +340,62 @@ describe("@seo/mcp read-only tools & tenant isolation", () => {
 
     expect(clientView.latestAttempt.notice).not.toContain("SquirrelScan");
     expect(agencyView.latestAttempt.notice).toContain("exit code 3");
+  });
+
+  it("executes list_projects, get_seo_tasks, get_gsc_striking_distance, and get_backlink_opportunities", async () => {
+    const { runner } = createMockRunner((sql) => {
+      if (sql.includes("FROM projects p")) {
+        return [
+          {
+            id: PROJECT_A1,
+            name: "Aurex",
+            domain: "https://aurextruckparts.com.au",
+            normalized_domain: "aurextruckparts.com.au",
+            target_country: "AU",
+            target_language: "en",
+            is_active: true,
+            health_score: 88,
+            geo_score: 82,
+          },
+        ];
+      }
+      if (sql.includes("WHERE id = $1")) {
+        return [
+          {
+            id: PROJECT_A1,
+            organization_id: "org_a",
+            name: "Aurex",
+            domain: "https://aurextruckparts.com.au",
+            normalized_domain: "aurextruckparts.com.au",
+            gsc_property_uri: "sc-domain:aurextruckparts.com.au",
+            ga4_property_id: "properties/565881078",
+            bing_site_url: null,
+            target_country: "AU",
+            target_language: "en",
+            is_active: true,
+          },
+        ];
+      }
+      if (sql.includes("FROM seo_tasks")) {
+        return [{ id: "t1", title: "Fix H1", priority: "high", status: "todo" }];
+      }
+      if (sql.includes("FROM gsc_daily_metrics")) {
+        return [{ query: "truck parts", page_url: "/parts", impressions: 200, clicks: 8, avg_position: 11.4 }];
+      }
+      return [];
+    });
+
+    const listRes = await executeListProjects(runner, ORG_A_ANALYST, {});
+    expect(listRes.isError).toBeUndefined();
+    expect(JSON.parse((listRes.content[0] as { text: string }).text).projects).toHaveLength(1);
+
+    const tasksRes = await executeGetSeoTasks(runner, ORG_A_ANALYST, { project_id: PROJECT_A1 });
+    expect(JSON.parse((tasksRes.content[0] as { text: string }).text).tasks).toHaveLength(1);
+
+    const sdRes = await executeGetGscStrikingDistance(runner, ORG_A_ANALYST, { project_id: PROJECT_A1 });
+    expect(JSON.parse((sdRes.content[0] as { text: string }).text).strikingDistanceKeywords).toHaveLength(1);
+
+    const blRes = await executeGetBacklinkOpportunities(runner, ORG_A_ANALYST, { project_id: PROJECT_A1 });
+    expect(blRes.isError).toBeUndefined();
   });
 });

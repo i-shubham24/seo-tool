@@ -60,6 +60,24 @@ function findDomainRankInResults(
   return { position: null, rankingUrl: null };
 }
 
+/** Top 20 organic results as { domain, rank } for $0 organic share of voice (spec 15). */
+export function topResultsForShareOfVoice(
+  results: Array<{ rank: number; url: string }>
+): Array<{ domain: string; rank: number }> {
+  const out: Array<{ domain: string; rank: number }> = [];
+  for (const r of [...results].sort((a, b) => a.rank - b.rank)) {
+    if (!r.url || r.rank <= 0 || r.rank > 20) continue;
+    let domain = '';
+    try {
+      domain = normalizeDomain(r.url);
+    } catch {
+      continue;
+    }
+    if (domain) out.push({ domain, rank: r.rank });
+  }
+  return out;
+}
+
 async function upsertRankAndTouchKeyword(
   db: Database,
   params: {
@@ -69,6 +87,7 @@ async function upsertRankAndTouchKeyword(
     position: number | null;
     rankingUrl: string | null;
     serpFeatures?: string[];
+    topResults?: Array<{ domain: string; rank: number }>;
     source: 'openserp' | 'dataforseo' | 'serper';
   }
 ) {
@@ -84,6 +103,7 @@ async function upsertRankAndTouchKeyword(
       position: params.position,
       rankingUrl: params.rankingUrl,
       serpFeaturesJson: params.serpFeatures ?? [],
+      topResultsJson: params.topResults ?? [],
       source: params.source,
     })
     .onConflictDoUpdate({
@@ -96,6 +116,7 @@ async function upsertRankAndTouchKeyword(
         position: sql`excluded.position`,
         rankingUrl: sql`excluded.ranking_url`,
         serpFeaturesJson: sql`excluded.serp_features_json`,
+        topResultsJson: sql`excluded.top_results_json`,
       },
     });
 
@@ -258,6 +279,7 @@ export async function processSerpJob(
         position: match.position,
         rankingUrl: match.rankingUrl,
         serpFeatures: result.serpFeatures,
+        topResults: topResultsForShareOfVoice(organicNormalized),
         source: 'dataforseo',
       });
 
@@ -383,6 +405,7 @@ export async function processSerpJob(
         trackedKeywordId: kw.id,
         position: match.position,
         rankingUrl: match.rankingUrl,
+        topResults: topResultsForShareOfVoice(results),
         source:
           cached.provider === 'dataforseo'
             ? 'dataforseo'
@@ -442,6 +465,7 @@ export async function processSerpJob(
           trackedKeywordId: kw.id,
           position: match.position,
           rankingUrl: match.rankingUrl,
+          topResults: topResultsForShareOfVoice(openResults),
           source: 'openserp',
         });
 
@@ -508,6 +532,7 @@ export async function processSerpJob(
             trackedKeywordId: kw.id,
             position: match.position,
             rankingUrl: match.rankingUrl,
+            topResults: topResultsForShareOfVoice(results),
             source: 'serper',
           });
           await db.insert(apiUsageLedger).values({

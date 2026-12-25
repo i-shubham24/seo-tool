@@ -185,7 +185,7 @@ export function Select({
         onClick={() => (open ? close(true) : openMenu())}
         onKeyDown={onKeyDown}
         className={twMerge(
-          'w-full inline-flex items-center justify-between gap-2 bg-white border border-[#E6E8EC] rounded-xl text-[#111827] hover:bg-[#F9FAFB] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#E85D3F]/30 disabled:opacity-60 disabled:cursor-not-allowed transition-colors',
+          'w-full inline-flex items-center justify-between gap-2 bg-white border border-[#E6E8EC] rounded-xl text-[#111827] hover:bg-[#F9FAFB] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#4361EE]/30 disabled:opacity-60 disabled:cursor-not-allowed transition-colors',
           sizeClasses,
           buttonClassName
         )}
@@ -236,7 +236,7 @@ export function Select({
                     <span className="block truncate">{opt.label}</span>
                     {opt.hint && <span className="block truncate text-[10px] text-[#6B7280] font-normal">{opt.hint}</span>}
                   </span>
-                  {isSelected && <Check aria-hidden="true" className="w-3.5 h-3.5 text-[#E85D3F] shrink-0" />}
+                  {isSelected && <Check aria-hidden="true" className="w-3.5 h-3.5 text-[#4361EE] shrink-0" />}
                 </div>
               );
             })

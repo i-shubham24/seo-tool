@@ -76,7 +76,7 @@ export const DataForSeoEnvelopeSchema = <T extends z.ZodTypeAny>(resultSchema: T
       .default([]),
   });
 
-async function callDataForSeo<T extends z.ZodTypeAny>(params: {
+export async function callDataForSeo<T extends z.ZodTypeAny>(params: {
   path: string;
   method: 'GET' | 'POST';
   body?: unknown;
@@ -591,7 +591,21 @@ const BacklinksResultSchema = z.object({
         rank: z.number().optional(),
         domain_from_rank: z.number().optional(),
         backlinks: z.number().int().nonnegative().optional(),
-      })
+        /** backlinks/domain_intersection: per-target entries keyed "1", "2", … */
+        domain_intersection: z
+          .record(
+            z
+              .object({
+                target: z.string().nullable().optional(),
+                domain: z.string().nullable().optional(),
+                rank: z.number().nullable().optional(),
+                backlinks: z.number().nullable().optional(),
+              })
+              .passthrough()
+          )
+          .nullable()
+          .optional(),
+      }).passthrough()
     )
     .nullable()
     .default([]),
@@ -656,11 +670,21 @@ export async function fetchBacklinkIntersection(params: {
   });
 
   const first = res.tasks[0]?.result[0];
-  const items: BacklinkIntersectionItem[] = (first?.items ?? []).map((it) => ({
-    referringDomain: it.domain ?? 'unknown',
-    domainRank: it.domain_from_rank ?? it.rank ?? null,
-    backlinksCount: it.backlinks ?? 0,
-  }));
+  const items: BacklinkIntersectionItem[] = (first?.items ?? []).map((it) => {
+    const entry = it.domain_intersection?.['1'];
+    if (entry) {
+      return {
+        referringDomain: entry.domain ?? entry.target ?? 'unknown',
+        domainRank: entry.rank ?? null,
+        backlinksCount: entry.backlinks ?? 0,
+      };
+    }
+    return {
+      referringDomain: it.domain ?? 'unknown',
+      domainRank: it.domain_from_rank ?? it.rank ?? null,
+      backlinksCount: it.backlinks ?? 0,
+    };
+  });
 
   return {
     isSandbox: res.isSandbox,

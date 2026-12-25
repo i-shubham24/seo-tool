@@ -342,6 +342,8 @@ export const rankHistory = pgTable(
     position: smallint('position'),
     rankingUrl: text('ranking_url'),
     serpFeaturesJson: jsonb('serp_features_json').notNull().default([]),
+    /** Top 20 organic results of this check: [{ domain, rank }] (spec 15, share of voice). */
+    topResultsJson: jsonb('top_results_json').notNull().default([]),
     source: text('source').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1237,6 +1239,29 @@ export const globalCompetitorGapCache = pgTable(
   (table) => [index('idx_global_gap_expires').on(table.expiresAt)]
 );
 
+/** Spec 15: shared cache for DataForSEO Labs / Backlinks competitor and link intel. */
+export const globalIntelCache = pgTable(
+  'global_intel_cache',
+  {
+    intelHash: char('intel_hash', { length: 64 }).primaryKey(),
+    kind: text('kind').notNull(),
+    target: text('target').notNull(),
+    country: char('country', { length: 2 }).notNull().default('US'),
+    language: text('language').notNull().default('en'),
+    paramsJson: jsonb('params_json').notNull().default({}),
+    resultsJson: jsonb('results_json').notNull().default({}),
+    provider: text('provider').notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull()
+      .default(sql`NOW() + INTERVAL '30 days'`),
+  },
+  (table) => [
+    index('idx_global_intel_expires').on(table.expiresAt),
+    index('idx_global_intel_kind_target').on(table.kind, table.target),
+  ]
+);
+
 // ============================================================================
 // INTELLIGENCE VIEWS (Existing SQL Views with security_invoker = true)
 // ============================================================================
@@ -1570,4 +1595,87 @@ export const lighthousePageScans = pgTable(
     scannedAt: timestamp('scanned_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('idx_lighthouse_scans_project').on(table.projectId, table.scannedAt)]
+);
+
+/** Publish to client (spec 14): what the client portal may show. Newest row per project wins. */
+export const clientPublications = pgTable(
+  'client_publications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    publishedBy: text('published_by'),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+    auditRunId: uuid('audit_run_id'),
+    pageCheckBatchId: uuid('page_check_batch_id'),
+    sections: text('sections').array().notNull().default([]),
+    snapshotJson: jsonb('snapshot_json').notNull().default({}),
+  },
+  (table) => [index('idx_client_publications_project').on(table.projectId, table.publishedAt)]
+);
+
+/** Page Inspector results (spec 13): one row per inspected URL, mobile + desktop merged. */
+export const pageInspections = pgTable(
+  'page_inspections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id').notNull(),
+    url: text('url').notNull(),
+    status: text('status').notNull().default('ok'),
+    errorMessage: text('error_message'),
+    score: smallint('score'),
+    categoryScoresJson: jsonb('category_scores_json').notNull().default({}),
+    issuesJson: jsonb('issues_json').notNull().default([]),
+    metricsJson: jsonb('metrics_json').notNull().default({}),
+    screenshotMobile: text('screenshot_mobile'),
+    screenshotDesktop: text('screenshot_desktop'),
+    /** Phase 2 AI review: { status, model, costMicroUsd, cached, review?, reason? }. */
+    aiReviewJson: jsonb('ai_review_json'),
+    /** Hash of the text the AI review depends on, to reuse reviews of unchanged pages. */
+    contentHash: text('content_hash'),
+    /** Set on every row of a batch when the worker finishes it; only finished batches can be published. */
+    batchCompletedAt: timestamp('batch_completed_at', { withTimezone: true }),
+    inspectedAt: timestamp('inspected_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_page_inspections_project').on(table.projectId, table.inspectedAt),
+    index('idx_page_inspections_content_hash').on(table.projectId, table.contentHash),
+  ]
+);
+
+/**
+ * Saved insights (docs/17): the last result of each paid or AI action per project, so a
+ * page refresh shows it again instead of charging for it twice. RLS: agency roles only.
+ */
+export const savedInsights = pgTable(
+  'saved_insights',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    feature: text('feature').notNull(),
+    inputKey: text('input_key').notNull().default(''),
+    inputJson: jsonb('input_json').notNull().default({}),
+    resultJson: jsonb('result_json').notNull(),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_saved_insights').on(table.projectId, table.feature, table.inputKey),
+    index('idx_saved_insights_project_feature').on(table.projectId, table.feature, table.createdAt),
+  ]
 );

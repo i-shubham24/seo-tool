@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  Download,
   ExternalLink,
   Globe,
   Link2,
@@ -17,6 +18,9 @@ import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
 import type { AppRole } from '@seo/db/schema';
+import type { BacklinkIntelView } from '@/lib/backlink-intel';
+import { stableNumber } from '@/lib/stable-format';
+import { BacklinkIntelPanel } from './BacklinkIntelPanel';
 
 export interface OutreachProspectRow {
   id: string;
@@ -76,6 +80,7 @@ interface BacklinkEngineClientProps {
     openPageRank: number | null;
     referringDomainsCount: number | null;
   }>;
+  intelView: BacklinkIntelView;
 }
 
 const STATUS_BADGE: Record<OutreachProspectRow['status'], string> = {
@@ -93,6 +98,7 @@ export function BacklinkEngineClient({
   initialProspects,
   latestBing,
   authorityRows,
+  intelView,
 }: BacklinkEngineClientProps) {
   const isSuperAdmin = user.role === 'agency_super_admin';
   const [selectedDomain, setSelectedDomain] = useState(
@@ -238,24 +244,44 @@ export function BacklinkEngineClient({
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
-            <ProjectHeader
+      <ProjectHeader
         projectId={project.id}
         projectName={project.name}
         domain={project.domain}
         title="Backlinks"
-        description="Referring domains, competitor broken links and outreach pitches."
+        description="Your link profile, new and lost links, competitor comparison and outreach targets."
+        actions={
+          <a
+            href={`/api/agency/projects/${project.id}/backlink-intel/export-docx`}
+            download
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#4361EE] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#3651D4] transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export Playbook (.docx)
+          </a>
+        }
       />
 
+      <BacklinkIntelPanel
+        projectId={project.id}
+        clientDomain={project.normalizedDomain}
+        competitorCount={competitors.length}
+        initialView={intelView}
+        isSuperAdmin={isSuperAdmin}
+      />
+
+      <h2 className="text-xs font-semibold text-[#6B7280] uppercase tracking-wide mb-3">Free link tools</h2>
+
       {/* Authority Summary Strip */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <div className="text-[11px] text-[#6B7280]">Bing Referring Domains</div>
           <div className="mt-1 text-xl font-semibold tabular-nums">
-            {latestBing ? latestBing.referringDomainsCount.toLocaleString() : 'Not synced'}
+            {latestBing ? stableNumber(latestBing.referringDomainsCount) : 'Not synced'}
           </div>
         </div>
         <div>
@@ -289,7 +315,7 @@ export function BacklinkEngineClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#4F7CAC]" />
+                <Globe className="w-4 h-4 text-[#4361EE]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
                   Referring domains (Common Crawl)
                 </h2>
@@ -376,7 +402,7 @@ export function BacklinkEngineClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
               <div className="flex items-center gap-2">
-                <Link2 className="w-4 h-4 text-[#E85D3F]" />
+                <Link2 className="w-4 h-4 text-[#4361EE]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
                   Broken-link prospects
                 </h2>
@@ -460,7 +486,7 @@ export function BacklinkEngineClient({
         <div className="xl:col-span-5 bg-white border border-[#E6E8EC] rounded-2xl p-5">
           <div className="flex items-center justify-between pb-3 border-b border-[#E6E8EC]">
             <div className="flex items-center gap-2">
-              <Mail className="w-4 h-4 text-[#E85D3F]" />
+              <Mail className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">
                 Outreach pipeline ({prospects.length})
               </h2>

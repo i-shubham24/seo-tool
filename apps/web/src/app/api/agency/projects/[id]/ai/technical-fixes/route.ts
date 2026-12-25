@@ -9,6 +9,8 @@ import {
 } from '@/lib/ai-web-ledger';
 import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
+import { aiJobStatusResponse, startAiJob } from '@/lib/ai-jobs';
+import { latestSavedInsightResponse, saveInsight } from '@/lib/saved-insights';
 
 export async function POST(
   req: Request,
@@ -77,51 +79,79 @@ export async function POST(
 
     if (!payload.latestRun) {
       return NextResponse.json(
-        { error: 'Run a completed site audit before generating AI fix priorities' },
+        {
+          error:
+            'Run a completed site audit before generating AI fix priorities',
+        },
         { status: 400 }
       );
     }
 
-    const rawSummary = (payload.latestRun.rawSummaryJson ?? {}) as Record<
+    const latestRun = payload.latestRun;
+    const rawSummary = (latestRun.rawSummaryJson ?? {}) as Record<
       string,
       unknown
     >;
 
-    const result = await runTechnicalFixPrioritizer({
-      organizationId: payload.project.organizationId,
-      projectId: payload.project.id,
-      userId: ctx.user.id,
-      contextData: {
-        projectDomain: payload.project.normalizedDomain,
-        auditSummary: {
-          pagesCrawled: payload.latestRun.pagesCrawled,
-          healthScore: payload.latestRun.healthScore,
-          geoScore: payload.latestRun.geoScore,
-          criticalCount: payload.latestRun.criticalCount,
-          warningCount: payload.latestRun.warningCount,
-          infoCount: payload.latestRun.infoCount,
-          newIssuesCount: payload.latestRun.newIssuesCount,
-          fixedIssuesCount: payload.latestRun.fixedIssuesCount,
-          orphanPagesCount: payload.latestRun.orphanPagesCount,
-          skippedRulesCount:
-            typeof rawSummary.skippedRulesCount === 'number'
-              ? rawSummary.skippedRulesCount
-              : 0,
-        },
-        cwvSnapshot: payload.latestRun.cwvSnapshotJson,
-        topIssues: payload.issues,
-      },
-      ledgerWriter: createWebAiLedgerWriter(),
-      budgetChecker: createWebAiBudgetChecker(),
-    });
+    const jobId = startAiJob(
+      ctx.orgId,
+      `technical-fixes:${payload.project.id}`,
+      async () => {
+        const result = await runTechnicalFixPrioritizer({
+          organizationId: payload.project.organizationId,
+          projectId: payload.project.id,
+          userId: ctx.user.id,
+          contextData: {
+            projectDomain: payload.project.normalizedDomain,
+            auditSummary: {
+              pagesCrawled: latestRun.pagesCrawled,
+              healthScore: latestRun.healthScore,
+              geoScore: latestRun.geoScore,
+              criticalCount: latestRun.criticalCount,
+              warningCount: latestRun.warningCount,
+              infoCount: latestRun.infoCount,
+              newIssuesCount: latestRun.newIssuesCount,
+              fixedIssuesCount: latestRun.fixedIssuesCount,
+              orphanPagesCount: latestRun.orphanPagesCount,
+              skippedRulesCount:
+                typeof rawSummary.skippedRulesCount === 'number'
+                  ? rawSummary.skippedRulesCount
+                  : 0,
+            },
+            cwvSnapshot: latestRun.cwvSnapshotJson,
+            topIssues: payload.issues,
+          },
+          ledgerWriter: createWebAiLedgerWriter(),
+          budgetChecker: createWebAiBudgetChecker(),
+        });
 
-    return NextResponse.json({
-      auditRunId: payload.latestRun.id,
-      modelUsed: result.modelId,
-      estimatedCostMicroUsd: result.estimatedCostMicroUsd,
-      output: result.output,
-    });
+        const out = {
+          auditRunId: latestRun.id,
+          modelUsed: result.modelId,
+          estimatedCostMicroUsd: result.estimatedCostMicroUsd,
+          output: result.output,
+        };
+        // Keep the paid result so a page refresh shows it again (docs/17).
+        await saveInsight(ctx, projectId, 'ai_technical_fixes', '', { auditRunId: latestRun.id }, out);
+        return out;
+      }
+    );
+
+    return NextResponse.json({ jobId }, { status: 202 });
   } catch (err) {
     return handleApiError(err);
   }
+}
+
+/** Polls a running AI task started by POST (keeps slow Gemini calls clear of Cloudflare's 100s limit). */
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  // With ?job=… this polls a running task; without it, it returns the last saved result.
+  if (!new URL(req.url).searchParams.get('job')) {
+    const { id } = await context.params;
+    return latestSavedInsightResponse(req, id, 'ai_technical_fixes');
+  }
+  return aiJobStatusResponse(req);
 }

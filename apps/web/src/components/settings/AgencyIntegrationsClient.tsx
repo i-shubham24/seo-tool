@@ -1,5 +1,6 @@
 'use client';
 
+import { EmailText } from '@/components/ui/EmailText';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -198,7 +199,7 @@ export function AgencyIntegrationsClient({
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
@@ -212,7 +213,7 @@ export function AgencyIntegrationsClient({
             Projects
           </Link>
           <div>
-            <h1 className="text-base font-semibold text-[#111827]">
+            <h1 className="text-[22px] sm:text-2xl font-bold uppercase tracking-tight text-[#111827] leading-tight">
               Integrations
             </h1>
             <p className="text-xs text-[#6B7280]">
@@ -258,7 +259,7 @@ export function AgencyIntegrationsClient({
                   href={`/api/agency/integrations/google/agency-connect?label=${encodeURIComponent(
                     oauthLabel
                   )}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E85D3F] text-white text-xs font-medium"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4361EE] text-white text-xs font-medium"
                 >
                   <span>Connect Google OAuth</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -323,7 +324,7 @@ export function AgencyIntegrationsClient({
                     {item.accountEmail && (
                       <div className="flex items-center gap-2 text-[11px] text-[#4B5563]">
                         <span className="font-mono truncate max-w-[320px]">
-                          {item.accountEmail}
+                          <EmailText email={item.accountEmail} />
                         </span>
                         <button
                           type="button"
@@ -376,7 +377,7 @@ export function AgencyIntegrationsClient({
         {/* Bing Webmaster Tools */}
         <div className="xl:col-span-5 bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
           <div className="pb-3 border-b border-[#E6E8EC] flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-[#4F7CAC]" />
+            <KeyRound className="w-4 h-4 text-[#4361EE]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
                 Bing Webmaster Tools
@@ -417,7 +418,7 @@ export function AgencyIntegrationsClient({
               <button
                 type="submit"
                 disabled={bingSubmitting}
-                className="px-4 py-2 rounded-xl bg-[#4F7CAC] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+                className="px-4 py-2 rounded-xl bg-[#4361EE] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
               >
                 {bingSubmitting ? 'Encrypting...' : 'Save Shared Bing Key'}
               </button>
@@ -528,7 +529,7 @@ export function AgencyIntegrationsClient({
                 <button
                   type="submit"
                   disabled={saSubmitting}
-                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer disabled:opacity-60"
+                  className="px-4 py-2 text-xs font-medium rounded-xl bg-[#4361EE] text-white cursor-pointer disabled:opacity-60"
                 >
                   {saSubmitting ? 'Verifying & Encrypting...' : 'Verify & Save'}
                 </button>

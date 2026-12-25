@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapPin, Play, Search, Store } from 'lucide-react';
 import { Select } from '@/components/ui/Select';
+import { stableDate, stableDateTime } from '@/lib/stable-format';
 
 export interface LocalGridScanView {
   id: string;
@@ -150,7 +151,7 @@ export function LocalGridPanel({
   return (
     <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 mb-5">
       <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-        <MapPin className="w-4 h-4 text-[#E85D3F]" />
+        <MapPin className="w-4 h-4 text-[#4361EE]" />
         Local map grid
       </h2>
       <p className="text-xs text-[#6B7280] mt-1 mb-4 max-w-2xl">
@@ -178,7 +179,7 @@ export function LocalGridPanel({
                     setBusiness(null);
                     setMatches([]);
                   }}
-                  className="text-[11px] text-[#4F7CAC] hover:underline cursor-pointer"
+                  className="text-[11px] text-[#4361EE] hover:underline cursor-pointer"
                 >
                   Change
                 </button>
@@ -190,7 +191,7 @@ export function LocalGridPanel({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Business name as on Google Maps"
-                    className="flex-1 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
+                    className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
                   />
                   <button
                     type="button"
@@ -265,7 +266,7 @@ export function LocalGridPanel({
                 options={scans.map((s) => ({
                   value: s.id,
                   label: `${s.keyword} · ${s.gridSize}×${s.gridSize}`,
-                  hint: new Date(s.createdAt).toLocaleDateString(),
+                  hint: stableDate(s.createdAt),
                 }))}
                 ariaLabel="Previous scans"
                 size="sm"
@@ -320,7 +321,7 @@ export function LocalGridPanel({
                   <div className="font-medium text-[#111827]">“{selected.keyword}”</div>
                   <div className="text-[#6B7280]">
                     {selected.gridSize}×{selected.gridSize} grid, {Number(selected.spacingKm)} km apart ·{' '}
-                    {new Date(selected.createdAt).toLocaleString()}
+                    {stableDateTime(selected.createdAt)}
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 tabular-nums">

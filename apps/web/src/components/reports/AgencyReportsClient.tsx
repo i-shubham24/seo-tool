@@ -250,7 +250,7 @@ export function AgencyReportsClient({
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
@@ -264,7 +264,7 @@ export function AgencyReportsClient({
           <button
             type="button"
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#4361EE] text-white text-xs font-medium cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New report</span>
@@ -310,7 +310,7 @@ export function AgencyReportsClient({
                       onClick={() => setSelectedId(rep.id)}
                       className={`w-full text-left px-3.5 py-3 rounded-xl border transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#E85D3F] bg-[#FFF4ED]'
+                          ? 'border-[#4361EE] bg-[#FFF4ED]'
                           : 'border-[#E6E8EC] bg-white hover:bg-[#FAFAFB]'
                       }`}
                     >
@@ -348,7 +348,7 @@ export function AgencyReportsClient({
             <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E6E8EC]">
                 <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#E85D3F]" />
+                  <FileText className="w-4 h-4 text-[#4361EE]" />
                   <span className="text-xs font-semibold text-[#111827] tabular-nums">
                     {selected.periodStart} → {selected.periodEnd}
                   </span>
@@ -443,7 +443,7 @@ export function AgencyReportsClient({
                   type="button"
                   disabled={saving}
                   onClick={() => handleSaveAndRegenerate(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#4361EE] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Save & Regenerate PDF</span>
@@ -558,7 +558,7 @@ export function AgencyReportsClient({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#4361EE] text-white cursor-pointer disabled:opacity-60"
                 >
                   <span>{submitting ? 'Queueing...' : 'Create Draft PDF'}</span>
                 </button>

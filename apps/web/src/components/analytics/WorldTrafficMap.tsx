@@ -126,7 +126,7 @@ export function WorldTrafficMap({
   title = 'Traffic by country',
   subtitle = 'Search Console clicks and GA4 sessions by country.',
   data,
-  accentColor = '#E85D3F',
+  accentColor = '#4361EE',
 }: {
   title?: string;
   subtitle?: string;
@@ -192,7 +192,7 @@ export function WorldTrafficMap({
                 <span style={{ color: accentColor }}>{active.clicks.toLocaleString()} clicks</span>
               )}
               {active.impressions !== undefined && (
-                <span className="text-[#4F7CAC]">{active.impressions.toLocaleString()} impr.</span>
+                <span className="text-[#4361EE]">{active.impressions.toLocaleString()} impr.</span>
               )}
               {active.sessions !== undefined && (
                 <span className="text-[#059669]">{active.sessions.toLocaleString()} sessions</span>
@@ -213,7 +213,7 @@ export function WorldTrafficMap({
             aria-label="Traffic by country map"
             onMouseLeave={() => setHoveredId(null)}
           >
-            <path d={GRATICULE} fill="none" className="stroke-[#EEF0F3] dark:stroke-[#30302e]" strokeWidth={0.5} />
+            <path d={GRATICULE} fill="none" className="stroke-[#EEF0F3] dark:stroke-[#1c2942]" strokeWidth={0.5} />
             {COUNTRY_PATHS.map((c) => {
               const row = rowById.get(c.id);
               const intensity = row ? 0.25 + 0.75 * Math.sqrt(row.weight / maxWeight) : 0;
@@ -226,7 +226,7 @@ export function WorldTrafficMap({
                   className={
                     row
                       ? 'cursor-pointer'
-                      : 'fill-[#E5E7EB] dark:fill-[#3a3935] stroke-white dark:stroke-[#1f1e1d]'
+                      : 'fill-[#E5E7EB] dark:fill-[#22314d] stroke-white dark:stroke-[#0b1220]'
                   }
                   style={
                     row

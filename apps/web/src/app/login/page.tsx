@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
@@ -73,7 +74,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@agency.com"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#E85D3F] focus:bg-white transition-colors"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#4361EE] focus:bg-white transition-colors"
               />
             </div>
           </div>
@@ -87,14 +88,14 @@ export default function LoginPage() {
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <PasswordInput
                 id="password"
-                type="password"
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-9 pr-3 py-2 text-sm bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#E85D3F] focus:bg-white transition-colors"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#4361EE] focus:bg-white transition-colors"
               />
             </div>
           </div>
@@ -108,7 +109,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium text-white bg-[#E85D3F] hover:bg-[#D64E31] disabled:opacity-60 transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium text-white bg-[#4361EE] hover:bg-[#3651D4] disabled:opacity-60 transition-colors cursor-pointer"
           >
             <span>{loading ? 'Signing in...' : 'Sign In'}</span>
             <ArrowUpRight className="w-4 h-4" />

@@ -7,6 +7,13 @@ import type { QueryableClient, TenantDbRunner } from "./db.js";
 // ---------------------------------------------------------------------------
 // Input Schemas
 // ---------------------------------------------------------------------------
+export const ListProjectsInputSchema = {
+  include_inactive: z
+    .boolean()
+    .default(false)
+    .describe("Include inactive/archived projects (default false)"),
+};
+
 export const ProjectIdInputSchema = {
   project_id: z.string().uuid().describe("Website project UUID"),
 };
@@ -921,6 +928,54 @@ export function registerSeoTools(
     },
     (args) => executeGetV2GrowthSnapshot(runner, ctx, args)
   );
+
+  server.registerTool(
+    "list_projects",
+    {
+      title: "List Accessible SEO Projects",
+      description:
+        "Lists accessible website projects (id, name, domain, normalized_domain, target_country, target_language, latest health_score) under RLS so agents can resolve project_id by domain.",
+      inputSchema: ListProjectsInputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    (args) => executeListProjects(runner, ctx, args)
+  );
+
+  server.registerTool(
+    "get_seo_tasks",
+    {
+      title: "Get SEO Action Plan Tasks",
+      description:
+        "Returns prioritized SEO tasks (title, category, priority, status, approval_status, target_url, target_keyword, description, publish_payload_json) for coding agents to implement.",
+      inputSchema: LimitedProjectInputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    (args) => executeGetSeoTasks(runner, ctx, args)
+  );
+
+  server.registerTool(
+    "get_gsc_striking_distance",
+    {
+      title: "Get GSC Striking-Distance Keywords & Content Grades",
+      description:
+        "Returns trailing 28d GSC queries ranking at position #4-#25 with high impressions (quick-win pages) plus latest E-E-A-T content grade reports under RLS.",
+      inputSchema: LimitedProjectInputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    (args) => executeGetGscStrikingDistance(runner, ctx, args)
+  );
+
+  server.registerTool(
+    "get_backlink_opportunities",
+    {
+      title: "Get Cached Backlink Opportunities & Broken Links",
+      description:
+        "Returns cached competitor backlink summaries/gaps, top linked pages with broken backlinks, and saved broken-link outreach prospects ($0, no live external API calls).",
+      inputSchema: LimitedProjectInputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    (args) => executeGetBacklinkOpportunities(runner, ctx, args)
+  );
 }
 
 export async function executeGetV2GrowthSnapshot(
@@ -1015,6 +1070,225 @@ export async function executeGetV2GrowthSnapshot(
       latestTemplateCwv: cwvRes.rows,
       latestBotLog: logsRes.rows[0] ?? null,
       growthArtifacts: artifactsRes.rows,
+    });
+  });
+}
+
+export async function executeListProjects(
+  runner: TenantDbRunner,
+  ctx: TenantContext,
+  input: { include_inactive?: boolean }
+): Promise<CallToolResult> {
+  const includeInactive = input.include_inactive ?? false;
+  return runner(ctx, async (client) => {
+    const res = await client.query<{
+      id: string;
+      name: string;
+      domain: string;
+      normalized_domain: string;
+      target_country: string;
+      target_language: string;
+      is_active: boolean;
+      health_score: number | null;
+      geo_score: number | null;
+    }>(
+      `SELECT p.id, p.name, p.domain, p.normalized_domain,
+              p.target_country, p.target_language, p.is_active,
+              ar.health_score, ar.geo_score
+       FROM projects p
+       LEFT JOIN LATERAL (
+         SELECT health_score, geo_score
+         FROM audit_runs
+         WHERE project_id = p.id AND status = 'completed'
+         ORDER BY completed_at DESC NULLS LAST
+         LIMIT 1
+       ) ar ON TRUE
+       WHERE ($1::boolean = TRUE OR p.is_active = TRUE)
+       ORDER BY p.created_at DESC
+       LIMIT 50`,
+      [includeInactive]
+    );
+    return jsonOk({ projects: res.rows });
+  });
+}
+
+export async function executeGetSeoTasks(
+  runner: TenantDbRunner,
+  ctx: TenantContext,
+  input: { project_id: string; limit?: number }
+): Promise<CallToolResult> {
+  const limit = input.limit ?? 25;
+  const isClient = ctx.role.startsWith("client_");
+  return runner(ctx, async (client) => {
+    const project = await fetchAccessibleProject(client, input.project_id);
+    if (!project) {
+      return jsonError("Project not found or not accessible under current tenant scope.");
+    }
+
+    const res = await client.query<{
+      id: string;
+      title: string;
+      category: string;
+      priority: string;
+      status: string;
+      approval_status: string;
+      target_url: string | null;
+      target_keyword: string | null;
+      competitor_domain: string | null;
+      week_bucket: string;
+      description: string | null;
+      publish_payload_json: unknown;
+    }>(
+      `SELECT id, title, category, priority, status, approval_status,
+              target_url, target_keyword, competitor_domain, week_bucket,
+              description, publish_payload_json
+       FROM seo_tasks
+       WHERE project_id = $1
+         AND ($2::boolean = FALSE OR client_visible = TRUE)
+       ORDER BY CASE status WHEN 'in_progress' THEN 1 WHEN 'todo' THEN 2 WHEN 'done' THEN 3 ELSE 4 END,
+                CASE priority WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END,
+                created_at DESC
+       LIMIT $3`,
+      [project.id, isClient, limit]
+    );
+
+    return jsonOk({
+      projectId: project.id,
+      domain: project.normalized_domain,
+      tasks: res.rows,
+    });
+  });
+}
+
+export async function executeGetGscStrikingDistance(
+  runner: TenantDbRunner,
+  ctx: TenantContext,
+  input: { project_id: string; limit?: number }
+): Promise<CallToolResult> {
+  const limit = input.limit ?? 25;
+  const isAgency = !ctx.role.startsWith("client_");
+  return runner(ctx, async (client) => {
+    const project = await fetchAccessibleProject(client, input.project_id);
+    if (!project) {
+      return jsonError("Project not found or not accessible under current tenant scope.");
+    }
+
+    const gscRes = await client.query<{
+      query: string;
+      page_url: string;
+      impressions: number;
+      clicks: number;
+      avg_position: number;
+    }>(
+      `SELECT query,
+              page_url,
+              SUM(impressions)::int AS impressions,
+              SUM(clicks)::int AS clicks,
+              ROUND((SUM(position * GREATEST(impressions, 1)) / NULLIF(SUM(GREATEST(impressions, 1)), 0))::numeric, 1)::float AS avg_position
+       FROM gsc_daily_metrics
+       WHERE project_id = $1
+         AND metric_date >= CURRENT_DATE - INTERVAL '28 days'
+         AND query IS NOT NULL
+         AND page_url IS NOT NULL
+       GROUP BY query, page_url
+       HAVING (SUM(position * GREATEST(impressions, 1)) / NULLIF(SUM(GREATEST(impressions, 1)), 0)) BETWEEN 4 AND 25
+          AND SUM(impressions) >= 10
+       ORDER BY SUM(impressions) DESC
+       LIMIT $2`,
+      [project.id, limit]
+    );
+
+    const gradesRes = isAgency
+      ? await client.query<{
+          target_url: string;
+          target_keyword: string;
+          overall_score: number;
+          eeat_score: number;
+          readability_score: number;
+          suggestions_json: unknown;
+        }>(
+          `SELECT target_url, target_keyword, overall_score, eeat_score,
+                  readability_score, suggestions_json
+           FROM content_grade_reports
+           WHERE project_id = $1
+           ORDER BY created_at DESC
+           LIMIT 10`,
+          [project.id]
+        )
+      : { rows: [] };
+
+    return jsonOk({
+      projectId: project.id,
+      domain: project.normalized_domain,
+      strikingDistanceKeywords: gscRes.rows,
+      contentGrades: gradesRes.rows,
+    });
+  });
+}
+
+export async function executeGetBacklinkOpportunities(
+  runner: TenantDbRunner,
+  ctx: TenantContext,
+  input: { project_id: string; limit?: number }
+): Promise<CallToolResult> {
+  const limit = input.limit ?? 25;
+  const isAgency = !ctx.role.startsWith("client_");
+  return runner(ctx, async (client) => {
+    const project = await fetchAccessibleProject(client, input.project_id);
+    if (!project) {
+      return jsonError("Project not found or not accessible under current tenant scope.");
+    }
+
+    const compRes = await client.query<{ normalized_domain: string }>(
+      `SELECT normalized_domain
+       FROM project_competitors
+       WHERE project_id = $1
+       ORDER BY created_at ASC`,
+      [project.id]
+    );
+
+    const allowedDomains = [
+      project.normalized_domain,
+      ...compRes.rows.map((r) => r.normalized_domain),
+    ];
+
+    const cacheRes = await client.query<DomainCacheRow>(
+      `SELECT provider, endpoint, payload_json, fetched_at
+       FROM global_domain_cache
+       WHERE domain_hash = ANY($1::text[])
+         AND provider = 'dataforseo'
+         AND endpoint LIKE 'intel:bl_%'
+         AND expires_at > NOW()
+       ORDER BY fetched_at DESC
+       LIMIT $2`,
+      [allowedDomains, limit]
+    );
+
+    const prospectsRes = isAgency
+      ? await client.query<{
+          source_url: string;
+          competitor_domain: string;
+          broken_url: string;
+          anchor_text: string;
+          http_status: number;
+          recommended_replacement_url: string;
+          status: string;
+        }>(
+          `SELECT source_url, competitor_domain, broken_url, anchor_text,
+                  http_status, recommended_replacement_url, status
+           FROM backlink_outreach_prospects
+           WHERE project_id = $1
+           ORDER BY created_at DESC
+           LIMIT $2`,
+          [project.id, limit]
+        )
+      : { rows: [] };
+
+    return jsonOk({
+      projectId: project.id,
+      domain: project.normalized_domain,
+      cachedBacklinkIntel: cacheRes.rows,
+      outreachProspects: prospectsRes.rows,
     });
   });
 }

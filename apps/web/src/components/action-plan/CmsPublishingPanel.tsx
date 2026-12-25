@@ -59,7 +59,7 @@ const inputCls =
 const secondaryBtn =
   'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] cursor-pointer disabled:opacity-60';
 const primaryBtn =
-  'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#E85D3F] text-white cursor-pointer disabled:opacity-60';
+  'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[#4361EE] text-white cursor-pointer disabled:opacity-60';
 
 function Segmented<T extends string>({
   value,

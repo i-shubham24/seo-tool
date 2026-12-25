@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, ne, sql } from 'drizzle-orm';
 import { effectiveAuditSeverity } from '@seo/providers';
 import type { Database } from '@seo/db';
 import {
@@ -132,7 +132,9 @@ export async function loadProjectInsights(
             updatedAt: seoTasks.updatedAt,
           })
           .from(seoTasks)
-          .where(eq(seoTasks.projectId, projectId))
+          // Clients only ever see client-visible tasks, even when the feed is built by agency
+          // staff for a publication (spec 14); RLS alone cannot hide them then.
+          .where(and(eq(seoTasks.projectId, projectId), agency ? undefined : eq(seoTasks.clientVisible, true)))
           .orderBy(desc(seoTasks.updatedAt))
           .limit(300),
       []
@@ -164,7 +166,8 @@ export async function loadProjectInsights(
             createdAt: cmsPublishLog.createdAt,
           })
           .from(cmsPublishLog)
-          .where(and(eq(cmsPublishLog.projectId, projectId), gte(cmsPublishLog.createdAt, since14)))
+          // CMS publish history is agency-only (RLS); never read it for a client feed.
+          .where(and(eq(cmsPublishLog.projectId, projectId), gte(cmsPublishLog.createdAt, since14), agency ? undefined : sql`false`))
           .orderBy(desc(cmsPublishLog.createdAt))
           .limit(50),
       []

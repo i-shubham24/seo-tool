@@ -1,12 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 
 /**
- * One header + section tab bar for every agency project page, so the section
- * names, order and primary-action placement are identical everywhere.
+ * One header for every project page (title, description, primary actions). Section
+ * navigation lives in the sidebar only (and its menu on phones), not repeated here.
  */
 export const PROJECT_SECTIONS = [
   { slug: '', label: 'Overview' },
@@ -19,16 +18,11 @@ export const PROJECT_SECTIONS = [
   { slug: 'reports', label: 'Reports' },
 ] as const;
 
-const PORTAL_SECTIONS = [
-  { slug: '', label: 'Overview' },
-  { slug: 'health', label: 'Site Health' },
-  { slug: 'reports', label: 'Reports' },
-] as const;
-
 export type ProjectSectionSlug = (typeof PROJECT_SECTIONS)[number]['slug'];
 
 interface ProjectHeaderProps {
   mode?: 'agency' | 'portal';
+  /** Kept for callers; navigation between sections is in the sidebar. */
   projectId: string;
   projectName: string;
   domain?: string | null;
@@ -44,7 +38,6 @@ interface ProjectHeaderProps {
 
 export function ProjectHeader({
   mode = 'agency',
-  projectId,
   projectName,
   domain,
   title,
@@ -53,67 +46,38 @@ export function ProjectHeader({
   backHref,
   backLabel = 'All projects',
 }: ProjectHeaderProps) {
-  const pathname = usePathname();
-  const base = `/${mode}/projects/${projectId}`;
-  const sections = mode === 'agency' ? PROJECT_SECTIONS : PORTAL_SECTIONS;
   const resolvedBackHref = backHref ?? (mode === 'agency' ? '/agency' : '/portal');
-  const rest = pathname.startsWith(base) ? pathname.slice(base.length).replace(/^\//, '') : '';
-  const activeSlug = rest.split('/')[0] ?? '';
+  const host = (domain ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
   return (
-    <div className="mb-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+    <div className="mb-6">
+      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#6B7280] mb-2 min-w-0">
+        <Link
+          href={resolvedBackHref}
+          className="inline-flex items-center gap-1 hover:text-[#4361EE] transition-colors shrink-0"
+        >
+          <ArrowLeft className="w-3 h-3" />
+          {backLabel}
+        </Link>
+        <span className="text-[#D1D5DB]">/</span>
+        <span className="truncate text-[#374151]">{projectName}</span>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <Link
-            href={resolvedBackHref}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280] hover:text-[#111827] mb-1"
-          >
-            <ArrowLeft className="w-3 h-3" />
-            {backLabel}
-          </Link>
-          <h1 className="text-lg font-semibold text-[#111827] leading-tight truncate">
-            {title ? (
-              <>
-                <span className="text-[#6B7280] font-medium">{projectName}</span>
-                <span className="text-[#D1D5DB] mx-1.5">/</span>
-                {title}
-              </>
-            ) : (
-              projectName
+          <h1 className="text-[22px] sm:text-2xl font-bold uppercase tracking-tight text-[#111827] leading-tight flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span>{title ?? 'SEO dashboard'}</span>
+            {host && (
+              <span className="normal-case font-semibold text-[#4361EE] text-lg sm:text-xl truncate max-w-full">
+                {host}
+              </span>
             )}
           </h1>
-          <p className="text-xs text-[#6B7280] mt-0.5 truncate">
-            {description ?? domain}
-          </p>
+          {description && <p className="text-xs text-[#6B7280] mt-1">{description}</p>}
         </div>
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+          <div className="flex flex-wrap items-center gap-2 max-w-full">{actions}</div>
         )}
       </div>
-
-      <nav
-        aria-label="Project sections"
-        className="flex max-w-full overflow-x-auto no-scrollbar border-b border-[#E6E8EC] -mx-1 px-1"
-      >
-        {sections.map((s) => {
-          const href = s.slug ? `${base}/${s.slug}` : base;
-          const active = s.slug === activeSlug;
-          return (
-            <Link
-              key={s.slug || 'overview'}
-              href={href}
-              aria-current={active ? 'page' : undefined}
-              className={`relative px-3 py-2 text-[13px] whitespace-nowrap transition-colors ${
-                active
-                  ? 'text-[#111827] font-semibold after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-[#E85D3F]'
-                  : 'text-[#6B7280] hover:text-[#111827] font-medium'
-              }`}
-            >
-              {s.label}
-            </Link>
-          );
-        })}
-      </nav>
     </div>
   );
 }

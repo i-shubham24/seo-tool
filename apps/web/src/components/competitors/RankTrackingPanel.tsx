@@ -30,7 +30,7 @@ function Sparkline({ series }: { series: RankTrackingKeyword['series'] }) {
     .join(' ');
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label="Position trend" className="overflow-visible">
-      <path d={d} fill="none" stroke="#E85D3F" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="#4361EE" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
@@ -144,7 +144,7 @@ export function RankTrackingPanel({
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-            <TrendingUp className="w-4 h-4 text-[#E85D3F]" />
+            <TrendingUp className="w-4 h-4 text-[#4361EE]" />
             Rank tracking
           </h2>
           <p className="text-xs text-[#6B7280] mt-1 max-w-2xl">
@@ -168,7 +168,7 @@ export function RankTrackingPanel({
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
         {tiles.map(([label, value, hint]) => (
-          <div key={label} className="p-3 rounded-xl bg-[#F9FAFB] tabular-nums">
+          <div key={label} className="mini-tile p-3 rounded-xl bg-[#F9FAFB] tabular-nums">
             <div className="text-[11px] text-[#6B7280]">{label}</div>
             <div className="text-lg font-semibold mt-0.5 text-[#111827]">{value}</div>
             {hint && <div className="text-[10px] text-[#9CA3AF] mt-0.5">{hint}</div>}
@@ -281,7 +281,7 @@ export function RankTrackingPanel({
                             `kd-${k.id}`
                           )
                         }
-                        className="text-[11px] text-[#4F7CAC] hover:underline cursor-pointer disabled:opacity-50"
+                        className="text-[11px] text-[#4361EE] hover:underline cursor-pointer disabled:opacity-50"
                       >
                         {busy === `kd-${k.id}` ? '…' : 'Check'}
                       </button>
@@ -296,7 +296,7 @@ export function RankTrackingPanel({
                         href={k.latest.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="truncate block text-[#4F7CAC] hover:underline"
+                        className="truncate block text-[#4361EE] hover:underline"
                       >
                         {k.latest.url.replace(/^https?:\/\/(www\.)?[^/]+/, '') || '/'}
                       </a>

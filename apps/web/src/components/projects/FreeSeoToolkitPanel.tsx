@@ -203,12 +203,12 @@ export function FreeSeoToolkitPanel({
         </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 [&>*]:min-w-0 lg:grid-cols-3 gap-4">
         {/* 1. CrUX Real-User Field CWV */}
         <div className="p-4 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-[#111827] flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-[#E85D3F]" />
+              <Activity className="w-3.5 h-3.5 text-[#4361EE]" />
               Chrome UX field data
             </h3>
             <Select
@@ -274,7 +274,7 @@ export function FreeSeoToolkitPanel({
           className="p-4 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-3"
         >
           <h3 className="text-xs font-semibold text-[#111827] flex items-center gap-1.5">
-            <Globe className="w-3.5 h-3.5 text-[#4F7CAC]" />
+            <Globe className="w-3.5 h-3.5 text-[#4361EE]" />
             Wikidata entity schema
           </h3>
           <div className="flex gap-1.5">
@@ -283,7 +283,7 @@ export function FreeSeoToolkitPanel({
               value={entityQuery}
               onChange={(e) => setEntityQuery(e.target.value)}
               placeholder="Topic or brand (e.g., Truck)"
-              className="flex-1 px-2.5 py-1.5 text-xs border border-[#E6E8EC] rounded-xl bg-white"
+              className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-[#E6E8EC] rounded-xl bg-white"
             />
             <button
               type="submit"
@@ -394,7 +394,7 @@ export function FreeSeoToolkitPanel({
             {localSchemaCopied ? 'Copied' : 'Copy LocalBusiness JSON-LD'}
           </button>
         </div>
-        <div className="grid sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 [&>*]:min-w-0 sm:grid-cols-3 gap-2">
           <input
             type="text"
             value={localCity}

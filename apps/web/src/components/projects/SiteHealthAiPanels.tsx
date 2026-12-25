@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { stableDate } from '@/lib/stable-format';
 import {
   Check,
   Copy,
@@ -47,6 +48,40 @@ interface GeoCitabilityResult {
   };
 }
 
+/** Reads a reply as JSON without throwing on HTML error pages (e.g. a Cloudflare 52x). */
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return {
+      error:
+        res.status >= 520
+          ? `The server did not answer in time (HTTP ${res.status}). Please try again.`
+          : `Unexpected reply from the server (HTTP ${res.status}).`,
+    };
+  }
+}
+
+/** Starts a background AI task and polls it until the result is ready (up to ~6 minutes). */
+async function runAiJob(url: string): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> {
+  const start = await fetch(url, { method: 'POST' });
+  const started = await readJson(start);
+  if (!start.ok || typeof started.jobId !== 'string') {
+    return { ok: false, error: (started.error as string) ?? 'Could not start the AI task' };
+  }
+  const deadline = Date.now() + 6 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const res = await fetch(`${url}?job=${encodeURIComponent(started.jobId)}`, { cache: 'no-store' });
+    if (res.status === 202) continue;
+    const json = await readJson(res);
+    if (!res.ok || json.error) return { ok: false, error: (json.error as string) ?? 'The AI task failed' };
+    return { ok: true, data: json };
+  }
+  return { ok: false, error: 'The AI task is taking too long. Please try again in a minute.' };
+}
+
 export function SiteHealthAiPanels({
   projectId,
   hasCompletedAudit = true,
@@ -62,21 +97,48 @@ export function SiteHealthAiPanels({
   const [geoError, setGeoError] = useState<string | null>(null);
   const [geoData, setGeoData] = useState<GeoCitabilityResult | null>(null);
   const [copiedLlms, setCopiedLlms] = useState(false);
+  const [fixSavedAt, setFixSavedAt] = useState<string | null>(null);
+  const [geoSavedAt, setGeoSavedAt] = useState<string | null>(null);
+
+  // Show the last paid result again after a refresh (docs/17), until it is run again.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSaved(path: string, apply: (data: unknown, savedAt: string) => void) {
+      try {
+        const res = await fetch(`/api/agency/projects/${projectId}/ai/${path}`);
+        if (!res.ok) return;
+        const json = (await res.json()) as { saved?: { result: unknown; savedAt: string } | null };
+        if (!cancelled && json.saved?.result) apply(json.saved.result, json.saved.savedAt);
+      } catch {
+        // Nothing saved yet is fine; the Run buttons still work.
+      }
+    }
+    void loadSaved('technical-fixes', (d, at) => {
+      setFixData((cur) => cur ?? (d as TechnicalFixResult));
+      setFixSavedAt(at);
+    });
+    void loadSaved('geo-audit', (d, at) => {
+      setGeoData((cur) => cur ?? (d as GeoCitabilityResult));
+      setGeoSavedAt(at);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
 
   async function runTechnicalFixes() {
     setFixLoading(true);
     setFixError(null);
     try {
-      const res = await fetch(
-        `/api/agency/projects/${projectId}/ai/technical-fixes`,
-        { method: 'POST' }
-      );
-      const json = await res.json();
-      if (!res.ok) {
-        setFixError(json.error ?? 'Failed to prioritize technical fixes');
+      const out = await runAiJob(`/api/agency/projects/${projectId}/ai/technical-fixes`);
+      if (!out.ok) {
+        setFixError(out.error);
         return;
       }
-      setFixData(json as TechnicalFixResult);
+      setFixData(out.data as TechnicalFixResult);
+      setFixSavedAt(new Date().toISOString());
+    } catch {
+      setFixError('Could not reach the server. Check your connection and try again.');
     } finally {
       setFixLoading(false);
     }
@@ -86,15 +148,15 @@ export function SiteHealthAiPanels({
     setGeoLoading(true);
     setGeoError(null);
     try {
-      const res = await fetch(`/api/agency/projects/${projectId}/ai/geo-audit`, {
-        method: 'POST',
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setGeoError(json.error ?? 'Failed to run GEO citability audit');
+      const out = await runAiJob(`/api/agency/projects/${projectId}/ai/geo-audit`);
+      if (!out.ok) {
+        setGeoError(out.error);
         return;
       }
-      setGeoData(json as GeoCitabilityResult);
+      setGeoData(out.data as GeoCitabilityResult);
+      setGeoSavedAt(new Date().toISOString());
+    } catch {
+      setGeoError('Could not reach the server. Check your connection and try again.');
     } finally {
       setGeoLoading(false);
     }
@@ -112,7 +174,7 @@ export function SiteHealthAiPanels({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
-            <Wrench className="w-4 h-4 text-[#E85D3F]" />
+            <Wrench className="w-4 h-4 text-[#4361EE]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
                 Fix prioritizer
@@ -152,6 +214,7 @@ export function SiteHealthAiPanels({
           </p>
         ) : (
           <div className="mt-4 space-y-4">
+            {fixSavedAt && <SavedNote at={fixSavedAt} />}
             <p className="text-xs text-[#374151] leading-relaxed bg-[#FAFAFB] p-3 rounded-xl border border-[#E6E8EC]">
               {fixData.output.summary}
             </p>
@@ -219,7 +282,7 @@ export function SiteHealthAiPanels({
       <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E6E8EC]">
           <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[#4F7CAC]" />
+            <Globe className="w-4 h-4 text-[#4361EE]" />
             <div>
               <h2 className="text-sm font-semibold text-[#111827]">
                 AI search readiness
@@ -234,7 +297,7 @@ export function SiteHealthAiPanels({
             type="button"
             disabled={geoLoading || !hasCompletedAudit}
             onClick={runGeoAudit}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4F7CAC] text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4361EE] text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
           >
             {geoLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -266,6 +329,7 @@ export function SiteHealthAiPanels({
           </p>
         ) : (
           <div className="mt-4 space-y-4">
+            {geoSavedAt && <SavedNote at={geoSavedAt} />}
             <div className="flex items-center justify-between p-3 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC]">
               <span className="text-xs font-medium text-[#374151]">
                 AI Citability Readiness Score
@@ -327,5 +391,14 @@ export function SiteHealthAiPanels({
         )}
       </div>
     </div>
+  );
+}
+
+/** "Saved" marker for a kept paid result (docs/17). */
+function SavedNote({ at }: { at: string }) {
+  return (
+    <p className="text-[11px] text-[#6B7280]">
+      Saved {stableDate(at)}. It stays here until you run it again.
+    </p>
   );
 }

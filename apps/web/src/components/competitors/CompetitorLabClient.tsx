@@ -4,7 +4,7 @@ import { RankTrackingPanel, kdStyle } from './RankTrackingPanel';
 import { LocalGridPanel, type LocalGridScanView } from './LocalGridPanel';
 import type { RankTrackingData } from '@/lib/rank-tracking';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -22,6 +22,7 @@ import { ProjectHeader } from '@/components/shell/ProjectHeader';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
 import type { AppRole } from '@seo/db/schema';
+import { stableDate, stableNumber } from '@/lib/stable-format';
 import {
   KeywordDiscoveryPanel,
   type GscSeedQuery,
@@ -100,16 +101,15 @@ export function CompetitorLabClient({
   gridScans = [],
 }: CompetitorLabProps) {
   const router = useRouter();
-  const accent = '#E85D3F';
+  const accent = '#4361EE';
 
   const [search, setSearch] = useState('');
-  const [mode, setMode] = useState<LookupMode>('keyword_intersection');
+  const [mode, setMode] = useState<LookupMode>('ranked_keywords');
   const [selectedCompetitor, setSelectedCompetitor] = useState(
     competitors[0]?.normalizedDomain ?? ''
   );
   const [seedKeyword, setSeedKeyword] = useState('');
   const [forceRefresh, setForceRefresh] = useState(false);
-  const [newCompetitor, setNewCompetitor] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [serpLoading, setSerpLoading] = useState(false);
@@ -117,6 +117,51 @@ export function CompetitorLabClient({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [result, setResult] = useState<WaterfallApiResponse | null>(null);
   const [trackedSet, setTrackedSet] = useState<Set<string>>(new Set());
+  // Paid lookups already run (docs/17): shown again after a refresh, until run again.
+  const [savedLookups, setSavedLookups] = useState<Record<string, { result: WaterfallApiResponse; savedAt: string }>>({});
+  const [resultSavedAt, setResultSavedAt] = useState<string | null>(null);
+  const currentLookupKey = [
+    mode,
+    mode !== 'keyword_suggestions' ? selectedCompetitor.trim().toLowerCase().replace(/^www\./, '') : '',
+    mode === 'keyword_suggestions' ? seedKeyword.trim().toLowerCase() : '',
+  ].join('|');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/agency/projects/${project.id}/competitor-gap?saved=1`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (json: {
+          saved?: { inputKey: string; input: { mode?: LookupMode; competitorDomain?: string | null; seedKeyword?: string | null }; result: WaterfallApiResponse; savedAt: string }[];
+        } | null) => {
+          const list = json?.saved ?? [];
+          if (cancelled || list.length === 0) return;
+          const map: Record<string, { result: WaterfallApiResponse; savedAt: string }> = {};
+          for (const row of list) map[row.inputKey] ??= { result: row.result, savedAt: row.savedAt };
+          setSavedLookups(map);
+          // Open on the most recent lookup.
+          const latest = list[0]!;
+          if (latest.input.mode) setMode(latest.input.mode);
+          if (latest.input.competitorDomain) setSelectedCompetitor(latest.input.competitorDomain);
+          if (latest.input.seedKeyword) setSeedKeyword(latest.input.seedKeyword);
+          setResult((cur) => cur ?? latest.result);
+          setResultSavedAt(latest.savedAt);
+        }
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [project.id]);
+
+  // Switching lookup type or competitor shows that lookup's saved result, if there is one.
+  useEffect(() => {
+    const hit = savedLookups[currentLookupKey];
+    if (hit) {
+      setResult(hit.result);
+      setResultSavedAt(hit.savedAt);
+    }
+  }, [currentLookupKey, savedLookups]);
 
   const isSuperAdmin = user.role === 'agency_super_admin';
 
@@ -169,33 +214,15 @@ export function CompetitorLabClient({
         setErrorMsg(json.error ?? `Request failed (${res.status})`);
       } else {
         setResult(json as WaterfallApiResponse);
+        const now = new Date().toISOString();
+        setResultSavedAt(now);
+        setSavedLookups((prev) => ({ ...prev, [currentLookupKey]: { result: json as WaterfallApiResponse, savedAt: now } }));
         router.refresh();
       }
     } catch {
       setErrorMsg('Failed to execute competitor lookup.');
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function handleAddCompetitor(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newCompetitor.trim()) return;
-    setErrorMsg(null);
-    const res = await fetch(`/api/agency/projects/${project.id}/competitors`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ competitorDomain: newCompetitor }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      setErrorMsg(json.error ?? 'Failed to add competitor');
-    } else {
-      setNewCompetitor('');
-      if (json.competitor?.normalizedDomain) {
-        setSelectedCompetitor(json.competitor.normalizedDomain);
-      }
-      router.refresh();
     }
   }
 
@@ -239,24 +266,6 @@ export function CompetitorLabClient({
     }
   }
 
-  async function handleRemoveCompetitor(competitorId: string, domain: string) {
-    if (!window.confirm(`Stop tracking ${domain} as a competitor?`)) return;
-    setStatusMsg(null);
-    setErrorMsg(null);
-    const res = await fetch(`/api/agency/projects/${project.id}/competitors`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: competitorId }),
-    });
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      setErrorMsg(json.error ?? 'Could not remove competitor');
-      return;
-    }
-    setStatusMsg(`Removed ${domain}.`);
-    router.refresh();
-  }
-
   async function handleTriggerSerpCheck() {
     setSerpLoading(true);
     setStatusMsg(null);
@@ -281,7 +290,8 @@ export function CompetitorLabClient({
   }
 
   const filteredRows = useMemo(() => {
-    const rows = result?.data ?? [];
+    // Only list-shaped results can be shown as rows; anything else shows the empty state.
+    const rows = Array.isArray(result?.data) ? result.data : [];
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((row) =>
@@ -305,12 +315,12 @@ export function CompetitorLabClient({
         projectId={project.id}
         projectName={project.name}
         domain={project.domain}
-        title="Keywords & Competitors"
-        description="Keyword discovery, topic clusters and competitor gaps."
+        title="Keywords"
+        description="Rank tracking, keyword discovery and topic clusters."
       />
 
       {/* Top KPI Strip */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div>
           <div className="text-[11px] text-[#6B7280] font-medium">
             Remaining Monthly Budget
@@ -413,10 +423,8 @@ export function CompetitorLabClient({
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: 'keyword_intersection', label: 'Keyword Gap' },
-                    { id: 'backlink_intersection', label: 'Backlink Gap' },
-                    { id: 'ranked_keywords', label: 'Ranked Keywords' },
-                    { id: 'keyword_suggestions', label: 'Keyword Ideas' },
+                    { id: 'ranked_keywords', label: 'Domain keywords' },
+                    { id: 'keyword_suggestions', label: 'Keyword ideas' },
                   ] as const
                 ).map((m) => (
                   <button
@@ -435,7 +443,7 @@ export function CompetitorLabClient({
               </div>
 
               <span className="inline-flex items-center gap-1 text-[11px] text-[#6B7280]">
-                <DollarSign className="w-3.5 h-3.5 text-[#E85D3F]" />
+                <DollarSign className="w-3.5 h-3.5 text-[#4361EE]" />
                 30-Day Global Cache Protected
               </span>
             </div>
@@ -521,6 +529,11 @@ export function CompetitorLabClient({
             {/* Results Area */}
             {result && (
               <div className="mt-5 pt-4 border-t border-[#E6E8EC]">
+                {resultSavedAt && (
+                  <p className="text-[11px] text-[#6B7280] mb-2">
+                    Saved {stableDate(resultSavedAt)}. Opening it again costs nothing; it stays until you run this lookup again.
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 text-xs">
                     <span
@@ -601,7 +614,7 @@ export function CompetitorLabClient({
                               <td className="py-2">
                                 {row.searchVolume !== null &&
                                 row.searchVolume !== undefined
-                                  ? Number(row.searchVolume).toLocaleString()
+                                  ? stableNumber(Number(row.searchVolume))
                                   : '—'}
                               </td>
                               <td className="py-2">
@@ -624,7 +637,7 @@ export function CompetitorLabClient({
                                     type="button"
                                     disabled={kdLoading === kw}
                                     onClick={() => void checkDifficulty(kw)}
-                                    className="text-[11px] text-[#4F7CAC] hover:underline cursor-pointer disabled:opacity-50"
+                                    className="text-[11px] text-[#4361EE] hover:underline cursor-pointer disabled:opacity-50"
                                   >
                                     {kdLoading === kw ? '…' : 'Check'}
                                   </button>
@@ -638,7 +651,7 @@ export function CompetitorLabClient({
                                       ? `#${row.clientPosition}`
                                       : '—'}
                                   </td>
-                                  <td className="py-2 text-[#E85D3F] font-medium">
+                                  <td className="py-2 text-[#4361EE] font-medium">
                                     {row.competitorPosition !== null &&
                                     row.competitorPosition !== undefined
                                       ? `#${row.competitorPosition}`
@@ -671,63 +684,27 @@ export function CompetitorLabClient({
         {/* Right Rail: Competitors & SERP Queue Trigger */}
         <div className="xl:col-span-4 space-y-5">
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <Globe className="w-4 h-4 text-[#4F7CAC]" />
-              <h2 className="text-sm font-semibold text-[#111827]">
-                Competitors
-              </h2>
+            <div className="flex items-center gap-2 mb-2">
+              <Globe className="w-4 h-4 text-[#4361EE]" />
+              <h2 className="text-sm font-semibold text-[#111827]">Competitors</h2>
             </div>
-
-            <form onSubmit={handleAddCompetitor} className="flex gap-2 mb-3">
-              <input
-                type="text"
-                value={newCompetitor}
-                onChange={(e) => setNewCompetitor(e.target.value)}
-                placeholder="competitor.com"
-                className="flex-1 px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#E6E8EC] rounded-xl"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB] cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add
-              </button>
-            </form>
-
-            <ul className="space-y-1.5 text-xs">
-              {competitors.map((c) => {
-                const status = cachedStatuses[c.normalizedDomain];
-                return (
-                  <li
-                    key={c.id}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#F9FAFB]"
-                  >
-                    <span className="font-medium truncate">
-                      {c.normalizedDomain}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#E6E8EC] text-[#6B7280]">
-                        {status?.keywordGapCached ? 'KW Cached' : 'Uncached'}
-                      </span>
-                      <button
-                        type="button"
-                        title={`Stop tracking ${c.normalizedDomain}`}
-                        onClick={() => void handleRemoveCompetitor(c.id, c.normalizedDomain)}
-                        className="p-1 rounded-md text-[#9CA3AF] hover:text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <p className="text-xs text-[#6B7280] leading-relaxed mb-3">
+              {competitors.length === 0
+                ? 'No competitors yet.'
+                : `${competitors.length} competitor${competitors.length === 1 ? '' : 's'} tracked.`}{' '}
+              Keyword gap, traffic, share of voice and top pages are on the Competitors page.
+            </p>
+            <Link
+              href={`/agency/projects/${project.id}/competitor-analysis`}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
+            >
+              Open Competitors
+            </Link>
           </div>
 
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-2">
-              <Database className="w-4 h-4 text-[#E85D3F]" />
+              <Database className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">
                 Rank check
               </h2>
@@ -753,7 +730,7 @@ export function CompetitorLabClient({
 
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center gap-2 mb-2">
-              <Database className="w-4 h-4 text-[#4F7CAC]" />
+              <Database className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">
                 Shared 30-day cache
               </h2>

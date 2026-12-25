@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import {
@@ -371,6 +372,11 @@ export class SquirrelScanProvider implements AuditProvider {
     if (input.disableDiscoveryProbes) {
       args.push('--disable-discovery-probes');
     }
+    // Newer SquirrelScan versions (0.0.19x) print the console summary on stdout even with
+    // --format json, so ask for the JSON report in a file and read it back.
+    const outDir = await mkdtemp(join(tmpdir(), 'squirrel-'));
+    const outFile = join(outDir, 'report.json');
+    args.push('--output', outFile);
 
     const { exitCode, stdout, stderr } = await new Promise<{
       exitCode: number | null;
@@ -418,7 +424,8 @@ export class SquirrelScanProvider implements AuditProvider {
         const out = Buffer.concat(stdoutChunks).toString('utf8');
         const err = Buffer.concat(stderrChunks).toString('utf8').slice(0, 1000);
         if (timedOut) {
-          reject(new AuditUnreachableError('SquirrelScan audit timed out.'));
+          void rm(outDir, { recursive: true, force: true }).catch(() => undefined);
+        reject(new AuditUnreachableError('SquirrelScan audit timed out.'));
           return;
         }
         resolve({ exitCode: code, stdout: out, stderr: err });
@@ -435,7 +442,9 @@ export class SquirrelScanProvider implements AuditProvider {
       throw new AuditUnreachableError();
     }
 
-    const trimmedOut = stdout.trim();
+    const fileOut = await readFile(outFile, 'utf8').catch(() => '');
+    await rm(outDir, { recursive: true, force: true }).catch(() => undefined);
+    const trimmedOut = (fileOut.trim() || stdout).trim();
     if (!trimmedOut) {
       throw new AuditExecutionError(
         `SquirrelScan returned empty output (exit ${exitCode}): ${stderr}`,
@@ -448,7 +457,7 @@ export class SquirrelScanProvider implements AuditProvider {
       parsedJson = JSON.parse(trimmedOut);
     } catch {
       throw new AuditExecutionError(
-        `SquirrelScan emitted invalid JSON (exit ${exitCode}): ${stderr}`,
+        `SquirrelScan did not return a readable JSON report (exit ${exitCode}): ${(stderr || stdout).slice(0, 400)}`,
         exitCode
       );
     }

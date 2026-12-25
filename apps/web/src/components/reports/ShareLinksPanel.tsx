@@ -119,7 +119,7 @@ export function ShareLinksPanel({ projectId }: { projectId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E6E8EC]">
         <div>
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-            <Link2 className="w-4 h-4 text-[#E85D3F]" />
+            <Link2 className="w-4 h-4 text-[#4361EE]" />
             Share links &amp; digest
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">

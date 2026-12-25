@@ -202,10 +202,10 @@ export function AutomationAndSitemapPanel({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-5 space-y-5">
+    <section className="rounded-2xl border border-[#E6E8EC] bg-white p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EEF1FE] text-[#4361EE]">
             <Bot className="h-5 w-5" />
           </div>
           <div>
@@ -231,7 +231,7 @@ export function AutomationAndSitemapPanel({
             type="button"
             onClick={handleRunAutopilot}
             disabled={running || loading}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#4361EE] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#3651D4] disabled:opacity-50"
           >
             {running ? (
               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -256,7 +256,7 @@ export function AutomationAndSitemapPanel({
           return (
             <label
               key={t.key}
-              className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 hover:border-emerald-500/40"
+              className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 hover:border-[#4361EE]/40"
             >
               <input
                 type="checkbox"
@@ -264,7 +264,7 @@ export function AutomationAndSitemapPanel({
                 onChange={(e) =>
                   setSettings((prev) => ({ ...prev, [t.key]: e.target.checked }))
                 }
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 accent-emerald-600"
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-slate-700 accent-[#4361EE]"
               />
               <div className="space-y-0.5">
                 <div className="text-xs font-medium text-slate-900 dark:text-slate-100">
@@ -289,7 +289,7 @@ export function AutomationAndSitemapPanel({
               setSettings((prev) => ({ ...prev, sitemapUrl: e.target.value }))
             }
             placeholder={defaultSitemap}
-            className="w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#4361EE]"
           />
         </div>
         <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">

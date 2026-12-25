@@ -195,6 +195,10 @@ export interface GenerateStructuredOptions<TSchema extends z.ZodTypeAny> {
   prompt: string;
   outputSchema: TSchema;
   outputName?: string;
+  /** Optional images (e.g. page screenshots) sent with the prompt to a vision-capable model. */
+  images?: Array<{ data: Uint8Array; mediaType: "image/jpeg" | "image/png" }>;
+  /** Abort a call that takes longer than this (ms). The caller decides whether to retry. */
+  timeoutMs?: number;
   maxOutputTokens?: number;
   temperature?: number;
   ledgerWriter: UsageLedgerWriter;
@@ -241,7 +245,24 @@ export async function generateStructuredWithLedger<TSchema extends z.ZodTypeAny>
   const result = await generateText({
     model,
     system: options.system,
-    prompt: options.prompt,
+    ...(options.images?.length
+      ? {
+          messages: [
+            {
+              role: "user" as const,
+              content: [
+                { type: "text" as const, text: options.prompt },
+                ...options.images.map((img) => ({
+                  type: "file" as const,
+                  data: img.data,
+                  mediaType: img.mediaType,
+                })),
+              ],
+            },
+          ],
+        }
+      : { prompt: options.prompt }),
+    ...(options.timeoutMs ? { abortSignal: AbortSignal.timeout(options.timeoutMs) } : {}),
     maxOutputTokens: options.maxOutputTokens ?? 4096,
     temperature: options.temperature ?? 0.2,
     output: Output.object({
@@ -301,7 +322,34 @@ export async function generateStructuredWithLedger<TSchema extends z.ZodTypeAny>
 }
 
 function createMockModelForEndpoint(endpoint: string): LanguageModel {
-  const payload = endpoint.includes("technical-fix-prioritizer")
+  const payload = endpoint.includes("page-ai-review")
+    ? {
+        summary: "Clear product page; the copy is generic and the first screen on mobile is crowded.",
+        writing: [
+          {
+            severity: "warning",
+            title: "Opening paragraph says nothing specific",
+            fix: "Lead with what the product is, who it is for and one concrete benefit.",
+            quote: "We offer high quality solutions for all your needs.",
+          },
+        ],
+        visual: [
+          {
+            severity: "info",
+            device: "mobile",
+            title: "Call to action sits below the first screen",
+            fix: "Move the main button above the fold on phones.",
+          },
+        ],
+        suggestions: {
+          title: "Heavy Duty Over Centre Latch | Aurex Truck Parts",
+          metaDescription: "Heavy duty over centre latch for truck bodies and trailers. Zinc plated steel, fast Australia-wide delivery.",
+          h1: null,
+          slug: null,
+          altTexts: [{ image: "IMG_1234.jpg", alt: "Zinc plated heavy duty over centre latch" }],
+        },
+      }
+    : endpoint.includes("technical-fix-prioritizer")
     ? {
         summary: "Audited site health and prioritized highest-impact fixes.",
         criticalBlockers: [

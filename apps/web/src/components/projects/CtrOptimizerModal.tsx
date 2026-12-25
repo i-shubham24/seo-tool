@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { stableDate } from '@/lib/stable-format';
+import { createPortal } from 'react-dom';
 import { Loader2, Monitor, Plus, Smartphone, X } from 'lucide-react';
 import { fitSerpText, type SerpDevice, type SerpFit } from '@/lib/serp-pixel-width';
 
@@ -81,6 +83,16 @@ function SerpPreview({
   );
 }
 
+interface CtrResponse {
+  result?: { diagnosis: string; variants: CtrVariant[] };
+  currentTitle?: string | null;
+  currentMetaDescription?: string | null;
+  competitorSerp?: CompetitorSerpRow[];
+  competitorSerpSource?: string | null;
+  competitorSerpError?: string | null;
+  error?: string;
+}
+
 export function CtrOptimizerModal({
   projectId,
   defaultUrl,
@@ -103,6 +115,45 @@ export function CtrOptimizerModal({
   const [competitorNote, setCompetitorNote] = useState<string | null>(null);
   const [createdIdx, setCreatedIdx] = useState<number | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+
+  function applyResult(json: CtrResponse) {
+    if (!json.result) return;
+    setDiagnosis(json.result.diagnosis);
+    setVariants(json.result.variants);
+    setCurrent({
+      title: json.currentTitle ?? '',
+      meta: json.currentMetaDescription ?? '',
+    });
+    setCompetitors(json.competitorSerp ?? []);
+    setCompetitorNote(
+      json.competitorSerpError
+        ? `Competitor SERP unavailable: ${json.competitorSerpError}`
+        : json.competitorSerpSource
+          ? `Source: ${json.competitorSerpSource}`
+          : null
+    );
+  }
+
+  // Reopening shows the last paid result for this page (docs/17), until it is run again.
+  useEffect(() => {
+    let cancelled = false;
+    const url = defaultUrl.startsWith('http') ? defaultUrl : `https://${defaultUrl}/`;
+    fetch(`/api/agency/projects/${projectId}/ctr-optimize?url=${encodeURIComponent(url)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { saved?: { input: { targetQuery?: string }; result: CtrResponse; savedAt: string }[] } | null) => {
+        const latest = json?.saved?.[0];
+        if (cancelled || !latest?.result?.result) return;
+        setTargetQuery((q) => q || (latest.input.targetQuery ?? ''));
+        applyResult(latest.result);
+        setSavedAt(latest.savedAt);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, defaultUrl]);
 
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
@@ -137,20 +188,8 @@ export function CtrOptimizerModal({
         setErrMsg(json.error ?? 'Failed to generate CTR variants.');
         return;
       }
-      setDiagnosis(json.result.diagnosis);
-      setVariants(json.result.variants);
-      setCurrent({
-        title: json.currentTitle ?? '',
-        meta: json.currentMetaDescription ?? '',
-      });
-      setCompetitors(json.competitorSerp ?? []);
-      setCompetitorNote(
-        json.competitorSerpError
-          ? `Competitor SERP unavailable: ${json.competitorSerpError}`
-          : json.competitorSerpSource
-            ? `Source: ${json.competitorSerpSource}`
-            : null
-      );
+      applyResult(json as CtrResponse);
+      setSavedAt(new Date().toISOString());
     } catch {
       setErrMsg('Network error while generating CTR variants.');
     } finally {
@@ -197,8 +236,8 @@ export function CtrOptimizerModal({
     </div>
   );
 
-  return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+  const modalContent = (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[120]">
       <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-[#E6E8EC] pb-3">
           <div>
@@ -239,7 +278,7 @@ export function CtrOptimizerModal({
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E85D3F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4361EE] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
           >
             {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {loading ? 'Optimizing...' : 'Generate 3 Variants'}
@@ -252,6 +291,11 @@ export function CtrOptimizerModal({
           </div>
         )}
 
+        {diagnosis && savedAt && (
+          <p className="text-[11px] text-[#6B7280]">
+            Saved {stableDate(savedAt)}. It stays here until you generate again.
+          </p>
+        )}
         {diagnosis && (
           <div className="p-3 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] text-xs text-[#374151]">
             <strong>Diagnosis:</strong> {diagnosis}
@@ -357,4 +401,8 @@ export function CtrOptimizerModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

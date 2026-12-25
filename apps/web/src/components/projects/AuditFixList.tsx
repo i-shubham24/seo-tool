@@ -20,10 +20,13 @@ function label(category: string) {
  */
 export function AuditFixList({
   projectId,
+  mode = 'portal',
   refreshKey,
   canExport = true,
 }: {
   projectId: string;
+  /** Agency reads live results; the portal reads the published audit (spec 14). */
+  mode?: 'agency' | 'portal';
   refreshKey?: string | null;
   canExport?: boolean;
 }) {
@@ -35,7 +38,7 @@ export function AuditFixList({
   useEffect(() => {
     let cancelled = false;
     setFixes(null);
-    fetch(`/api/portal/projects/${projectId}/health/fixes`)
+    fetch(`/api/${mode}/projects/${projectId}/health/fixes`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { fixes: SiteHealthFix[] }) => {
         if (!cancelled) setFixes(d.fixes);
@@ -46,7 +49,7 @@ export function AuditFixList({
     return () => {
       cancelled = true;
     };
-  }, [projectId, refreshKey]);
+  }, [projectId, refreshKey, mode]);
 
   if (error) return null;
   if (fixes === null) {
@@ -75,13 +78,13 @@ export function AuditFixList({
           {canExport && (
             <div className="flex flex-wrap gap-2 mt-2">
               <a
-                href={`/api/portal/projects/${projectId}/health/report?format=docx`}
+                href={`/api/${mode}/projects/${projectId}/health/report?format=docx`}
                 className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
               >
                 Download Word report
               </a>
               <a
-                href={`/api/portal/projects/${projectId}/health/report?format=html`}
+                href={`/api/${mode}/projects/${projectId}/health/report?format=html`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-[#111827] border border-[#D1D5DB] hover:bg-[#F9FAFB]"
@@ -173,7 +176,7 @@ export function AuditFixList({
                             href={u}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#374151] hover:text-[#E85D3F] break-all"
+                            className="inline-flex items-center gap-1 text-[#374151] hover:text-[#4361EE] break-all"
                           >
                             {u.replace(/^https?:\/\//, '')}
                             <ExternalLink className="w-3 h-3 shrink-0" />

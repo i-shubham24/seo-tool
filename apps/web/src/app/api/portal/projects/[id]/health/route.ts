@@ -1,18 +1,20 @@
 import { NextResponse } from 'next/server';
-import { getTenantDb, handleApiError } from '@/lib/rbac';
+import { requirePublication } from '@/lib/client-publication';
+import { AuthError, getTenantDb, handleApiError } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
-import { loadSiteHealthSummary } from '@/lib/site-health';
 
-export async function GET(
-  req: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+/**
+ * GET — Site Health summary for the client portal, from the latest publication (spec 14: frozen copy).
+ * $0: stored data only; nothing new reaches the client until the agency publishes again.
+ */
+export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = await context.params;
-    const projectId = uuidParamSchema.parse(id);
+    const projectId = uuidParamSchema.parse((await context.params).id);
     const { ctx } = await getTenantDb(req);
-    const summary = await loadSiteHealthSummary(ctx, projectId);
-    return NextResponse.json(summary);
+    const pub = await requirePublication(ctx, projectId);
+    const data = pub.snapshot.healthSummary;
+    if (data === undefined || data === null) throw new AuthError(404, 'Not published yet');
+    return NextResponse.json(data);
   } catch (err) {
     return handleApiError(err);
   }

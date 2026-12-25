@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { ArrowLeft, Check, Copy, KeyRound, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
+import { PasswordInput } from '@/components/ui/PasswordInput';
+import { EmailText } from '@/components/ui/EmailText';
+import { stableDate } from '@/lib/stable-format';
 import type { AppRole } from '@seo/db/schema';
 import type { AccessOverview } from '@/lib/user-admin';
 
@@ -187,7 +190,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
     >
@@ -200,7 +203,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
           Projects
         </Link>
         <div>
-          <h1 className="text-base font-semibold text-[#111827]">Access &amp; logins</h1>
+          <h1 className="text-[22px] sm:text-2xl font-bold uppercase tracking-tight text-[#111827] leading-tight">Access &amp; logins</h1>
           <p className="text-xs text-[#6B7280]">
             Set the shared agency admin password and create read-only logins for clients.
           </p>
@@ -222,25 +225,25 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)] gap-5 items-start">
         <form onSubmit={changeOwnPassword} className={card}>
           <div className="flex items-center gap-2 mb-1">
-            <KeyRound className="w-4 h-4 text-[#E85D3F]" />
+            <KeyRound className="w-4 h-4 text-[#4361EE]" />
             <h2 className="text-sm font-semibold text-[#111827]">Agency admin password</h2>
           </div>
           <p className="text-xs text-[#6B7280] mb-4">
-            Changes the password for <span className="font-medium text-[#111827]">{user.email}</span>, the login your
+            Changes the password for <EmailText className="font-medium text-[#111827]" email={user.email} />, the login your
             SEO team shares. At least 8 characters.
           </p>
           <div className="space-y-3">
             <div>
               <label className={label} htmlFor="cur-pw">Current password</label>
-              <input id="cur-pw" type="password" autoComplete="current-password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} className={input} required />
+              <PasswordInput id="cur-pw" autoComplete="current-password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} className={input} required />
             </div>
             <div>
               <label className={label} htmlFor="new-pw">New password</label>
-              <input id="new-pw" type="password" autoComplete="new-password" minLength={8} value={newPw} onChange={(e) => setNewPw(e.target.value)} className={input} required />
+              <PasswordInput id="new-pw" autoComplete="new-password" minLength={8} value={newPw} onChange={(e) => setNewPw(e.target.value)} className={input} required />
             </div>
             <div>
               <label className={label} htmlFor="confirm-pw">Repeat new password</label>
-              <input id="confirm-pw" type="password" autoComplete="new-password" minLength={8} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className={input} required />
+              <PasswordInput id="confirm-pw" autoComplete="new-password" minLength={8} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className={input} required />
             </div>
             <label className="flex items-center gap-2 text-xs text-[#374151] cursor-pointer">
               <input type="checkbox" checked={signOutOthers} onChange={(e) => setSignOutOthers(e.target.checked)} />
@@ -255,7 +258,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
         <div className="space-y-5 min-w-0">
           <form onSubmit={createLogin} className={card}>
             <div className="flex items-center gap-2 mb-1">
-              <UserPlus className="w-4 h-4 text-[#E85D3F]" />
+              <UserPlus className="w-4 h-4 text-[#4361EE]" />
               <h2 className="text-sm font-semibold text-[#111827]">Create a client login</h2>
             </div>
             <p className="text-xs text-[#6B7280] mb-4">
@@ -381,7 +384,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
                       <tr key={`${l.organizationId}:${l.userId}`} className="border-b border-[#F3F4F6] align-top">
                         <td className="py-2.5 pr-3">
                           <div className="font-medium text-[#111827]">{l.name}</div>
-                          <div className="text-[#6B7280]">{l.email}</div>
+                          <EmailText className="block text-[#6B7280]" email={l.email} />
                         </td>
                         <td className="py-2.5 pr-3">{l.organizationName}</td>
                         <td className="py-2.5 pr-3">
@@ -393,7 +396,7 @@ export function AccessSettingsClient({ user, organization, initial }: Props) {
                           </div>
                         </td>
                         <td className="py-2.5 pr-3 text-[#6B7280]">
-                          {l.lastSignInAt ? new Date(l.lastSignInAt).toLocaleDateString() : 'Never'}
+                          {l.lastSignInAt ? stableDate(l.lastSignInAt) : 'Never'}
                         </td>
                         <td className="py-2.5 text-right">
                           {resetFor === l.userId ? (

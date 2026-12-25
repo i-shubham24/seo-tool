@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { EmailText } from '@/components/ui/EmailText';
 import {
   Activity,
   BarChart3,
@@ -28,6 +29,7 @@ import {
   Sparkles,
   Sun,
   X,
+  Swords,
 } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import type { AppRole } from '@seo/db/schema';
@@ -45,6 +47,7 @@ export interface NavItem {
     | 'keywords'
     | 'tasks'
     | 'links'
+    | 'competitors'
     | 'ai'
     | 'content';
   /** Section heading this item sits under in the sidebar. */
@@ -81,6 +84,7 @@ const iconMap = {
   keywords: Search,
   tasks: ListChecks,
   links: Link2,
+  competitors: Swords,
   ai: Sparkles,
   content: PenLine,
 };
@@ -89,7 +93,7 @@ export function AppShell({
   mode,
   brandName,
   logoUrl,
-  primaryColor = '#E85D3F',
+  primaryColor = '#4361EE',
   user,
   organizations = [],
   activeOrgId,
@@ -136,6 +140,7 @@ export function AppShell({
           { label: 'Overview', href: projectHref(''), icon: 'seo', group: 'Project', needsProject: true },
           { label: 'Site Health', href: projectHref('/health'), icon: 'health', group: 'Project', needsProject: true },
           { label: 'Keywords', href: projectHref('/competitors'), icon: 'keywords', group: 'Project', needsProject: true },
+          { label: 'Competitors', href: projectHref('/competitor-analysis'), icon: 'competitors', group: 'Project', needsProject: true },
           { label: 'Action Plan', href: projectHref('/action-plan'), icon: 'tasks', group: 'Project', needsProject: true },
           { label: 'Backlinks', href: projectHref('/backlinks'), icon: 'links', group: 'Project', needsProject: true },
           { label: 'AI Visibility', href: projectHref('/geo'), icon: 'ai', group: 'Project', needsProject: true },
@@ -224,7 +229,7 @@ export function AppShell({
 
       {/* Left Navigation Sidebar (drawer on mobile, fixed rail on desktop) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[248px] border-r border-[#E6E8EC] bg-[#F6F7F9] flex flex-col justify-between px-3.5 py-5 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:w-[236px] lg:shrink-0 overflow-y-auto no-scrollbar ${
+        className={`fixed inset-y-0 left-0 z-50 w-[248px] border-r border-[#E6E8EC] bg-white flex flex-col justify-between px-3.5 py-5 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:w-[236px] lg:shrink-0 overflow-y-auto no-scrollbar ${
           mobileNavOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'
         }`}
       >
@@ -242,7 +247,7 @@ export function AppShell({
               ) : (
                 <div
                   className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-semibold shrink-0"
-                  style={{ backgroundColor: mode === 'portal' ? primaryColor : '#111827' }}
+                  style={{ backgroundColor: primaryColor }}
                 >
                   <Compass className="w-4 h-4" />
                 </div>
@@ -267,7 +272,7 @@ export function AppShell({
           </div>
 
           {/* Primary Navigation */}
-          <nav className="space-y-0.5">
+          <nav className="space-y-1.5">
             {navItems.map((item, idx) => {
               const Icon = iconMap[item.icon];
               const active = isActive(item);
@@ -277,7 +282,7 @@ export function AppShell({
                 <div key={item.label}>
                   {showGroup && (
                     <div
-                      className={`px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF] ${
+                      className={`px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF] ${
                         idx === 0 ? '' : 'pt-4'
                       }`}
                     >
@@ -288,14 +293,9 @@ export function AppShell({
                     href={item.href}
                     onClick={() => setMobileNavOpen(false)}
                     aria-current={active ? 'page' : undefined}
+                    data-disabled={disabled ? 'true' : undefined}
                     title={disabled ? 'Open a project first' : undefined}
-                    className={`flex items-center gap-2.5 px-3 py-[7px] rounded-xl text-[13px] font-medium transition-colors ${
-                      active
-                        ? 'bg-white text-[#111827] border border-[#E6E8EC] shadow-[0_1px_2px_rgba(0,0,0,0.03)]'
-                        : disabled
-                          ? 'text-[#9CA3AF] border border-transparent hover:bg-white/60'
-                          : 'text-[#6B7280] border border-transparent hover:text-[#111827] hover:bg-white/60'
-                    }`}
+                    className="nav-pill"
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -366,7 +366,7 @@ export function AppShell({
           <div className="px-3 py-1.5 flex items-center gap-2 text-[11px] text-[#6B7280]">
             {mode === 'agency' ? (
               <>
-                <KeyRound className="w-3.5 h-3.5 text-[#E85D3F] shrink-0" />
+                <KeyRound className="w-3.5 h-3.5 text-[#4361EE] shrink-0" />
                 <span className="truncate">
                   {user.role === 'agency_super_admin'
                     ? 'Agency Super Admin'
@@ -404,8 +404,8 @@ export function AppShell({
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Utility Header */}
-        <header className="h-16 px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 border-b border-[#E6E8EC]/80 bg-[#F6F7F9]">
-          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 max-w-md">
+        <header className="sticky top-0 z-30 h-16 px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 border-b border-[#E6E8EC]/80 bg-white/90 backdrop-blur-md">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 max-w-2xl">
             <button
               type="button"
               aria-label="Open navigation"
@@ -422,7 +422,7 @@ export function AppShell({
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder="Search projects, domains, keywords..."
-                  className="w-full pl-9 pr-4 py-1.5 text-sm bg-white border border-[#E6E8EC] rounded-full placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#D1D5DB]"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-[#E6E8EC] rounded-xl placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#4361EE] focus:ring-4 focus:ring-[#4361EE]/10 transition-shadow"
                 />
               </div>
             )}
@@ -464,7 +464,7 @@ export function AppShell({
               aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
               title={isDark ? 'Light mode' : 'Dark mode'}
               onClick={toggleTheme}
-              className="w-9 h-9 rounded-full bg-white border border-[#E6E8EC] flex items-center justify-center text-[#6B7280] hover:text-[#111827] cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-[#374151] hover:text-[#4361EE] hover:bg-[#EEF1FE] cursor-pointer"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -473,7 +473,7 @@ export function AppShell({
               type="button"
               aria-label="Notifications"
               onClick={() => setShowAlerts((v) => !v)}
-              className="w-9 h-9 rounded-full bg-white border border-[#E6E8EC] flex items-center justify-center text-[#6B7280] hover:text-[#111827] cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-[#374151] hover:text-[#4361EE] hover:bg-[#EEF1FE] cursor-pointer"
             >
               <Bell className="w-4 h-4" />
             </button>
@@ -510,15 +510,13 @@ export function AppShell({
                 <div className="text-xs font-medium text-[#111827] leading-tight">
                   {user.name}
                 </div>
-                <div className="text-[11px] text-[#6B7280] leading-tight">
-                  {user.email}
-                </div>
+                <EmailText className="block text-[11px] text-[#6B7280] leading-tight" email={user.email} />
               </div>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 min-w-0 p-4 lg:p-6 overflow-x-hidden">{children}</main>
+        <main className="stagger flex-1 min-w-0 p-4 lg:p-6 overflow-x-hidden">{children}</main>
       </div>
     </div>
   );
@@ -607,7 +605,7 @@ function OrgSwitcher({
                     <span className="block truncate">{org.name}</span>
                     <span className="block truncate text-[11px] text-[#9CA3AF]">{org.slug}</span>
                   </span>
-                  {selected && <Check className="w-4 h-4 text-[#E85D3F] shrink-0" />}
+                  {selected && <Check className="w-4 h-4 text-[#4361EE] shrink-0" />}
                 </button>
               );
             })}

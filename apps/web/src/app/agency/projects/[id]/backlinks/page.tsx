@@ -12,6 +12,7 @@ import { domainHash } from '@seo/providers';
 import { AuthError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 import { BacklinkEngineClient } from '@/components/backlinks/BacklinkEngineClient';
+import { loadBacklinkIntel } from '@/lib/backlink-intel';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,8 +99,14 @@ export default async function AgencyBacklinksPage({
           .where(inArray(globalDomainCache.domainHash, hashes))
       : [];
 
+  const intelView = await loadBacklinkIntel({
+    clientDomain: state.project.normalizedDomain,
+    competitors: state.competitors.map((c) => c.normalizedDomain),
+  });
+
   return (
     <BacklinkEngineClient
+      intelView={intelView}
       user={{ name: ctx.user.name, email: ctx.user.email, role: ctx.role }}
       organization={ctx.organization}
       project={state.project}

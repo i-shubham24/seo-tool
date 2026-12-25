@@ -21,7 +21,7 @@ const SEVERITY_STYLE: Record<
   critical: { icon: AlertOctagon, iconClass: 'text-[#DC2626]', chip: 'bg-[#FEF2F2] text-[#991B1B]', label: 'Needs action' },
   warning: { icon: AlertTriangle, iconClass: 'text-[#D97706]', chip: 'bg-[#FFFBEB] text-[#92400E]', label: 'Watch' },
   positive: { icon: TrendingUp, iconClass: 'text-[#059669]', chip: 'bg-[#ECFDF5] text-[#065F46]', label: 'Win' },
-  info: { icon: Info, iconClass: 'text-[#4F7CAC]', chip: 'bg-[#EFF6FF] text-[#1E40AF]', label: 'Update' },
+  info: { icon: Info, iconClass: 'text-[#4361EE]', chip: 'bg-[#EFF6FF] text-[#1E40AF]', label: 'Update' },
 };
 
 /** Portal has fewer sections; anything else lands on the overview. */
@@ -93,7 +93,7 @@ export function InsightsFeed({
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div>
           <h2 className="text-sm font-semibold text-[#111827] flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-[#E85D3F]" />
+            <Sparkles className="w-4 h-4 text-[#4361EE]" />
             {title}
           </h2>
           <p className="text-xs text-[#6B7280] mt-0.5">
@@ -149,7 +149,7 @@ export function InsightsFeed({
                   {href && (
                     <Link
                       href={href}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#111827] hover:text-[#E85D3F]"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#111827] hover:text-[#4361EE]"
                     >
                       Open <ArrowRight className="w-3 h-3" />
                     </Link>

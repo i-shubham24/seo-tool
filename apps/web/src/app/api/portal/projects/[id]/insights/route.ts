@@ -1,24 +1,20 @@
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { projects } from '@seo/db/schema';
-import { loadProjectInsights } from '@/lib/insights/load';
+import { requirePublication } from '@/lib/client-publication';
 import { AuthError, getTenantDb, handleApiError } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 
 /**
- * GET — client portal feed. Always built from the client's perspective (agency-only
- * items are removed even when agency staff preview the portal). $0: stored data only.
+ * GET — Insights feed for the client portal, from the latest publication (spec 14: frozen copy).
+ * $0: stored data only; nothing new reaches the client until the agency publishes again.
  */
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const projectId = uuidParamSchema.parse((await context.params).id);
-    const { run } = await getTenantDb(req);
-    const insights = await run(async (tx) => {
-      const [p] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId));
-      if (!p) throw new AuthError(404, 'Project not found');
-      return loadProjectInsights(tx, projectId, { isAgency: false });
-    });
-    return NextResponse.json({ insights });
+    const { ctx } = await getTenantDb(req);
+    const pub = await requirePublication(ctx, projectId);
+    const data = pub.snapshot.insights;
+    if (data === undefined || data === null) throw new AuthError(404, 'Not published yet');
+    return NextResponse.json({ insights: data });
   } catch (err) {
     return handleApiError(err);
   }

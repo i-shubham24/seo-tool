@@ -38,6 +38,8 @@ import {
 import { SiteHealthAiPanels } from '@/components/projects/SiteHealthAiPanels';
 import { FreeSeoToolkitPanel } from '@/components/projects/FreeSeoToolkitPanel';
 import { MoreFreeToolsPanel } from '@/components/projects/MoreFreeToolsPanel';
+import { PageInspectorPanel } from '@/components/projects/PageInspectorPanel';
+import { PublishToClientButton } from '@/components/projects/PublishToClientButton';
 import { IndexationAndDriftPanel } from '@/components/projects/IndexationAndDriftPanel';
 import { AutomationAndSitemapPanel } from '@/components/projects/AutomationAndSitemapPanel';
 import type {
@@ -59,6 +61,8 @@ interface SiteHealthClientProps {
   initialIssues: SiteHealthIssuesResponse;
   initialCwvSnapshots?: BulkCwvSnapshotItem[];
   initialLogAnalyses?: BotLogAnalysisItem[];
+  /** Portal only: the publication includes a Page check batch (spec 14). */
+  hasPublishedPageCheck?: boolean;
 }
 
 function formatMs(val: number | null): string {
@@ -94,8 +98,8 @@ const TONE_CLASSES = {
   neutral: 'bg-[#F3F4F6] text-[#6B7280]',
 };
 
-type HealthView = 'audit' | 'performance' | 'indexing' | 'tools';
-const HEALTH_VIEWS: HealthView[] = ['audit', 'performance', 'indexing', 'tools'];
+type HealthView = 'audit' | 'inspector' | 'performance' | 'indexing' | 'tools';
+const HEALTH_VIEWS: HealthView[] = ['audit', 'inspector', 'performance', 'indexing', 'tools'];
 
 export function SiteHealthClient({
   mode,
@@ -105,21 +109,28 @@ export function SiteHealthClient({
   initialIssues,
   initialCwvSnapshots = [],
   initialLogAnalyses = [],
+  hasPublishedPageCheck = false,
 }: SiteHealthClientProps) {
   const accent =
-    mode === 'portal' ? organization.primaryColor || '#E85D3F' : '#E85D3F';
+    mode === 'portal' ? organization.primaryColor || '#4361EE' : '#4361EE';
+  // Agency screens read live results; the client portal reads the published copy (spec 14).
+  const apiBase = `/api/${mode === 'agency' ? 'agency' : 'portal'}/projects/${initialSummary.project.id}`;
 
   const [view, setView] = useState<HealthView>('audit');
   useEffect(() => {
     try {
       const v = new URLSearchParams(window.location.search).get('view') as HealthView | null;
-      if (v && HEALTH_VIEWS.includes(v) && (mode === 'agency' || v === 'audit' || v === 'performance')) {
+      if (
+        v &&
+        HEALTH_VIEWS.includes(v) &&
+        (mode === 'agency' || v === 'audit' || v === 'performance' || (v === 'inspector' && hasPublishedPageCheck))
+      ) {
         setView(v);
       }
     } catch {
       // ignore
     }
-  }, [mode]);
+  }, [mode, hasPublishedPageCheck]);
   const [summary, setSummary] = useState<SiteHealthSummaryResponse>(initialSummary);
   const [issuesData, setIssuesData] = useState<SiteHealthIssuesResponse>(initialIssues);
   const [loadingIssues, setLoadingIssues] = useState(false);
@@ -151,7 +162,7 @@ export function SiteHealthClient({
     const timer = setInterval(async () => {
       try {
         const res = await fetch(
-          `/api/portal/projects/${summary.project.id}/health`
+          `${apiBase}/health`
         );
         if (res.ok) {
           const nextSummary: SiteHealthSummaryResponse = await res.json();
@@ -191,7 +202,7 @@ export function SiteHealthClient({
         params.set('pageSize', String(pageSize));
 
         const res = await fetch(
-          `/api/portal/projects/${summary.project.id}/health/issues?${params.toString()}`,
+          `${apiBase}/health/issues?${params.toString()}`,
           { signal: controller.signal }
         );
         if (res.ok && active) {
@@ -244,7 +255,7 @@ export function SiteHealthClient({
         setShowAuditModal(false);
         setActionMsg('Site audit queued on crawl-worker.');
         const refreshRes = await fetch(
-          `/api/portal/projects/${summary.project.id}/health`
+          `${apiBase}/health`
         );
         if (refreshRes.ok) {
           setSummary(await refreshRes.json());
@@ -277,12 +288,14 @@ export function SiteHealthClient({
     mode === 'agency'
       ? [
           { key: 'audit', label: 'Audit' },
+          { key: 'inspector', label: 'Page check' },
           { key: 'performance', label: 'Performance' },
           { key: 'indexing', label: 'Indexing & monitoring' },
           { key: 'tools', label: 'Tools' },
         ]
       : [
           { key: 'audit', label: 'Audit' },
+          ...(hasPublishedPageCheck ? [{ key: 'inspector' as const, label: 'Page check' }] : []),
           { key: 'performance', label: 'Performance' },
         ];
 
@@ -327,6 +340,8 @@ export function SiteHealthClient({
         description="Technical audit results, Core Web Vitals, crawler activity and indexation."
         actions={
           mode === 'agency' ? (
+            <div className="flex items-center gap-2">
+            <PublishToClientButton projectId={summary.project.id} />
             <button
               type="button"
               disabled={isRunning}
@@ -337,6 +352,7 @@ export function SiteHealthClient({
               <Play className="w-3.5 h-3.5" />
               <span>{isRunning ? 'Audit running…' : 'Run audit'}</span>
             </button>
+            </div>
           ) : undefined
         }
       />
@@ -377,7 +393,7 @@ export function SiteHealthClient({
         <div
           role="tablist"
           aria-label="Site health views"
-          className="inline-flex bg-white border border-[#E6E8EC] rounded-xl p-1 text-xs font-medium whitespace-nowrap"
+          className="seg-wrap inline-flex bg-white border border-[#E6E8EC] rounded-xl p-1 text-xs font-medium whitespace-nowrap"
         >
           {healthViews.map((v) => (
             <button
@@ -399,7 +415,7 @@ export function SiteHealthClient({
       {view === 'audit' && (
         <>
       {/* KPI & Regression Diff Strip */}
-      <div className="bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="stat-strip bg-white border border-[#E6E8EC] rounded-2xl px-5 py-4 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         <div>
           <div className="text-[11px] text-[#6B7280] font-medium">
             Health Score
@@ -502,7 +518,7 @@ export function SiteHealthClient({
                   Health Score
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#4F7CAC]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#A5B4FC]" />
                   GEO Score
                 </span>
               </div>
@@ -538,7 +554,7 @@ export function SiteHealthClient({
                       type="monotone"
                       dataKey="geoScore"
                       name="GEO Score"
-                      stroke="#4F7CAC"
+                      stroke="#A5B4FC"
                       strokeWidth={2}
                       dot={{ r: 3.5 }}
                       connectNulls
@@ -551,6 +567,7 @@ export function SiteHealthClient({
 
           <AuditFixList
             projectId={summary.project.id}
+            mode={mode}
             canExport={user.role !== 'client_viewer'}
             refreshKey={summary.latestRunStatus?.status === 'completed' ? String(latest?.healthScore ?? '') + String(summary.latestRunStatus?.status) : summary.latestRunStatus?.status}
           />
@@ -650,7 +667,7 @@ export function SiteHealthClient({
                       key={issue.id}
                       className={`rounded-xl border transition-colors ${
                         isOpen
-                          ? 'border-[#E85D3F]/50 bg-[#FFFDFC]'
+                          ? 'border-[#4361EE]/50 bg-[#FFFDFC]'
                           : 'border-[#E6E8EC] bg-white'
                       }`}
                     >
@@ -675,7 +692,7 @@ export function SiteHealthClient({
                           ) : issue.severity === 'warning' ? (
                             <AlertTriangle className="w-4 h-4 text-[#C2410C] shrink-0" />
                           ) : (
-                            <Info className="w-4 h-4 text-[#4F7CAC] shrink-0" />
+                            <Info className="w-4 h-4 text-[#4361EE] shrink-0" />
                           )}
                           <div className="min-w-0">
                             <div className="text-xs font-semibold text-[#111827] truncate">
@@ -797,7 +814,7 @@ export function SiteHealthClient({
           <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Gauge className="w-4 h-4 text-[#4F7CAC]" />
+                <Gauge className="w-4 h-4 text-[#4361EE]" />
                 <h2 className="text-sm font-semibold text-[#111827]">
                   Mobile Core Web Vitals
                 </h2>
@@ -820,13 +837,13 @@ export function SiteHealthClient({
             ) : (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums">
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">Performance</div>
                     <div className="text-base font-semibold mt-0.5">
                       {primaryCwv.performanceScore} / 100
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">LCP</div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       <span className="text-base font-semibold">
@@ -843,7 +860,7 @@ export function SiteHealthClient({
                       </span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">INP</div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       <span className="text-base font-semibold">
@@ -860,7 +877,7 @@ export function SiteHealthClient({
                       </span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">CLS</div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       <span className="text-base font-semibold">
@@ -877,13 +894,13 @@ export function SiteHealthClient({
                       </span>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">FCP</div>
                     <div className="text-sm font-semibold mt-0.5">
                       {formatMs(primaryCwv.fcpMs)}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-[#F9FAFB]">
+                  <div className="mini-tile p-2.5 rounded-xl bg-[#F9FAFB]">
                     <div className="text-[11px] text-[#6B7280]">TTFB</div>
                     <div className="text-sm font-semibold mt-0.5">
                       {formatMs(primaryCwv.ttfbMs)}
@@ -937,6 +954,10 @@ export function SiteHealthClient({
           initialCwvSnapshots={initialCwvSnapshots}
           initialLogAnalyses={initialLogAnalyses}
         />
+      )}
+
+      {view === 'inspector' && (mode === 'agency' || hasPublishedPageCheck) && (
+        <PageInspectorPanel projectId={summary.project.id} mode={mode} />
       )}
 
       {mode === 'agency' && view === 'indexing' && (
@@ -994,7 +1015,7 @@ export function SiteHealthClient({
                     }}
                     className={`px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
                       auditLevel === 'surface'
-                        ? 'border-[#E85D3F] bg-[#FFF4ED] text-[#C2410C]'
+                        ? 'border-[#4361EE] bg-[#FFF4ED] text-[#C2410C]'
                         : 'border-[#E6E8EC] text-[#374151]'
                     }`}
                   >
@@ -1008,7 +1029,7 @@ export function SiteHealthClient({
                     }}
                     className={`px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
                       auditLevel === 'full'
-                        ? 'border-[#E85D3F] bg-[#FFF4ED] text-[#C2410C]'
+                        ? 'border-[#4361EE] bg-[#FFF4ED] text-[#C2410C]'
                         : 'border-[#E6E8EC] text-[#374151]'
                     }`}
                   >
@@ -1053,7 +1074,7 @@ export function SiteHealthClient({
                 <button
                   type="submit"
                   disabled={triggering}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#E85D3F] text-white cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#4361EE] text-white cursor-pointer disabled:opacity-60"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>{triggering ? 'Queueing...' : 'Start Audit'}</span>

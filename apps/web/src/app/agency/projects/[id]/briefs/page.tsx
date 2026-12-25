@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { toSerpUrlList } from '@/lib/serp-urls';
 import { desc, eq } from 'drizzle-orm';
 import { withTenantContext } from '@seo/db';
 import {
@@ -68,9 +69,7 @@ export default async function AgencyBriefsPage({
             targetKeyword: r.targetKeyword,
             country: r.country,
             language: r.language,
-            serpUrlsJson: (Array.isArray(r.serpUrlsJson)
-              ? r.serpUrlsJson
-              : []) as string[],
+            serpUrlsJson: toSerpUrlList(r.serpUrlsJson),
             coreEeatScore: r.coreEeatScore,
             briefMarkdown: r.briefMarkdown,
             structuredBriefJson: (r.structuredBriefJson ??

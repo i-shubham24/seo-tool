@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getAdminDb, type Database } from '@seo/db';
-import { gscDimensionDaily, lighthousePageScans, projects } from '@seo/db/schema';
+import { auditIssues, auditRuns, gscDimensionDaily, lighthousePageScans, projects } from '@seo/db/schema';
 import { validateHttpTargetUrl } from '@seo/providers';
 
 /**
@@ -95,7 +95,44 @@ export async function createChromeLighthouseRunner(): Promise<LighthouseRunner> 
   };
 }
 
-/** Pages to scan: homepage first, then the site's pages with the most GSC impressions (28 days). */
+const SKIP_EXTENSIONS =
+  /\.(pdf|jpe?g|png|gif|webp|avif|svg|ico|bmp|tiff?|xml|rss|atom|txt|json|csv|js|mjs|css|map|zip|gz|rar|7z|mp3|mp4|m4a|mov|avi|webm|wav|woff2?|ttf|eot|otf|docx?|xlsx?|pptx?|exe|dmg)$/i;
+const SKIP_PATHS = [
+  /^\/(cart|basket|checkout|account|my-account|login|log-in|signin|sign-in|signup|sign-up|register|logout|wp-admin|wp-login\.php|wp-json|wp-content|wp-includes|cgi-bin|feed|search)(\/|$)/i,
+  /\/(tag|tags|author|feed)\//i,
+  /\/page\/\d+\/?$/i,
+];
+
+/**
+ * Crawl pages worth scanning from a raw audit URL list: same host (www ignored), no query
+ * strings/fragments/files/utility paths, shallowest paths first.
+ */
+export function rankCrawlUrls(rawUrls: string[], host: string): string[] {
+  const picked: Array<{ url: string; depth: number; len: number }> = [];
+  for (const raw of rawUrls) {
+    // Absolute http(s) page URLs only — audit issues can also carry site-level or junk values.
+    if (!/^https?:\/\/[^\s#]+$/i.test(raw ?? '')) continue;
+    let u: URL;
+    try {
+      u = new URL(raw);
+    } catch {
+      continue;
+    }
+    if (u.hostname.replace(/^www\./, '') !== host) continue;
+    if (u.search) continue;
+    if (SKIP_EXTENSIONS.test(u.pathname)) continue;
+    if (SKIP_PATHS.some((re) => re.test(u.pathname))) continue;
+    const depth = u.pathname.split('/').filter(Boolean).length;
+    picked.push({ url: u.toString(), depth, len: u.pathname.length });
+  }
+  picked.sort((a, b) => a.depth - b.depth || a.len - b.len || a.url.localeCompare(b.url));
+  return picked.map((p) => p.url);
+}
+
+/**
+ * Pages to scan: homepage first, then the site's pages with the most GSC impressions (28 days),
+ * topped up from the latest completed site-audit crawl when GSC has too few (or no) pages.
+ */
 export async function pickLighthouseUrls(db: Database, projectId: string, domain: string, maxPages: number): Promise<string[]> {
   const since = new Date(Date.now() - 28 * 86_400_000).toISOString().slice(0, 10);
   const rows = await db
@@ -137,6 +174,28 @@ export async function pickLighthouseUrls(db: Database, projectId: string, domain
       // skip malformed
     }
     if (urls.length >= maxPages) break;
+  }
+
+  if (urls.length < maxPages) {
+    const [run] = await db
+      .select({ id: auditRuns.id })
+      .from(auditRuns)
+      .where(and(eq(auditRuns.projectId, projectId), eq(auditRuns.status, 'completed')))
+      .orderBy(desc(auditRuns.completedAt))
+      .limit(1);
+    if (run) {
+      const crawled = await db
+        .select({ url: auditIssues.url })
+        .from(auditIssues)
+        .where(eq(auditIssues.auditRunId, run.id))
+        .groupBy(auditIssues.url)
+        .orderBy(sql`length(${auditIssues.url})`)
+        .limit(500);
+      for (const s of rankCrawlUrls(crawled.map((r) => r.url), host)) {
+        if (urls.length >= maxPages) break;
+        if (!urls.some((x) => sameUrl(x, s))) urls.push(s);
+      }
+    }
   }
   return urls.slice(0, maxPages);
 }

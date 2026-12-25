@@ -41,6 +41,9 @@ importers:
       d3-geo:
         specifier: 3.1.1
         version: 3.1.1
+      docx:
+        specifier: 9.5.0
+        version: 9.5.0
       drizzle-orm:
         specifier: ^0.38.3
         version: 0.38.4(@types/pg@8.23.1)(@types/react@19.3.4)(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
@@ -132,6 +135,9 @@ importers:
       drizzle-orm:
         specifier: ^0.38.3
         version: 0.38.4(@types/pg@8.23.1)(@types/react@19.3.4)(kysely@0.29.10)(pg@8.23.1)(react@19.3.1)
+      impeccable:
+        specifier: 4.13.20
+        version: 4.13.20
       ioredis:
         specifier: ^5.4.2
         version: 5.11.1
@@ -1122,6 +1128,36 @@ packages:
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [win32]
+
+  '@impeccable/cli-darwin-arm64@0.1.55':
+    resolution: {integrity: sha512-OasOOVTezBtKlZ3Y9JtmRCRx45D7rDGSPLZjmUJgG14//ugELaycmaoj+qlBS8q0LsgQMPJnGPx3VwVDEjcb5Q==}
+    cpu: [arm64]
+    os: [darwin]
+    hasBin: true
+
+  '@impeccable/cli-darwin-x64@0.1.55':
+    resolution: {integrity: sha512-ox55nqn9RuJKDS5T884BmDEBr9mKVZRWkQmX3vjc+r397SoEd3KMhgz0ncvssUsl3nIItqUcH6G0pt+Kn9xBZg==}
+    cpu: [x64]
+    os: [darwin]
+    hasBin: true
+
+  '@impeccable/cli-linux-arm64@0.1.55':
+    resolution: {integrity: sha512-Kog1Cvc38N+f6Bu/hTmoGxb7jyqSq6rQ8npD+tRzoQUbqy66gBbiZIwyIrArpB2dSpxl0byB49lDUNB1ZWcR1w==}
+    cpu: [arm64]
+    os: [linux]
+    hasBin: true
+
+  '@impeccable/cli-linux-x64@0.1.55':
+    resolution: {integrity: sha512-svkX/cyoTnfi38I449E1szGJLBbLikZ3H1OG2uQb8WkEvog5636bR0LnVLKHEF5uwuRfnHGBpSSNGTDvqQcHIA==}
+    cpu: [x64]
+    os: [linux]
+    hasBin: true
+
+  '@impeccable/cli-windows-x64@0.1.55':
+    resolution: {integrity: sha512-ISTVLT1uhnHtGdXsxWMDymuxUKUHKytbLwbjopYAB2mcRlXocf+sdjRWfelNvn5+Iy67JmDuVX63CMZXPh1xjg==}
+    cpu: [x64]
+    os: [win32]
+    hasBin: true
 
   '@ioredis/commands@1.10.0':
     resolution: {integrity: sha512-UmeW7z4LfctwoQ5wkhVzgq8tXkreED2xZGpX+Bg+zA+WJFZCT6c062AfCK/Dfk81xZnnwdhJCUMkitihRaoC2Q==}
@@ -2282,6 +2318,11 @@ packages:
 
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
+
+  impeccable@4.13.20:
+    resolution: {integrity: sha512-HJ/IN6eqQUlLemDCgxU4wMXxqrF5v5QEd1MEA1gh5NdZapQLoQM0m76gyKcIOs4sM/kUbmi3CmEH72r06m0upA==}
+    engines: {node: '>=18.19.0'}
+    hasBin: true
 
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
@@ -3784,6 +3825,21 @@ snapshots:
   '@img/sharp-win32-x64@0.35.6':
     optional: true
 
+  '@impeccable/cli-darwin-arm64@0.1.55':
+    optional: true
+
+  '@impeccable/cli-darwin-x64@0.1.55':
+    optional: true
+
+  '@impeccable/cli-linux-arm64@0.1.55':
+    optional: true
+
+  '@impeccable/cli-linux-x64@0.1.55':
+    optional: true
+
+  '@impeccable/cli-windows-x64@0.1.55':
+    optional: true
+
   '@ioredis/commands@1.10.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -4847,6 +4903,14 @@ snapshots:
   image-ssim@0.2.0: {}
 
   immediate@3.0.6: {}
+
+  impeccable@4.13.20:
+    optionalDependencies:
+      '@impeccable/cli-darwin-arm64': 0.1.55
+      '@impeccable/cli-darwin-x64': 0.1.55
+      '@impeccable/cli-linux-arm64': 0.1.55
+      '@impeccable/cli-linux-x64': 0.1.55
+      '@impeccable/cli-windows-x64': 0.1.55
 
   inherits@2.0.4: {}
 

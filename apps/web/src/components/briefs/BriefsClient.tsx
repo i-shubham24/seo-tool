@@ -173,7 +173,7 @@ export function BriefsClient({
       mode="agency"
       brandName={organization.name}
       logoUrl={organization.whiteLabelLogoUrl}
-      primaryColor="#E85D3F"
+      primaryColor="#4361EE"
       user={user}
       activeOrgId={organization.id}
       searchQuery={searchQuery}
@@ -203,7 +203,7 @@ export function BriefsClient({
               value={targetKeyword}
               onChange={(e) => setTargetKeyword(e.target.value)}
               placeholder="e.g., enterprise technical seo audit"
-              className="w-full px-3 py-2 text-sm border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#E85D3F]"
+              className="w-full px-3 py-2 text-sm border border-[#E6E8EC] rounded-xl focus:outline-none focus:border-[#4361EE]"
             />
           </div>
 
@@ -298,7 +298,7 @@ export function BriefsClient({
                       onClick={() => setSelectedId(brief.id)}
                       className={`w-full text-left px-3.5 py-3 rounded-xl border transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#E85D3F] bg-[#FFF4ED]'
+                          ? 'border-[#4361EE] bg-[#FFF4ED]'
                           : 'border-[#E6E8EC] bg-white hover:bg-[#FAFAFB]'
                       }`}
                     >
@@ -488,14 +488,14 @@ export function BriefsClient({
               {/* Analyzed Competitors + Full Markdown */}
               <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5">
                 <div className="flex items-center gap-2 mb-2">
-                  <FileText className="w-4 h-4 text-[#4F7CAC]" />
+                  <FileText className="w-4 h-4 text-[#4361EE]" />
                   <h3 className="text-xs font-semibold text-[#111827]">
                     SERP results analyzed ({selectedBrief.serpUrlsJson.length})
                   </h3>
                 </div>
-                <ul className="space-y-1 text-xs text-[#4F7CAC] mb-4">
-                  {selectedBrief.serpUrlsJson.map((url) => (
-                    <li key={url} className="truncate">
+                <ul className="space-y-1 text-xs text-[#4361EE] mb-4">
+                  {selectedBrief.serpUrlsJson.map((url, i) => (
+                    <li key={`${i}-${url}`} className="truncate">
                       {url}
                     </li>
                   ))}
