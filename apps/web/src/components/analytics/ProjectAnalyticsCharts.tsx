@@ -72,8 +72,11 @@ export function ProjectAnalyticsCharts({
 }) {
   const [showPosition, setShowPosition] = useState(true);
   const [extra, setExtra] = useState<AnalyticsPayload | null>(null);
+  const [loadingExtra, setLoadingExtra] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+    setLoadingExtra(true);
     const endpoint =
       mode === 'agency'
         ? `/api/agency/projects/${projectId}/analytics-visuals`
@@ -81,9 +84,15 @@ export function ProjectAnalyticsCharts({
     fetch(endpoint)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: AnalyticsPayload | null) => {
-        if (d) setExtra(d);
+        if (!cancelled && d) setExtra(d);
       })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => {
+        if (!cancelled) setLoadingExtra(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [projectId, mode]);
 
   const trendData = dailyTrend.map((d) => ({
@@ -279,6 +288,10 @@ export function ProjectAnalyticsCharts({
                   <Tooltip />
                 </PieChart>
               </ResponsiveContainer>
+            </div>
+          ) : loadingExtra ? (
+            <div className="h-36 flex items-center justify-center text-xs text-[#6B7280] bg-[#FAFAFB] rounded-xl border border-dashed border-[#E6E8EC]">
+              Loading analytics...
             </div>
           ) : (
             <div className="h-36 flex items-center justify-center text-xs text-[#6B7280] bg-[#FAFAFB] rounded-xl border border-dashed border-[#E6E8EC]">

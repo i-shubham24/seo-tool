@@ -90,13 +90,23 @@ export function IndexationAndDriftPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: inspectUrl.trim() }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json()) as {
+        snapshot?: InspectionRow;
+        error?: string;
+      };
       if (!res.ok) {
         setErrorMsg(json.error ?? 'URL inspection failed.');
         return;
       }
+      if (json.snapshot) {
+        const created = json.snapshot;
+        setSnapshots((prev) => [
+          created,
+          ...prev.filter((s) => s.id !== created.id),
+        ]);
+      }
       setStatusMsg('URL inspection snapshot saved.');
-      await loadAll();
+      void loadAll();
     } finally {
       setInspecting(false);
     }

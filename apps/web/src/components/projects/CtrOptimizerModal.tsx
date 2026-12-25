@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Loader2, Monitor, Plus, Smartphone, X } from 'lucide-react';
 import { fitSerpText, type SerpDevice, type SerpFit } from '@/lib/serp-pixel-width';
 
@@ -197,8 +198,8 @@ export function CtrOptimizerModal({
     </div>
   );
 
-  return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+  const modalContent = (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-[120]">
       <div className="bg-white border border-[#E6E8EC] rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-[#E6E8EC] pb-3">
           <div>
@@ -357,4 +358,8 @@ export function CtrOptimizerModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

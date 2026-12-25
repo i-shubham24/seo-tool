@@ -120,6 +120,7 @@ export function ProjectOverviewClient({
 
   useEffect(() => {
     if (activeTab !== 'integrations' || mode !== 'agency' || !googleSharedId) {
+      setLoadingProps(false);
       return;
     }
     let cancelled = false;
@@ -147,6 +148,7 @@ export function ProjectOverviewClient({
       });
     return () => {
       cancelled = true;
+      setLoadingProps(false);
     };
   }, [activeTab, mode, googleSharedId]);
 
