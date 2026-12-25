@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  Download,
   ExternalLink,
   Globe,
   Link2,
@@ -253,6 +254,16 @@ export function BacklinkEngineClient({
         domain={project.domain}
         title="Backlinks"
         description="Your link profile, new and lost links, competitor comparison and outreach targets."
+        actions={
+          <a
+            href={`/api/agency/projects/${project.id}/backlink-intel/export-docx`}
+            download
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#4361EE] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#3651D4] transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export Playbook (.docx)
+          </a>
+        }
       />
 
       <BacklinkIntelPanel

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   BarChart3,
   Crosshair,
+  Download,
   FileText,
   LineChart as LineChartIcon,
   PieChart,
@@ -197,12 +198,22 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
         title="Competitors"
         description="Who you compete with in Google, how much traffic they win, and where they beat you."
         actions={
-          isSuperAdmin ? (
-            <label className="inline-flex items-center gap-2 text-xs text-[#374151] cursor-pointer">
-              <input type="checkbox" checked={forceRefresh} onChange={(e) => setForceRefresh(e.target.checked)} />
-              Ignore saved copies (admin)
-            </label>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href={`${apiBase}/competitor-intel/export-docx`}
+              download
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#4361EE] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#3651D4] transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export Playbook (.docx)
+            </a>
+            {isSuperAdmin && (
+              <label className="inline-flex items-center gap-2 text-xs text-[#374151] cursor-pointer">
+                <input type="checkbox" checked={forceRefresh} onChange={(e) => setForceRefresh(e.target.checked)} />
+                Ignore saved copies (admin)
+              </label>
+            )}
+          </div>
         }
       />
 
