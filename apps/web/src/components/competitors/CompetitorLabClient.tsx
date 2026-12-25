@@ -1,6 +1,7 @@
 'use client';
 
 import { RankTrackingPanel, kdStyle } from './RankTrackingPanel';
+import { HybridGscRankExplorer } from './HybridGscRankExplorer';
 import { LocalGridPanel, type LocalGridScanView } from './LocalGridPanel';
 import type { RankTrackingData } from '@/lib/rank-tracking';
 
@@ -400,6 +401,8 @@ export function CompetitorLabClient({
           data={rankTracking}
         />
       )}
+
+      <HybridGscRankExplorer projectId={project.id} />
 
       <LocalGridPanel projectId={project.id} projectName={project.name} scans={gridScans} />
 

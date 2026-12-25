@@ -47,6 +47,7 @@ import {
   useIntelAction,
   usd,
 } from '@/components/intel/IntelUi';
+import { CompetitorAdsPanel } from './CompetitorAdsPanel';
 
 interface Props {
   user: { name: string; email: string; role: AppRole };
@@ -741,6 +742,12 @@ export function CompetitorIntelClient({ user, organization, initialView }: Props
             )}
           </Card>
         </div>
+
+        <CompetitorAdsPanel
+          projectId={project.id}
+          domains={domains}
+          defaultCountry={project.targetCountry}
+        />
 
         <p className="text-[11px] text-[#9CA3AF] flex items-center gap-1.5">
           <BarChart3 className="w-3.5 h-3.5" />

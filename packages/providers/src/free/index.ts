@@ -23,3 +23,4 @@ export * from './tranco.js';
 export * from './tech-detect.js';
 export * from './entities.js';
 export * from './page-inspector.js';
+export * from './ads-transparency.js';
