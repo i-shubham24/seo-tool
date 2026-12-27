@@ -42,6 +42,8 @@ export function CompetitorAdsPanel({
   const [selectedDomain, setSelectedDomain] = useState(
     domains[1] ?? domains[0] ?? ''
   );
+  const [formatFilter, setFormatFilter] = useState<string>('ALL');
+  const [kwSort, setKwSort] = useState<'cpc' | 'volume' | 'opportunity'>('cpc');
   const [snapshots, setSnapshots] = useState<Record<string, AdsSnapshot>>({});
   const [commercialKeywords, setCommercialKeywords] = useState<CommercialKeyword[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -87,6 +89,19 @@ export function CompetitorAdsPanel({
   }
 
   const current = selectedDomain ? snapshots[selectedDomain] : undefined;
+  const filteredCreatives = (current?.creatives ?? []).filter(
+    (c) => formatFilter === 'ALL' || c.format.toUpperCase() === formatFilter
+  );
+  const sortedCommercial = [...commercialKeywords].sort((a, b) => {
+    if (kwSort === 'volume') return (b.searchVolume ?? 0) - (a.searchVolume ?? 0);
+    if (kwSort === 'opportunity') {
+      const score = (k: CommercialKeyword) =>
+        (k.clientPosition === null ? 2 : k.clientPosition > 10 ? 1 : 0) * 1000 +
+        k.cpcUsd * 10;
+      return score(b) - score(a);
+    }
+    return b.cpcUsd - a.cpcUsd;
+  });
   const fallbackUrl = selectedDomain
     ? `https://adstransparency.google.com/?region=${encodeURIComponent(defaultCountry)}&domain=${encodeURIComponent(selectedDomain)}`
     : null;
@@ -141,23 +156,39 @@ export function CompetitorAdsPanel({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
         <div className="p-4 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-[#111827]">
               Ad Creatives — {selectedDomain || 'Select a domain'}
             </span>
-            {current && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-[#EEF1FE] text-[#4361EE]">
-                {current.status.replace('_', ' ')}
-              </span>
-            )}
+            <div className="flex items-center gap-1.5">
+              <Select
+                ariaLabel="Filter ad format"
+                value={formatFilter}
+                onChange={setFormatFilter}
+                size="sm"
+                className="w-28"
+                options={[
+                  { value: 'ALL', label: 'All formats' },
+                  { value: 'SEARCH', label: 'Search' },
+                  { value: 'SHOPPING', label: 'Shopping' },
+                  { value: 'DISPLAY', label: 'Display' },
+                  { value: 'VIDEO', label: 'Video' },
+                ]}
+              />
+              {current && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-[#EEF1FE] text-[#4361EE]">
+                  {current.status.replace('_', ' ')}
+                </span>
+              )}
+            </div>
           </div>
           {!current ? (
             <p className="text-[#6B7280]">
               Click &ldquo;Scan Ads Transparency&rdquo; to inspect active Search, Shopping &amp; Display ads.
             </p>
-          ) : current.creatives.length === 0 ? (
+          ) : filteredCreatives.length === 0 ? (
             <div className="space-y-1.5 text-[#6B7280]">
-              <p>{current.note}</p>
+              <p>{current.creatives.length > 0 ? 'No creatives match the selected format filter.' : current.note}</p>
               <a
                 href={current.transparencyUrl}
                 target="_blank"
@@ -182,12 +213,17 @@ export function CompetitorAdsPanel({
                   ))}
                 </div>
               )}
-              {current.creatives.map((c, idx) => (
+              {filteredCreatives.map((c, idx) => (
                 <div
                   key={idx}
                   className="p-2.5 rounded-lg bg-white border border-[#E6E8EC] space-y-0.5"
                 >
-                  <div className="font-medium text-[#111827]">{c.headline}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-[#111827]">{c.headline}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F3F4F6] text-[#374151] shrink-0">
+                      {c.format}
+                    </span>
+                  </div>
                   <div className="text-[11px] text-[#6B7280]">{c.snippet}</div>
                 </div>
               ))}
@@ -196,16 +232,30 @@ export function CompetitorAdsPanel({
         </div>
 
         <div className="p-4 rounded-xl bg-[#FAFAFB] border border-[#E6E8EC] space-y-2.5">
-          <div className="font-semibold text-[#111827]">
-            Highest-CPC Commercial Keywords (Paid Bid Intent)
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-[#111827]">
+              Commercial Keywords (Paid Bid Intent)
+            </span>
+            <Select
+              ariaLabel="Sort commercial keywords"
+              value={kwSort}
+              onChange={(v) => setKwSort(v as 'cpc' | 'volume' | 'opportunity')}
+              size="sm"
+              className="w-40"
+              options={[
+                { value: 'cpc', label: 'Sort: Highest CPC ($)' },
+                { value: 'volume', label: 'Sort: Search Volume' },
+                { value: 'opportunity', label: 'Sort: SEO Opportunity' },
+              ]}
+            />
           </div>
-          {commercialKeywords.length === 0 ? (
+          {sortedCommercial.length === 0 ? (
             <p className="text-[#6B7280]">
               Run &ldquo;Compare keywords&rdquo; above to load commercial Google Ads CPC bids for competitor keywords.
             </p>
           ) : (
             <div className="max-h-56 overflow-y-auto divide-y divide-[#E6E8EC]">
-              {commercialKeywords.slice(0, 12).map((kw) => (
+              {sortedCommercial.slice(0, 12).map((kw) => (
                 <div
                   key={kw.keyword}
                   className="py-1.5 flex items-center justify-between gap-2"

@@ -1,6 +1,6 @@
 ---
 name: competitor-battlecard
-tier: fast
+tier: quality
 version: 1.0.0
 description: Compares the client site against a specific competitor using live on-page signals, authority, Core Web Vitals, and GSC opportunities to explain why the competitor outranks them and output concrete weekly action tasks.
 ---

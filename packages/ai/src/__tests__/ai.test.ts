@@ -1,8 +1,10 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { estimateLlmCostMicroUsd } from "../pricing.js";
 import {
   AiBudgetExceededError,
+  generateStructuredWithLedger,
   resolveModelConfig,
   wrapUntrustedContext,
 } from "../router.js";
@@ -274,5 +276,31 @@ describe("@seo/ai Skills Loader, Router & Pricing", () => {
     expect(haikuHighContext.appliedRates.inputUsd).toBe(0.5);
     expect(haikuHighContext.appliedRates.outputUsd).toBe(2.5);
     expect(haikuHighContext.estimatedCostMicroUsd).toBe(100_000);
+  });
+
+  it("downgrades quality requests to fast tier when remaining monthly budget is below $0.25", async () => {
+    const ledger = vi.fn(async () => {});
+    const res = await generateStructuredWithLedger({
+      organizationId: "org-low-budget",
+      projectId: "proj-1",
+      endpoint: "skill:executive-monthly-report",
+      tier: "quality",
+      system: "Summarize.",
+      prompt: "Data",
+      outputSchema: z.object({ ok: z.boolean() }),
+      ledgerWriter: ledger,
+      budgetChecker: { getRemainingMicroUsd: async () => 100_000 }, // $0.10 left
+      modelOverride: makeMockModel({ ok: true }),
+      env: {
+        AI_PROVIDER_QUALITY: "anthropic",
+        AI_MODEL_QUALITY: "claude-sonnet-4-5",
+        AI_PROVIDER_FAST: "google",
+        AI_MODEL_FAST: "gemini-3.1-flash-lite",
+      } as NodeJS.ProcessEnv,
+    });
+
+    expect(res.budgetDowngraded).toBe(true);
+    expect(res.tier).toBe("fast");
+    expect(res.provider).toBe("gemini");
   });
 });

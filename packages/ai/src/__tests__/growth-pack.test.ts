@@ -17,7 +17,7 @@ describe("Phase 2E Agency Growth Skills Pack", () => {
 
     expect(schemaSkill.frontmatter.tier).toBe("fast");
     expect(linkSkill.frontmatter.tier).toBe("fast");
-    expect(progSkill.frontmatter.tier).toBe("fast");
+    expect(progSkill.frontmatter.tier).toBe("quality");
 
     const sRes = await runSchemaJsonLdArchitect({
       organizationId: "org-a",

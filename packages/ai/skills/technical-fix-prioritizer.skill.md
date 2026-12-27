@@ -1,6 +1,6 @@
 ---
 name: technical-fix-prioritizer
-tier: fast
+tier: quality
 version: 1.0.0
 description: Clusters raw SquirrelScan audit issues, Core Web Vitals snapshots, and crawl-to-crawl diffs into prioritized impact-vs-effort engineering tickets.
 source_attribution: Original pure-Markdown agency rubric inspired by audit workflow concepts in coreyhaines31/marketingskills and selfcanonical/screaming-frog-cleanup (no external code or scripts imported).

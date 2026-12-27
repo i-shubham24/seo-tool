@@ -168,6 +168,41 @@ export interface ReportMetricsSnapshot {
   };
 }
 
+function renderInlineMd(text: string): string {
+  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+function renderSafeMarkdownToHtml(markdown: string): string {
+  const blocks = (markdown ?? '').replace(/\r/g, '').split(/\n{2,}/);
+  const out: string[] = [];
+  for (const rawBlock of blocks) {
+    const block = rawBlock.trim();
+    if (!block) continue;
+    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.every((l) => /^[-*•]\s+/.test(l))) {
+      const items = lines
+        .map((l) => `<li>${renderInlineMd(l.replace(/^[-*•]\s+/, ''))}</li>`)
+        .join('');
+      out.push(`<ul>${items}</ul>`);
+      continue;
+    }
+    if (lines.length === 1 && /^#{1,3}\s+/.test(lines[0]!)) {
+      const title = lines[0]!.replace(/^#{1,3}\s+/, '');
+      out.push(`<h3>${renderInlineMd(title)}</h3>`);
+      continue;
+    }
+    out.push(`<p>${lines.map(renderInlineMd).join('<br />')}</p>`);
+  }
+  return out.join('\n');
+}
+
+function fmtPctBadge(pct: number | null | undefined, suffix = '%'): string {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return '';
+  const sign = pct > 0 ? '+' : '';
+  const cls = pct > 0 ? 'delta-up' : pct < 0 ? 'delta-down' : 'delta-flat';
+  return `<span class="delta ${cls}">${sign}${pct.toFixed(1)}${suffix}</span>`;
+}
+
 export function buildReportHtml(params: {
   orgName: string;
   primaryColor: string;
@@ -177,12 +212,7 @@ export function buildReportHtml(params: {
   snapshot: Partial<ReportMetricsSnapshot>;
 }): string {
   const accent = sanitizeHexColor(params.primaryColor);
-  const paragraphs = (params.aiExecutiveSummary ?? '')
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => `<p>${escapeHtml(p).replaceAll('\n', '<br />')}</p>`)
-    .join('\n');
+  const paragraphs = renderSafeMarkdownToHtml(params.aiExecutiveSummary ?? '');
 
   const gsc = params.snapshot.gscDeltas ?? {
     clicks: 0,
@@ -212,24 +242,33 @@ export function buildReportHtml(params: {
   const periodStart = params.snapshot.periodStart ?? '';
   const periodEnd = params.snapshot.periodEnd ?? '';
 
+  const posDiff =
+    gsc.prevAvgPosition > 0 && gsc.avgPosition > 0
+      ? Number((gsc.prevAvgPosition - gsc.avgPosition).toFixed(1))
+      : null;
+  const healthDiff =
+    health.healthScore !== null && health.prevHealthScore !== null
+      ? health.healthScore - health.prevHealthScore
+      : null;
+
   const winsHtml = (params.snapshot.keyWinsBullets ?? [])
-    .map((b) => `<li>${escapeHtml(b)}</li>`)
+    .map((b) => `<li>${renderInlineMd(b)}</li>`)
     .join('');
   const prioritiesHtml = (params.snapshot.nextMonthPrioritiesBullets ?? [])
-    .map((b) => `<li>${escapeHtml(b)}</li>`)
+    .map((b) => `<li>${renderInlineMd(b)}</li>`)
     .join('');
 
   const isWeekly = params.snapshot.reportType === 'weekly';
   const doneTasksHtml = (params.snapshot.weeklySprint?.completedTasks ?? [])
     .map(
       (t) =>
-        `<li><strong>${escapeHtml(t.title)}</strong> <span style="color:#6b7280;font-size:11px;">(${escapeHtml(t.category.replace('_', ' '))})</span></li>`
+        `<tr><td><strong>${escapeHtml(t.title)}</strong></td><td><span class="pill">${escapeHtml(t.category.replace('_', ' '))}</span></td></tr>`
     )
     .join('');
   const nextTasksHtml = (params.snapshot.weeklySprint?.plannedNextWeekTasks ?? [])
     .map(
       (t) =>
-        `<li><strong>${escapeHtml(t.title)}</strong> <span style="color:#6b7280;font-size:11px;">(${escapeHtml(t.priority)} · ${escapeHtml(t.category.replace('_', ' '))})</span></li>`
+        `<tr><td><strong>${escapeHtml(t.title)}</strong></td><td><span class="pill">${escapeHtml(t.priority)} · ${escapeHtml(t.category.replace('_', ' '))}</span></td></tr>`
     )
     .join('');
 
@@ -239,80 +278,107 @@ export function buildReportHtml(params: {
 <meta charset="utf-8" />
 <title>${escapeHtml(params.title)}</title>
 <style>
+  @page { margin: 16mm 14mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; background: #ffffff; font-size: 12px; line-height: 1.55; }
-  .header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 16px; border-bottom: 2px solid ${accent}; margin-bottom: 20px; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; background: #ffffff; font-size: 12px; line-height: 1.6; }
+  .hero { background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%); border: 1px solid #e2e8f0; border-top: 4px solid ${accent}; border-radius: 14px; padding: 18px 20px; margin-bottom: 18px; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .brand { display: flex; align-items: center; gap: 10px; }
-  .logo { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid #e5e7eb; }
-  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 600; background: #f3f4f6; color: #374151; }
-  h1 { font-size: 20px; font-weight: 700; margin-bottom: 4px; color: #111827; }
-  h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #4b5563; margin: 18px 0 8px; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
-  .kpi { border: 1px solid #e6e8ec; border-radius: 10px; padding: 10px 12px; background: #f9fafb; }
-  .kpi-label { font-size: 10px; color: #6b7280; }
-  .kpi-val { font-size: 17px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .card { border: 1px solid #e6e8ec; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
-  p { margin-bottom: 10px; color: #1f2937; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; border: 1px solid #e2e8f0; background: #fff; }
+  .badge { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 10px; font-weight: 600; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; }
+  h1 { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; color: #0f172a; }
+  h2 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin: 0 0 10px; }
+  h3 { font-size: 13px; font-weight: 700; color: #0f172a; margin: 12px 0 6px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; page-break-inside: avoid; }
+  .kpi { border: 1px solid #e2e8f0; border-radius: 12px; padding: 11px 13px; background: #ffffff; }
+  .kpi-label { font-size: 10px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; }
+  .kpi-val { font-size: 18px; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; color: #0f172a; }
+  .kpi-sub { font-size: 10px; color: #64748b; margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+  .delta { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 700; }
+  .delta-up { background: #dcfce7; color: #166534; }
+  .delta-down { background: #fee2e2; color: #991b1b; }
+  .delta-flat { background: #f1f5f9; color: #475569; }
+  .hygiene { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; page-break-inside: avoid; }
+  .hyg { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; font-size: 10.5px; color: #475569; }
+  .hyg strong { display: block; font-size: 13px; color: #0f172a; font-variant-numeric: tabular-nums; }
+  .card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 15px 17px; margin-bottom: 14px; background: #ffffff; page-break-inside: avoid; }
+  p { margin-bottom: 9px; color: #1e293b; }
   p:last-child { margin-bottom: 0; }
-  ul { padding-left: 18px; }
-  li { margin-bottom: 6px; color: #1f2937; }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .footer { margin-top: 22px; padding-top: 10px; border-top: 1px solid #e6e8ec; font-size: 10px; color: #6b7280; display: flex; justify-content: space-between; }
+  ul { padding-left: 18px; margin-bottom: 6px; }
+  li { margin-bottom: 6px; color: #1e293b; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; page-break-inside: avoid; }
+  table.sprint { width: 100%; border-collapse: collapse; font-size: 11px; }
+  table.sprint td { padding: 6px 4px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  table.sprint tr:last-child td { border-bottom: 0; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 9.5px; font-weight: 600; white-space: nowrap; }
+  .footer { margin-top: 20px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 10px; color: #64748b; display: flex; justify-content: space-between; }
 </style>
 </head>
 <body>
-  <div class="header">
-    <div class="brand">
-      ${params.logoDataUri ? `<img class="logo" src="${escapeHtml(params.logoDataUri)}" alt="Logo" />` : ''}
-      <div>
-        <div style="font-size:13px;font-weight:700;">${escapeHtml(params.orgName)}</div>
-        <div style="font-size:11px;color:#6b7280;">${escapeHtml(projectName)}${projectName && domain ? ' · ' : ''}${escapeHtml(domain)}</div>
+  <div class="hero">
+    <div class="header">
+      <div class="brand">
+        ${params.logoDataUri ? `<img class="logo" src="${escapeHtml(params.logoDataUri)}" alt="Logo" />` : ''}
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#0f172a;">${escapeHtml(params.orgName)}</div>
+          <div style="font-size:11px;color:#475569;">${escapeHtml(projectName)}${projectName && domain ? ' · ' : ''}${escapeHtml(domain)}</div>
+        </div>
       </div>
+      <div class="badge">${escapeHtml(periodStart)} → ${escapeHtml(periodEnd)}</div>
     </div>
-    <div class="badge">${escapeHtml(periodStart)} → ${escapeHtml(periodEnd)}</div>
+    <h1>${escapeHtml(params.title)}</h1>
+    ${params.snapshot.headline ? `<div style="font-size:13px;color:${accent};font-weight:700;margin-top:4px;">${escapeHtml(params.snapshot.headline)}</div>` : ''}
   </div>
-
-  <h1>${escapeHtml(params.title)}</h1>
-  ${params.snapshot.headline ? `<div style="font-size:13px;color:${accent};font-weight:600;margin-bottom:14px;">${escapeHtml(params.snapshot.headline)}</div>` : ''}
 
   <div class="kpis">
     <div class="kpi">
       <div class="kpi-label">Organic Clicks</div>
       <div class="kpi-val">${gsc.clicks.toLocaleString()}</div>
+      <div class="kpi-sub">${fmtPctBadge(gsc.clicksPctChange)} <span>vs ${gsc.prevClicks.toLocaleString()}</span></div>
     </div>
     <div class="kpi">
       <div class="kpi-label">Impressions</div>
       <div class="kpi-val">${gsc.impressions.toLocaleString()}</div>
+      <div class="kpi-sub">${fmtPctBadge(gsc.impressionsPctChange)} <span>CTR ${gsc.ctr.toFixed(2)}%</span></div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Site Health Score</div>
-      <div class="kpi-val">${health.healthScore ?? '—'} / 100</div>
+      <div class="kpi-label">Avg Position</div>
+      <div class="kpi-val">${gsc.avgPosition > 0 ? `#${gsc.avgPosition.toFixed(1)}` : '—'}</div>
+      <div class="kpi-sub">${posDiff !== null ? fmtPctBadge(posDiff, ' pos') : '<span>Search Console</span>'}</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Authority (OPR)</div>
-      <div class="kpi-val">${openPageRank !== null ? openPageRank.toFixed(2) : '—'}</div>
+      <div class="kpi-label">Site Health · GEO</div>
+      <div class="kpi-val">${health.healthScore ?? '—'} <span style="font-size:12px;font-weight:600;color:#64748b;">/ ${health.geoScore ?? '—'}</span></div>
+      <div class="kpi-sub">${healthDiff !== null ? fmtPctBadge(healthDiff, ' pts') : ''} <span>OPR ${openPageRank !== null ? openPageRank.toFixed(2) : '—'}</span></div>
     </div>
   </div>
 
+  <div class="hygiene">
+    <div class="hyg"><span>Critical Issues</span><strong>${health.criticalCount}</strong></div>
+    <div class="hyg"><span>Fixed / New</span><strong>+${health.fixedIssuesCount} / -${health.newIssuesCount}</strong></div>
+    <div class="hyg"><span>Cannibalization</span><strong>${health.cannibalizationCount} queries</strong></div>
+    <div class="hyg"><span>Declining Pages</span><strong>${health.decliningPagesCount}</strong></div>
+  </div>
+
   <div class="card">
-    <h2 style="margin-top:0;">Executive Summary</h2>
+    <h2>Executive Summary</h2>
     ${paragraphs}
   </div>
 
   <div class="two-col">
     <div class="card">
-      <h2 style="margin-top:0;">${isWeekly ? 'Done This Week' : 'Key Wins'}</h2>
-      <ul>${doneTasksHtml || winsHtml || '<li>Steady organic search visibility maintained.</li>'}</ul>
+      <h2>${isWeekly ? 'Done This Week' : 'Key Wins'}</h2>
+      ${doneTasksHtml ? `<table class="sprint"><tbody>${doneTasksHtml}</tbody></table>` : `<ul>${winsHtml || '<li>Steady organic search visibility maintained.</li>'}</ul>`}
     </div>
     <div class="card">
-      <h2 style="margin-top:0;">${isWeekly ? 'Planned Next Week' : 'Next Month Priorities'}</h2>
-      <ul>${nextTasksHtml || prioritiesHtml || '<li>Continue technical hygiene and content optimization.</li>'}</ul>
+      <h2>${isWeekly ? 'Planned Next Week' : 'Next Month Priorities'}</h2>
+      ${nextTasksHtml ? `<table class="sprint"><tbody>${nextTasksHtml}</tbody></table>` : `<ul>${prioritiesHtml || '<li>Continue technical hygiene and content optimization.</li>'}</ul>`}
     </div>
   </div>
 
   <div class="footer">
     <span>Prepared for ${escapeHtml(params.orgName)}</span>
-    <span>AI Visibility &amp; Search Performance Report</span>
+    <span>SEO &amp; AI Search Performance Report · Generated ${new Date().toISOString().slice(0, 10)}</span>
   </div>
 </body>
 </html>`;

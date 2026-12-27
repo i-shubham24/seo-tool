@@ -216,12 +216,61 @@ export interface GenerateStructuredResult<TOutput> {
   usage: NormalizedTokenUsage;
   estimatedCostMicroUsd: number;
   pricingFallbackUsed: boolean;
+  fallbackUsed?: boolean;
+  budgetDowngraded?: boolean;
+}
+
+const LOW_BUDGET_DOWNGRADE_MICRO_USD = 250_000; // $0.25 remaining triggers quality -> fast downgrade
+
+function isRateLimitOrProviderFailure(err: unknown): boolean {
+  if (err instanceof AiConfigError) return true;
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  const status = (err as { statusCode?: number; status?: number })?.statusCode ??
+    (err as { status?: number })?.status;
+  if (status === 429 || status === 503 || status === 529) return true;
+  return /429|529|rate.?limit|overloaded|quota|credit|billing|resource_exhausted|too many requests/.test(
+    msg
+  );
+}
+
+function buildFallbackConfig(
+  primary: ResolvedModelConfig,
+  env: NodeJS.ProcessEnv
+): ResolvedModelConfig | null {
+  if (primary.vendor === "anthropic" && env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()) {
+    const fastCfg = resolveModelConfig("fast", env);
+    if (fastCfg.vendor === "google") {
+      return {
+        vendor: "google",
+        ledgerProvider: "gemini",
+        modelId: env.AI_MODEL_QUALITY_FALLBACK?.trim() || fastCfg.modelId,
+        tier: primary.tier,
+      };
+    }
+    return {
+      vendor: "google",
+      ledgerProvider: "gemini",
+      modelId: env.AI_MODEL_QUALITY_FALLBACK?.trim() || "gemini-3.1-flash-lite",
+      tier: primary.tier,
+    };
+  }
+  if (primary.vendor === "google" && env.ANTHROPIC_API_KEY?.trim()) {
+    return {
+      vendor: "anthropic",
+      ledgerProvider: "claude",
+      modelId: env.AI_MODEL_FAST_FALLBACK?.trim() || "claude-haiku-4-5",
+      tier: primary.tier,
+    };
+  }
+  return null;
 }
 
 export async function generateStructuredWithLedger<TSchema extends z.ZodTypeAny>(
   options: GenerateStructuredOptions<TSchema>
 ): Promise<GenerateStructuredResult<z.infer<TSchema>>> {
   const env = options.env ?? process.env;
+  let effectiveTier: AiTier = options.tier;
+  let budgetDowngraded = false;
 
   if (options.budgetChecker) {
     const remaining = await options.budgetChecker.getRemainingMicroUsd(
@@ -230,49 +279,74 @@ export async function generateStructuredWithLedger<TSchema extends z.ZodTypeAny>
     if (remaining <= 0) {
       throw new AiBudgetExceededError(options.organizationId, remaining);
     }
+    if (effectiveTier === "quality" && remaining < LOW_BUDGET_DOWNGRADE_MICRO_USD) {
+      effectiveTier = "fast";
+      budgetDowngraded = true;
+    }
   }
 
-  const config = resolveModelConfig(options.tier, env);
+  let config = resolveModelConfig(effectiveTier, env);
   let effectiveModelOverride = options.modelOverride;
 
   if (!effectiveModelOverride && env.MOCK_AI_PROVIDER === "true") {
     effectiveModelOverride = createMockModelForEndpoint(options.endpoint);
   }
 
-  const model = effectiveModelOverride ?? instantiateLanguageModel(config, env);
-  const startedAt = Date.now();
+  const runCall = async (cfg: ResolvedModelConfig, modelInstance: LanguageModel) =>
+    generateText({
+      model: modelInstance,
+      system: options.system,
+      ...(options.images?.length
+        ? {
+            messages: [
+              {
+                role: "user" as const,
+                content: [
+                  { type: "text" as const, text: options.prompt },
+                  ...options.images.map((img) => ({
+                    type: "file" as const,
+                    data: img.data,
+                    mediaType: img.mediaType,
+                  })),
+                ],
+              },
+            ],
+          }
+        : { prompt: options.prompt }),
+      ...(options.timeoutMs ? { abortSignal: AbortSignal.timeout(options.timeoutMs) } : {}),
+      maxOutputTokens: options.maxOutputTokens ?? 4096,
+      temperature: options.temperature ?? 0.2,
+      output: Output.object({
+        schema: options.outputSchema,
+        name: options.outputName,
+      }),
+      ...(cfg.vendor === "anthropic" && !effectiveModelOverride
+        ? { providerOptions: { anthropic: { structuredOutputMode: "auto" } } }
+        : {}),
+    });
 
-  const result = await generateText({
-    model,
-    system: options.system,
-    ...(options.images?.length
-      ? {
-          messages: [
-            {
-              role: "user" as const,
-              content: [
-                { type: "text" as const, text: options.prompt },
-                ...options.images.map((img) => ({
-                  type: "file" as const,
-                  data: img.data,
-                  mediaType: img.mediaType,
-                })),
-              ],
-            },
-          ],
-        }
-      : { prompt: options.prompt }),
-    ...(options.timeoutMs ? { abortSignal: AbortSignal.timeout(options.timeoutMs) } : {}),
-    maxOutputTokens: options.maxOutputTokens ?? 4096,
-    temperature: options.temperature ?? 0.2,
-    output: Output.object({
-      schema: options.outputSchema,
-      name: options.outputName,
-    }),
-    ...(config.vendor === "anthropic" && !effectiveModelOverride
-      ? { providerOptions: { anthropic: { structuredOutputMode: "auto" } } }
-      : {}),
-  });
+  const startedAt = Date.now();
+  let fallbackUsed = false;
+  let fallbackReason: string | null = null;
+  let result: Awaited<ReturnType<typeof runCall>>;
+
+  try {
+    const model = effectiveModelOverride ?? instantiateLanguageModel(config, env);
+    result = await runCall(config, model);
+  } catch (primaryErr) {
+    const fallbackCfg =
+      !effectiveModelOverride && isRateLimitOrProviderFailure(primaryErr)
+        ? buildFallbackConfig(config, env)
+        : null;
+    if (!fallbackCfg) throw primaryErr;
+
+    fallbackUsed = true;
+    fallbackReason =
+      primaryErr instanceof Error ? primaryErr.message.slice(0, 180) : "provider_error";
+    config = fallbackCfg;
+    const fallbackModel = instantiateLanguageModel(config, env);
+    result = await runCall(config, fallbackModel);
+  }
 
   const normalizedUsage = extractNormalizedUsage(result.usage);
   const isMocked = Boolean(effectiveModelOverride);
@@ -306,6 +380,9 @@ export async function generateStructuredWithLedger<TSchema extends z.ZodTypeAny>
       reasoningTokens: normalizedUsage.reasoningTokens,
       pricingFallbackUsed: costInfo.pricingFallbackUsed,
       mocked: isMocked,
+      fallbackUsed,
+      fallbackReason,
+      budgetDowngraded,
       finishReason: result.finishReason,
     },
   });
@@ -318,6 +395,8 @@ export async function generateStructuredWithLedger<TSchema extends z.ZodTypeAny>
     usage: normalizedUsage,
     estimatedCostMicroUsd: costInfo.estimatedCostMicroUsd,
     pricingFallbackUsed: costInfo.pricingFallbackUsed,
+    fallbackUsed,
+    budgetDowngraded,
   };
 }
 

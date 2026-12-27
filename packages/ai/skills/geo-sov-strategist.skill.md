@@ -1,6 +1,6 @@
 ---
 name: geo-sov-strategist
-tier: fast
+tier: quality
 version: 1.0.0
 description: Synthesizes off-site AI answer engine Share-of-Voice metrics and competitor page changes into actionable AEO/GEO plays.
 source_attribution: Original pure-Markdown agency rubric for Answer Engine Share-of-Voice optimization.

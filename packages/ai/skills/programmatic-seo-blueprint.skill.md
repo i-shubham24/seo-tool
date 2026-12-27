@@ -1,6 +1,6 @@
 ---
 name: programmatic-seo-blueprint
-tier: fast
+tier: quality
 version: 1.0.0
 description: Designs scalable, anti-cannibalization programmatic SEO page templates ([service] in [city], [X] vs [Y]) with unique data variables.
 source_attribution: Original agency playbook inspired by coreyhaines31/marketingskills programmatic-seo concepts.
