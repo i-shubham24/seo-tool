@@ -312,6 +312,7 @@ export function SecurityFindingsTab({
     setErrorMsg(null);
     startTrackedTask({
       id: taskId,
+      suite: 'security',
       label: 'Generating Gemini Security Patch...',
       detail: 'Strict Gemini-only ($0 Claude)',
     });
@@ -349,6 +350,7 @@ export function SecurityFindingsTab({
     setErrorMsg(null);
     startTrackedTask({
       id: taskId,
+      suite: 'security',
       label: 'Running Gemini P0/P1 Code Triage...',
       detail: 'Prioritizing active findings',
     });

@@ -60,6 +60,7 @@ export function OngoingTaskBadge({
     for (const [prevId, prevMeta] of prevServerTasksRef.current.entries()) {
       if (!currentMap.has(prevId) && !dismissedServerIds.has(prevId)) {
         finishTrackedTask(prevId, 'completed', {
+          suite,
           label: `${prevMeta.label.replace(/\s*\([^)]*\)$/, '')} Complete`,
           detail: 'Click to inspect refreshed findings',
           href: prevMeta.href,
@@ -67,15 +68,18 @@ export function OngoingTaskBadge({
       }
     }
     prevServerTasksRef.current = currentMap;
-  }, [dismissedServerIds, serverActiveTasks]);
+  }, [dismissedServerIds, serverActiveTasks, suite]);
 
-  // Merge local interactive tasks with server-reported running/queued jobs
-  const mergedTasks: TrackedTask[] = [...clientTasks];
+  // Merge local interactive tasks for this suite with server-reported running/queued jobs
+  const mergedTasks: TrackedTask[] = clientTasks.filter(
+    (t) => (t.suite ?? 'seo') === suite
+  );
   for (const s of serverActiveTasks) {
     if (dismissedServerIds.has(s.id)) continue;
     if (!mergedTasks.some((t) => t.id === s.id)) {
       mergedTasks.push({
         id: s.id,
+        suite,
         label: s.label,
         detail: s.detail,
         href: s.href,

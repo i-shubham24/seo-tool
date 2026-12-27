@@ -117,6 +117,7 @@ export function SecurityCodeAndReposTab({
     setErrMsg(null);
     startTrackedTask({
       id: taskId,
+      suite: 'security',
       label: `Cloning & Auditing ${repoConnections.length} Repo(s)...`,
       detail: 'Running OSV.dev CVEs + static rules',
     });
@@ -133,6 +134,7 @@ export function SecurityCodeAndReposTab({
       if (data.runId) {
         startTrackedTask({
           id: `sec-run-${data.runId}`,
+          suite: 'security',
           label: `REPO Scan Running (${repoConnections.length} repos)`,
           detail: `Cloning & scanning ${repoConnections.length} repository(s)...`,
           href: `/security?project=${projectId}&view=findings`,
@@ -170,6 +172,7 @@ export function SecurityCodeAndReposTab({
     setErrMsg(null);
     startTrackedTask({
       id: taskId,
+      suite: 'security',
       label: `Scanning ${fileList.length} Uploaded File(s)...`,
       detail: 'OSV.dev + static security analysis',
     });

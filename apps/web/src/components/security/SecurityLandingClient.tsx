@@ -172,6 +172,7 @@ export function SecurityLandingClient({
     setScanError(null);
     startTrackedTask({
       id: taskId,
+      suite: 'security',
       label: `Live Security Scan: ${selectedProject.normalizedDomain}`,
       detail: 'Checking headers, TLS, DNS, CORS, .env & JS leaks...',
     });

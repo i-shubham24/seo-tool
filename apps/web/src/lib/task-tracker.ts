@@ -2,6 +2,7 @@ export type TrackedTaskStatus = 'running' | 'completed' | 'failed';
 
 export interface TrackedTask {
   id: string;
+  suite?: 'seo' | 'security';
   label: string;
   detail?: string;
   status: TrackedTaskStatus;
@@ -25,6 +26,7 @@ function emit() {
 
 export function startTrackedTask(input: {
   id: string;
+  suite?: 'seo' | 'security';
   label: string;
   detail?: string;
   href?: string;
@@ -40,11 +42,17 @@ export function startTrackedTask(input: {
 export function finishTrackedTask(
   id: string,
   status: 'completed' | 'failed',
-  updates?: { label?: string; detail?: string; href?: string }
+  updates?: {
+    suite?: 'seo' | 'security';
+    label?: string;
+    detail?: string;
+    href?: string;
+  }
 ) {
   const existing = taskMap.get(id);
   taskMap.set(id, {
     id,
+    suite: updates?.suite ?? existing?.suite,
     label: updates?.label ?? existing?.label ?? 'Background Task',
     detail: updates?.detail ?? existing?.detail,
     href: updates?.href ?? existing?.href,

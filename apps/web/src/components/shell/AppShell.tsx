@@ -511,20 +511,18 @@ export function AppShell({
                 />
               )}
 
-            {canSwitchSuite && (
+            {canSwitchSuite && isSecuritySuite && (
               <button
                 type="button"
                 onClick={() => router.push(suiteSwitchDestination)}
-                title="Switch between SEO Suite and Security Audit Suite (Ctrl+Shift+S)"
+                title="Switch back to SEO Suite (Ctrl+Shift+S)"
                 className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] cursor-pointer whitespace-nowrap"
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
-                  style={{
-                    backgroundColor: isSecuritySuite ? '#4361EE' : '#D97757',
-                  }}
+                  style={{ backgroundColor: '#4361EE' }}
                 />
-                <span>{isSecuritySuite ? 'SEO Suite' : 'Security'}</span>
+                <span>SEO Suite</span>
                 <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-[#F3F4F6] text-[#6B7280]">
                   Ctrl+Shift+S
                 </kbd>
