@@ -436,42 +436,42 @@ html.dark[data-suite="security"] {
   --accent: #e89275;
   --accent-fill: #c96442;
   --accent-hover: #b55636;
-  --accent-soft: rgba(217, 119, 87, 0.18);
+  --accent-soft: rgba(217, 119, 87, 0.16);
   --accent-line: rgba(232, 146, 117, 0.36);
   --accent-rgb: 217, 119, 87;
-  --bg-canvas: #16100d;
-  --bg-surface: #201713;
-  --border-hairline: #3d2c24;
-  --text-primary: #f7efe9;
-  --text-secondary: #c9b5a8;
-  --chart-grid: #33241d;
-  --map-stroke: #16100d;
-  --ring-track: #3d2c24;
+  --bg-canvas: #070709;
+  --bg-surface: #101013;
+  --border-hairline: #242429;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --chart-grid: #1e1e24;
+  --map-stroke: #070709;
+  --ring-track: #242429;
 }
 
-/* Warm orange-charcoal dark-mode surfaces replacing cool navy-blue inside Security Suite */
+/* Deep obsidian-black dark-mode surfaces paired with Claude orange inside Security Suite */
 html.dark[data-suite="security"] body,
 html.dark [data-suite="security"].bg-\[\#F6F7F9\],
 html.dark [data-suite="security"] .bg-\[\#F6F7F9\] {
-  background-color: #16100d !important;
-  color: #f7efe9;
+  background-color: #070709 !important;
+  color: #fafafa;
 }
 html.dark [data-suite="security"] .bg-white,
 html.dark [data-suite="security"] .bg-white\/95,
 html.dark [data-suite="security"] .bg-white\/90 {
-  background-color: #201713 !important;
+  background-color: #101013 !important;
 }
 html.dark [data-suite="security"] .bg-white\/70,
 html.dark [data-suite="security"] .bg-white\/60 {
-  background-color: rgba(32, 23, 19, 0.8) !important;
+  background-color: rgba(16, 16, 19, 0.85) !important;
 }
 html.dark [data-suite="security"] .bg-\[\#FFFDFC\] {
-  background-color: #291d18 !important;
+  background-color: #16161a !important;
 }
 html.dark [data-suite="security"] .bg-\[\#FAFAFB\],
 html.dark [data-suite="security"] .bg-\[\#F9FAFB\],
 html.dark [data-suite="security"] .hover\:bg-\[\#F9FAFB\]:hover {
-  background-color: #140e0c !important;
+  background-color: #0b0b0e !important;
 }
 html.dark [data-suite="security"] .bg-\[\#F3F4F6\],
 html.dark [data-suite="security"] .hover\:bg-\[\#F3F4F6\]:hover,
@@ -479,7 +479,7 @@ html.dark [data-suite="security"] .hover\:bg-\[\#E5E7EB\]:hover,
 html.dark [data-suite="security"] .hover\:bg-white:hover,
 html.dark [data-suite="security"] .hover\:bg-white\/70:hover,
 html.dark [data-suite="security"] .hover\:bg-\[\#FAFAFB\]:hover {
-  background-color: #33241d !important;
+  background-color: #1e1e24 !important;
 }
 html.dark [data-suite="security"] .border-\[\#E6E8EC\],
 html.dark [data-suite="security"] .border-\[\#E6E8EC\]\/80,
@@ -488,7 +488,7 @@ html.dark [data-suite="security"] .border-\[\#D1D5DB\],
 html.dark [data-suite="security"] .border-\[\#E9ECF5\],
 html.dark [data-suite="security"] .divide-\[\#F3F4F6\] > *,
 html.dark [data-suite="security"] .divide-\[\#E6E8EC\] > * {
-  border-color: #3d2c24 !important;
+  border-color: #242429 !important;
 }
 html.dark [data-suite="security"] .text-\[\#111827\],
 html.dark [data-suite="security"] .text-\[\#1F2937\],
@@ -497,38 +497,38 @@ html.dark [data-suite="security"] main h2.text-sm.font-semibold,
 html.dark [data-suite="security"] main h2.text-base.font-semibold,
 html.dark [data-suite="security"] main h3.text-sm.font-semibold,
 html.dark [data-suite="security"] .hover\:text-\[\#111827\]:hover {
-  color: #f7efe9 !important;
+  color: #fafafa !important;
 }
 html.dark [data-suite="security"] .text-\[\#374151\],
 html.dark [data-suite="security"] .text-\[\#4B5563\] {
-  color: #e2d3ca !important;
+  color: #d4d4d8 !important;
 }
 html.dark [data-suite="security"] .text-\[\#6B7280\] {
-  color: #b8a396 !important;
+  color: #a1a1aa !important;
 }
 html.dark [data-suite="security"] .text-\[\#9CA3AF\] {
-  color: #937d70 !important;
+  color: #71717a !important;
 }
 html.dark [data-suite="security"] input,
 html.dark [data-suite="security"] select,
 html.dark [data-suite="security"] textarea,
 html.dark [data-suite="security"] option {
-  background-color: #140e0c !important;
-  border-color: #4a352b !important;
-  color: #f7efe9 !important;
+  background-color: #0b0b0e !important;
+  border-color: #2e2e36 !important;
+  color: #fafafa !important;
 }
 html.dark [data-suite="security"] .stat-strip > *,
 html.dark [data-suite="security"] .mini-tile {
-  background: #201713 !important;
-  border-color: #3d2c24 !important;
+  background: #101013 !important;
+  border-color: #242429 !important;
 }
 html.dark [data-suite="security"] .stat-strip > * > div:first-child,
 html.dark [data-suite="security"] .mini-tile > div:first-child {
-  color: #e2d3ca !important;
+  color: #a1a1aa !important;
 }
 html.dark [data-suite="security"] .stat-strip .text-xl,
 html.dark [data-suite="security"] .mini-tile .text-base {
-  color: #f7efe9 !important;
+  color: #fafafa !important;
 }
 html.dark .bg-\[\#FDF2EE\],
 html.dark .bg-\[\#FDF2EE\]\/50,
@@ -536,7 +536,7 @@ html.dark .hover\:bg-\[\#FBEAE3\]:hover,
 html.dark [data-suite="security"] .bg-\[\#FDF2EE\],
 html.dark [data-suite="security"] .bg-\[\#FDF2EE\]\/50,
 html.dark [data-suite="security"] .hover\:bg-\[\#FBEAE3\]:hover {
-  background-color: rgba(217, 119, 87, 0.16) !important;
+  background-color: rgba(217, 119, 87, 0.14) !important;
 }
 html.dark .text-\[\#C26040\],
 html.dark [data-suite="security"] .text-\[\#C26040\] {
@@ -544,18 +544,18 @@ html.dark [data-suite="security"] .text-\[\#C26040\] {
 }
 html.dark .border-\[\#F3D5CA\],
 html.dark [data-suite="security"] .border-\[\#F3D5CA\] {
-  border-color: rgba(232, 146, 117, 0.35) !important;
+  border-color: rgba(232, 146, 117, 0.32) !important;
 }
 html.dark .bg-\[\#E6E8EC\] {
   background-color: #22314d !important;
 }
 html.dark [data-suite="security"] .bg-\[\#E6E8EC\] {
-  background-color: #3d2c24 !important;
+  background-color: #242429 !important;
 }
 html.dark [data-suite="security"] pre.bg-\[\#111827\] {
-  background-color: #140e0c !important;
-  border: 1px solid #3d2c24;
-  color: #f7efe9 !important;
+  background-color: #09090b !important;
+  border: 1px solid #242429;
+  color: #fafafa !important;
 }
 
 /* Override hardcoded blue accent utility classes when inside Security Suite. */

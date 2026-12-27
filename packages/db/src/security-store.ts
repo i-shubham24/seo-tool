@@ -30,7 +30,7 @@ export interface SecurityIssueInput {
 export interface SecurityChecklistUpdateInput {
   checklistScope: 'production_103' | 'architecture_resilience';
   itemKey: string;
-  status: 'pass' | 'fail' | 'warn';
+  status: 'pass' | 'fail' | 'warn' | 'not_applicable';
   autoSource: string;
   evidenceSummary: string;
 }

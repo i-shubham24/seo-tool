@@ -97,17 +97,90 @@ export async function loadProjectSecurityWorkspace(
         .orderBy(desc(securityAuditRuns.createdAt))
         .limit(15);
 
-      const latestCompleted =
+      const latestLiveRun =
+        runs.find(
+          (r) =>
+            r.status === 'completed' &&
+            (r.scanType === 'live' || r.scanType === 'full')
+        ) ?? null;
+      const latestRepoRun =
+        runs.find(
+          (r) =>
+            r.status === 'completed' &&
+            (r.scanType === 'repo' || r.scanType === 'full')
+        ) ?? null;
+
+      // Load issues from both latest completed Live & Repo runs so running one scan
+      // does not hide findings discovered by the other.
+      const activeRunIds = Array.from(
+        new Set(
+          [latestLiveRun?.id, latestRepoRun?.id].filter(
+            (id): id is string => Boolean(id)
+          )
+        )
+      );
+      const fallbackRun = runs[0] ?? null;
+      if (activeRunIds.length === 0 && fallbackRun) {
+        activeRunIds.push(fallbackRun.id);
+      }
+
+      const rawIssues = (
+        await Promise.all(
+          activeRunIds.map((rid) =>
+            tx
+              .select()
+              .from(securityAuditIssues)
+              .where(eq(securityAuditIssues.runId, rid))
+              .orderBy(desc(securityAuditIssues.createdAt))
+              .limit(150)
+          )
+        )
+      ).flat();
+
+      // Deduplicate by fingerprintHash, keeping the most recent entry
+      const seenFp = new Set<string>();
+      const latestIssues = [];
+      for (const issue of rawIssues) {
+        if (seenFp.has(issue.fingerprintHash)) continue;
+        seenFp.add(issue.fingerprintHash);
+        latestIssues.push(issue);
+      }
+
+      let latestCompleted =
         runs.find((r) => r.status === 'completed') ?? runs[0] ?? null;
 
-      const latestIssues = latestCompleted
-        ? await tx
-            .select()
-            .from(securityAuditIssues)
-            .where(eq(securityAuditIssues.runId, latestCompleted.id))
-            .orderBy(desc(securityAuditIssues.createdAt))
-            .limit(200)
-        : [];
+      if (latestLiveRun && latestRepoRun && latestLiveRun.id !== latestRepoRun.id) {
+        const liveScore = latestLiveRun.overallScore;
+        const repoScore = latestRepoRun.overallScore;
+        const combinedScore =
+          typeof liveScore === 'number' && typeof repoScore === 'number'
+            ? Math.round((liveScore + repoScore) / 2)
+            : liveScore ?? repoScore ?? null;
+        const newestCompleted =
+          new Date(latestLiveRun.createdAt).getTime() >=
+          new Date(latestRepoRun.createdAt).getTime()
+            ? latestLiveRun
+            : latestRepoRun;
+        latestCompleted = {
+          ...newestCompleted,
+          scanType: 'full',
+          overallScore: combinedScore,
+          grade:
+            typeof combinedScore === 'number'
+              ? scoreToGrade(combinedScore)
+              : newestCompleted.grade,
+          categoryScoresJson: {
+            ...((latestRepoRun.categoryScoresJson ?? {}) as Record<string, number>),
+            ...((latestLiveRun.categoryScoresJson ?? {}) as Record<string, number>),
+          },
+          summaryJson: {
+            ...((latestRepoRun.summaryJson ?? {}) as Record<string, unknown>),
+            ...((latestLiveRun.summaryJson ?? {}) as Record<string, unknown>),
+            combinedLiveRunId: latestLiveRun.id,
+            combinedRepoRunId: latestRepoRun.id,
+          },
+        };
+      }
 
       const checklistItems = await tx
         .select()

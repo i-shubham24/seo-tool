@@ -32,7 +32,7 @@ export interface SecurityFinding {
 export interface SecurityChecklistUpdate {
   checklistScope: 'production_103' | 'architecture_resilience';
   itemKey: string;
-  status: 'pass' | 'fail' | 'warn';
+  status: 'pass' | 'fail' | 'warn' | 'not_applicable';
   autoSource: string;
   evidenceSummary: string;
 }

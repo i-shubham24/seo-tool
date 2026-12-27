@@ -101,8 +101,15 @@ export function SecurityOverviewTab({
     { label: 'Exposures & CORS', val: catScores.exposureCors },
     { label: 'JS & Secrets', val: catScores.jsSecrets },
     { label: 'External Intel', val: catScores.externalIntel },
-    { label: 'Code / Dependencies', val: catScores.dependencies ?? catScores.injectionSsrf },
+    { label: 'Code Injection & SSRF', val: catScores.injectionSsrf },
+    { label: 'Code Auth & RBAC', val: catScores.authRbac },
+    { label: 'Dependencies (CVEs)', val: catScores.dependencies },
   ].filter((c) => typeof c.val === 'number');
+
+  const isCombined = Boolean(
+    latestRun?.summaryJson?.combinedLiveRunId &&
+      latestRun?.summaryJson?.combinedRepoRunId
+  );
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -115,7 +122,7 @@ export function SecurityOverviewTab({
             </h2>
             {latestRun?.grade && (
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FDF2EE] text-[#C26040] border border-[#F3D5CA]">
-                Grade {latestRun.grade} · {latestRun.overallScore}/100
+                {isCombined ? 'Combined ' : ''}Grade {latestRun.grade} · {latestRun.overallScore}/100
               </span>
             )}
           </div>

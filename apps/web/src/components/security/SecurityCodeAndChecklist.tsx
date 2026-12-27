@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { finishTrackedTask, startTrackedTask } from '@/lib/task-tracker';
+import {
+  dismissTrackedTask,
+  finishTrackedTask,
+  startTrackedTask,
+} from '@/lib/task-tracker';
 import { Select } from '@/components/ui/Select';
 import {
   ClipboardCheck,
@@ -38,6 +42,7 @@ export interface SecurityRepoSummary {
   isPrivate: boolean;
   tokenConfigured?: boolean;
   lastScannedAt: string | Date | null;
+  lastError?: string | null;
 }
 
 const QA_SCENARIOS = [
@@ -124,10 +129,15 @@ export function SecurityCodeAndReposTab({
       const data = (await res.json()) as { error?: string; runId?: string };
       if (!res.ok) throw new Error(data.error ?? 'Failed to queue scan');
       setStatusMsg(`Queued combined Git clone + OSV.dev + static audit across ${repoConnections.length} repo(s) (Run ${data.runId?.slice(0, 8)}).`);
-      finishTrackedTask(taskId, 'completed', {
-        label: 'Repo Security Audit Queued',
-        detail: `Run ${data.runId?.slice(0, 8)} running in background`,
-      });
+      dismissTrackedTask(taskId);
+      if (data.runId) {
+        startTrackedTask({
+          id: `sec-run-${data.runId}`,
+          label: `REPO Scan Running (${repoConnections.length} repos)`,
+          detail: `Cloning & scanning ${repoConnections.length} repository(s)...`,
+          href: `/security?project=${projectId}&view=findings`,
+        });
+      }
       await onUpdated();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Queue failed';
@@ -251,6 +261,19 @@ export function SecurityCodeAndReposTab({
                   <div className="text-[11px] text-[#6B7280] font-mono truncate mt-0.5">
                     {rc.repoUrl} · {rc.defaultBranch}
                   </div>
+                  {rc.lastError ? (
+                    <div className="text-[11px] text-[#DC2626] mt-0.5 truncate">
+                      Clone error: {rc.lastError}
+                    </div>
+                  ) : rc.lastScannedAt ? (
+                    <div className="text-[11px] text-[#16A34A] mt-0.5">
+                      Last scanned cleanly
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[#D97757] mt-0.5">
+                      Not scanned yet — click Scan All
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"

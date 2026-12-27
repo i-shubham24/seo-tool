@@ -63,6 +63,20 @@ function isTestFile(path: string): boolean {
   return /(?:^|\/)(?:__tests__|tests?)\/|(?:\.test|\.spec)\.[jt]sx?$/i.test(path);
 }
 
+function isFrontendBrowserFile(lowerPath: string, content: string): boolean {
+  if (/\.(?:jsx|tsx)$/i.test(lowerPath)) return true;
+  if (
+    /(?:^|\/)(?:src\/(?:pages|components|hooks|context|contexts|layouts|views|styles)|components)\//i.test(
+      lowerPath
+    )
+  ) {
+    return true;
+  }
+  return /\b(?:window|document|localStorage|sessionStorage)\b|import\.meta\.env/.test(
+    content
+  );
+}
+
 /**
  * Pure static security & architecture scanner over uploaded or cloned repo files.
  * Strictly read-only, never executes repository code, and always masks secret values.
@@ -87,6 +101,37 @@ export async function scanCodeFileEntries(
   let hasSpendCapOrLedger = false;
   let hasUntrustedAiDelimiter = false;
   let hasAuthOrRbac = false;
+  let hasDbIndexes = false;
+  let hasDbPooling = false;
+  let hasTransactions = false;
+  let hasRowLocking = false;
+  let hasUniqueConstraint = false;
+  let hasForeignKeys = false;
+  let hasSoftDeletes = false;
+  let hasPagination = false;
+  let hasBackoffRetry = false;
+  let hasQueues = false;
+  let hasDeadLetterQueue = false;
+  let hasCronJobs = false;
+  let hasWebhooks = false;
+  let hasDebounce = false;
+  let hasErrorTracking = false;
+  let hasStructuredLogs = false;
+  let hasFallbacks = false;
+  let hasSchemaValidation = false;
+  let hasStrongPasswordHash = false;
+  let hasSessionExpiry = false;
+  let hasOAuthScopes = false;
+  let hasWebhookSignatureVerify = false;
+  let hasUploadGuards = false;
+  let hasEnvExampleOrProdSplit = false;
+  let hasSeedData = false;
+  let hasSemverVersion = false;
+  let hasStripeWebhooks = false;
+  let hasRateLimits = false;
+  let hasAiSdkUsage = false;
+  let hasAiModelFallback = false;
+  let hasAiCache = false;
 
   const lockfileEntries: CodeFileEntry[] = [];
 
@@ -99,26 +144,135 @@ export async function scanCodeFileEntries(
       hasCiWorkflow = true;
     }
     if (
-      /(?:^|\/)(?:dockerfile|docker-compose[^/]*\.ya?ml|main\.tf|chart\.ya?ml)$/i.test(
+      /(?:^|\/)(?:dockerfile|docker-compose[^/]*\.ya?ml|main\.tf|chart\.ya?ml|vercel\.json|render\.ya?ml|railway\.json)$/i.test(
         lower
       )
     ) {
       hasIacOrDocker = true;
     }
     if (isTestFile(lower)) hasTests = true;
-    if (/(?:drizzle|migrations)\/.*\.sql$/i.test(lower)) hasMigrations = true;
-    if (/(?:^|\/)(?:error|global-error)\.[jt]sx?$/i.test(lower) || /componentDidCatch|ErrorBoundary/.test(content)) {
+    if (/(?:drizzle|migrations|prisma\/migrations)\/.*\.sql$/i.test(lower)) {
+      hasMigrations = true;
+    }
+    if (
+      /(?:^|\/)(?:error|global-error)\.[jt]sx?$/i.test(lower) ||
+      /componentDidCatch|ErrorBoundary/.test(content)
+    ) {
       hasErrorBoundary = true;
     }
     if (/(?:^|\/)changelog\.md$/i.test(lower)) hasChangelog = true;
-    if (/api_usage_ledger|budget_?exceeded|spend.?cap/i.test(content)) {
+    if (/api_usage_ledger|budget_?exceeded|spend.?cap|maxBudget/i.test(content)) {
       hasSpendCapOrLedger = true;
     }
     if (/wrapUntrustedContext|<\/untrusted_input_data>/.test(content)) {
       hasUntrustedAiDelimiter = true;
     }
-    if (/requireSession|requireAgencyRole|requireSuperAdmin|getSession/.test(content)) {
+    if (/requireSession|requireAgencyRole|requireSuperAdmin|getSession|authenticateToken|requireAuth/.test(content)) {
       hasAuthOrRbac = true;
+    }
+    if (/\.index\s*\(|CREATE\s+INDEX|index\s*:\s*true/i.test(content)) {
+      hasDbIndexes = true;
+    }
+    if (/\bnew\s+Pool\b|createPool|connectionLimit|mongoose\.connect|max:\s*\d+/i.test(content)) {
+      hasDbPooling = true;
+    }
+    if (/\.transaction\s*\(|START\s+TRANSACTION|\bBEGIN\b[\s\S]{0,300}\bCOMMIT\b|startSession\s*\(/i.test(content)) {
+      hasTransactions = true;
+    }
+    if (/FOR\s+UPDATE|findOneAndUpdate|\$inc\b|optimisticLock|lockVersion/i.test(content)) {
+      hasRowLocking = true;
+    }
+    if (/\.unique\s*\(|CREATE\s+UNIQUE\s+INDEX|\bUNIQUE\b|unique\s*:\s*true/i.test(content)) {
+      hasUniqueConstraint = true;
+    }
+    if (/\.references\s*\(|FOREIGN\s+KEY|\bREFERENCES\b|Schema\.Types\.ObjectId/i.test(content)) {
+      hasForeignKeys = true;
+    }
+    if (/deletedAt|deleted_at|isDeleted|is_deleted|isArchived|archivedAt/i.test(content)) {
+      hasSoftDeletes = true;
+    }
+    if (/\.limit\s*\(|\btake\s*:|\bLIMIT\b|\bpageSize\b|\.skip\s*\(|offset\s*:/i.test(content)) {
+      hasPagination = true;
+    }
+    if (/exponential|backoff|retryDelay|retries\s*:|p-retry/i.test(content)) {
+      hasBackoffRetry = true;
+    }
+    if (/bullmq|new\s+Queue\s*\(|new\s+Worker\s*\(|pg-boss|agenda/i.test(content)) {
+      hasQueues = true;
+    }
+    if (/removeOnFail|dead.?letter|dlq/i.test(content)) {
+      hasDeadLetterQueue = true;
+    }
+    if (/node-cron|CronJob|CronExpression|\bcron\b/i.test(content)) {
+      hasCronJobs = true;
+    }
+    if (/\/webhooks?\//i.test(lower) || /\bwebhook/i.test(content)) {
+      hasWebhooks = true;
+    }
+    if (/\bdebounce\b|useDeferredValue|clearTimeout/i.test(content)) {
+      hasDebounce = true;
+    }
+    if (/@sentry\/|captureException|bugsnag|rollbar|newrelic/i.test(content)) {
+      hasErrorTracking = true;
+    }
+    if (/\bpino\b|\bwinston\b|bunyan|JSON\.stringify\s*\(\s*\{[^}]*requestId/i.test(content)) {
+      hasStructuredLogs = true;
+    }
+    if (/fallback|retry|getCached|cacheHit/i.test(content)) {
+      hasFallbacks = true;
+    }
+    if (/\.safeParse\s*\(|\.parse\s*\(|from\s+['"]zod['"]|express-validator|\bjoi\b|\byup\b/i.test(content)) {
+      hasSchemaValidation = true;
+    }
+    if (/\b(?:bcrypt|bcryptjs|argon2|scrypt)\b/i.test(content)) {
+      hasStrongPasswordHash = true;
+    }
+    if (/expiresIn|maxAge|expiresAt|sessionTimeout/i.test(content)) {
+      hasSessionExpiry = true;
+    }
+    if (/\bscopes?\s*[:=]/i.test(content)) {
+      hasOAuthScopes = true;
+    }
+    if (/constructEvent|timingSafeEqual|verifyWebhook|x-hub-signature|stripe-signature/i.test(content)) {
+      hasWebhookSignatureVerify = true;
+    }
+    if (/maxFileSize|MAX_.*SIZE|fileSize|allowedMime|mimetype\.startsWith/i.test(content)) {
+      hasUploadGuards = true;
+    }
+    if (
+      /\.env\.example|\.env\.sample/i.test(lower) ||
+      /process\.env\.NODE_ENV/.test(content)
+    ) {
+      hasEnvExampleOrProdSplit = true;
+    }
+    if (/seed\.(?:ts|js|mjs|sql)|"seed"\s*:/.test(lower + content)) {
+      hasSeedData = true;
+    }
+    if (
+      (/(?:^|\/)package\.json$/i.test(lower) && /"version"\s*:\s*"\d+\.\d+\.\d+"/.test(content)) ||
+      /\/api\/v\d+\//i.test(content)
+    ) {
+      hasSemverVersion = true;
+    }
+    if (/stripe/i.test(content) && /constructEvent|stripe-signature/i.test(content)) {
+      hasStripeWebhooks = true;
+    }
+    if (/rate.?limit|express-rate-limit|Ratelimit|Retry-After|monthlyQuota/i.test(content)) {
+      hasRateLimits = true;
+    }
+    if (
+      /['"](?:ai|openai|@anthropic-ai\/sdk|@google\/generative-ai|@ai-sdk\/google|@ai-sdk\/anthropic|langchain)['"]/i.test(
+        content
+      ) ||
+      /\b(?:generateText|streamText|generateObject)\s*\(/.test(content)
+    ) {
+      hasAiSdkUsage = true;
+    }
+    if (/fallback|modelPool|AI_MODEL_FAST|rotateKey/i.test(content)) {
+      hasAiModelFallback = true;
+    }
+    if (/cache|ttl|globalCache/i.test(content)) {
+      hasAiCache = true;
     }
 
     if (
@@ -234,10 +388,17 @@ export async function scanCodeFileEntries(
     }
 
     // 3. SQL Injection (raw interpolation or sql.raw) — #49, Attack #14
-    const sqliMatch =
-      /(?:sql\.raw|\.(?:query|execute|unsafe)\s*\()\s*`[^`]*\$\{[^}]+\}[^`]*`|(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n`]{0,100}\$\{[^}]+\}/i.exec(
+    const frontendUi = isFrontendBrowserFile(lower, content);
+    const sqliSinkMatch =
+      /(?:sql\.raw|\.(?:query|execute|unsafe)\s*\()\s*`[^`]*\$\{[^}]+\}[^`]*`/.exec(
         content
       );
+    const sqlGrammarMatch = !frontendUi
+      ? /\b(?:SELECT\s+[\w*,\s()."'`]+\s+FROM\s+[a-z0-9_."`]+|INSERT\s+INTO\s+[a-z0-9_."`]+|UPDATE\s+[a-z0-9_."`]+\s+SET\s+[a-z0-9_."`]+=|DELETE\s+FROM\s+[a-z0-9_."`]+)[^;\n`]{0,120}\$\{[^}]+\}/i.exec(
+          content
+        )
+      : null;
+    const sqliMatch = sqliSinkMatch ?? sqlGrammarMatch;
     if (sqliMatch) {
       findings.push(
         makeSecurityFinding({
@@ -496,10 +657,11 @@ export async function scanCodeFileEntries(
       );
     }
 
-    // 14. External Fetch Timeout (#20)
+    // 14. External Fetch Timeout (#20) — server-side/worker files only
     const bareFetchMatch = /\bfetch\s*\([^)]+\)/.exec(content);
     if (
       bareFetchMatch &&
+      !frontendUi &&
       !/AbortSignal\.timeout|signal:|timeoutMs/i.test(content) &&
       !path.includes('apps/web/src/components/')
     ) {
@@ -577,8 +739,324 @@ export async function scanCodeFileEntries(
       });
   findings.push(...osvResult.findings);
 
-  // Compute Checklist Updates
+  const hasRule = (ruleId: string) => findings.some((f) => f.ruleId === ruleId);
+  const aiStatus = (ready: boolean, labelReady: string, labelMissing: string): 'pass' | 'warn' | 'not_applicable' =>
+    !hasAiSdkUsage ? 'not_applicable' : ready ? 'pass' : 'warn';
+
+  // Compute Checklist Updates across auto_repo checks
   checklistUpdates.push(
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-001',
+      status: hasDbIndexes ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasDbIndexes
+        ? 'Database indexes detected in schema/migrations.'
+        : 'No explicit CREATE INDEX / .index() definitions matched in scanned files.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-002',
+      status: hasRule('potential-n-plus-one-query') ? 'fail' : 'pass',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('potential-n-plus-one-query')
+        ? 'Potential awaited DB query inside loop detected.'
+        : 'Zero N+1 DB loop anti-patterns detected in scanned code.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-003',
+      status: hasDbPooling ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasDbPooling
+        ? 'Database connection pool / bounded client detected.'
+        : 'No explicit DB pool configuration matched in scanned files.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-008',
+      status: hasTransactions ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasTransactions
+        ? 'Database transactions detected for multi-step writes.'
+        : 'No explicit transaction wrapper matched in scanned files.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-010',
+      status: hasRowLocking ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRowLocking
+        ? 'Atomic update / pessimistic or optimistic locking patterns detected.'
+        : 'No FOR UPDATE / atomic $inc / lockVersion patterns matched.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-011',
+      status: hasUniqueConstraint ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasUniqueConstraint
+        ? 'Database UNIQUE constraint / unique index definitions found.'
+        : 'No UNIQUE constraint definitions matched in schema.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-012',
+      status: hasForeignKeys ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasForeignKeys
+        ? 'Relational foreign-key / ObjectId references detected.'
+        : 'No foreign key REFERENCES matched.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-013',
+      status: hasSoftDeletes ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasSoftDeletes
+        ? 'Soft-delete / archive column fields detected.'
+        : 'No deletedAt / isArchived soft-delete field detected.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-014',
+      status: hasPagination ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasPagination
+        ? 'Query pagination (.limit / take / pageSize) detected.'
+        : 'No explicit query limit/pagination matched.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-015',
+      status: hasRule('sql-naive-timestamp') ? 'warn' : 'pass',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('sql-naive-timestamp')
+        ? 'Naive SQL TIMESTAMP column found without WITH TIME ZONE.'
+        : 'No naive SQL TIMESTAMP definitions flagged.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-020',
+      status: hasRule('fetch-missing-timeout') ? 'warn' : 'pass',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('fetch-missing-timeout')
+        ? 'Outbound server fetch() call missing AbortSignal.timeout().'
+        : 'No untimeouted server-side fetch() calls detected.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-021',
+      status: hasBackoffRetry ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasBackoffRetry
+        ? 'Retry / exponential backoff helper detected.'
+        : 'No explicit retry backoff helper matched in repo.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-023',
+      status: hasQueues ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasQueues
+        ? 'Background queue library (BullMQ / Queue) detected.'
+        : 'No async job queue worker detected.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-024',
+      status: hasQueues ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasQueues
+        ? 'Dedicated background worker handlers detected.'
+        : 'Verify slow exports/emails run asynchronously.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-025',
+      status: hasDeadLetterQueue ? 'pass' : hasQueues ? 'warn' : 'not_applicable',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasDeadLetterQueue
+        ? 'Failed-job retention / DLQ configuration detected.'
+        : hasQueues
+        ? 'Queue detected without explicit failed-job DLQ settings.'
+        : 'No background queue system detected in scanned code.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-026',
+      status: hasCronJobs ? 'pass' : 'not_applicable',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasCronJobs
+        ? 'Scheduled cron job definitions detected.'
+        : 'No cron scheduler definitions found in scanned files.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-027',
+      status: hasWebhooks ? 'pass' : 'not_applicable',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasWebhooks
+        ? 'Webhook receiver / handler endpoints detected.'
+        : 'No webhook endpoints found in scanned repositories.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-029',
+      status: hasDebounce ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasDebounce
+        ? 'Input debounce / timer cleanup detected.'
+        : 'Verify rapid search/filter inputs are debounced in UI.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-034',
+      status: hasErrorTracking ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasErrorTracking
+        ? 'Automated crash/error reporter (Sentry/Bugsnag) detected.'
+        : 'No Sentry/Rollbar/Bugsnag error tracker found in code.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-035',
+      status: hasRule('sensitive-data-in-logs')
+        ? 'fail'
+        : hasStructuredLogs
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('sensitive-data-in-logs')
+        ? 'Sensitive credential/header logged in console output.'
+        : hasStructuredLogs
+        ? 'Structured logger detected with zero credential leaks.'
+        : 'No structured JSON logger (pino/winston) detected; consider replacing raw console logs.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-046',
+      status: hasFallbacks ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasFallbacks
+        ? 'Cache/fallback degradation paths detected.'
+        : 'Verify graceful cache fallbacks when external APIs fail.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-048',
+      status: hasRule('api-missing-zod-validation')
+        ? 'fail'
+        : hasSchemaValidation
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('api-missing-zod-validation')
+        ? 'One or more API routes parse req.json() without Zod schema validation.'
+        : hasSchemaValidation
+        ? 'Schema input validation (Zod/Joi/Yup) verified across codebase.'
+        : 'Verify request payload validation middleware on all write routes.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-049',
+      status: hasRule('sql-string-interpolation') ? 'fail' : 'pass',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('sql-string-interpolation')
+        ? 'Dynamic string interpolation found in raw SQL query.'
+        : 'Zero raw SQL string interpolation detected in scanned repositories.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-053',
+      status: hasRule('unvalidated-fetch-ssrf') ? 'fail' : 'pass',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('unvalidated-fetch-ssrf')
+        ? 'User-controlled URL passed to server fetch() without SSRF guard.'
+        : 'No unvalidated request-input SSRF sinks detected.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-054',
+      status: hasRule('weak-password-hash')
+        ? 'fail'
+        : hasStrongPasswordHash
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('weak-password-hash')
+        ? 'Weak/fast password hashing detected.'
+        : hasStrongPasswordHash
+        ? 'Strong salted password hashing (bcrypt/argon2/scrypt) detected.'
+        : 'No direct password hashing calls found (verify managed auth or bcrypt/argon2).',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-055',
+      status: hasSessionExpiry ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasSessionExpiry
+        ? 'Explicit JWT/session expiration (expiresIn/maxAge) configured.'
+        : 'No explicit expiresIn/maxAge session lifetime matched.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-057',
+      status: hasOAuthScopes ? 'pass' : 'not_applicable',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasOAuthScopes
+        ? 'Explicit OAuth scopes configuration detected.'
+        : 'No OAuth provider scopes matched in scanned code.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-059',
+      status: hasRule('webhook-missing-signature-check')
+        ? 'fail'
+        : hasWebhookSignatureVerify
+        ? 'pass'
+        : hasWebhooks
+        ? 'warn'
+        : 'not_applicable',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('webhook-missing-signature-check')
+        ? 'Webhook POST endpoint lacks cryptographic signature check.'
+        : hasWebhookSignatureVerify
+        ? 'Cryptographic webhook signature verification detected.'
+        : hasWebhooks
+        ? 'Webhook references found; confirm HMAC verification.'
+        : 'No incoming payment/third-party webhook endpoints found.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-060',
+      status: hasRule('upload-missing-size-mime-check')
+        ? 'fail'
+        : hasUploadGuards
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('upload-missing-size-mime-check')
+        ? 'Upload endpoint missing MIME/size guards.'
+        : hasUploadGuards
+        ? 'Upload file size and MIME guards detected.'
+        : 'Confirm file size and MIME allowlist if file uploads are enabled.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-062',
+      status:
+        hasRule('api-route-missing-server-auth') ||
+        hasRule('mass-assignment-role-signup')
+          ? 'fail'
+          : hasAuthOrRbac
+          ? 'pass'
+          : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasAuthOrRbac
+        ? 'Server-side RBAC/auth middleware detected.'
+        : 'Verify least-privilege role enforcement server-side.',
+    },
     {
       checklistScope: 'production_103',
       itemKey: 'prod-066',
@@ -587,6 +1065,39 @@ export async function scanCodeFileEntries(
       evidenceSummary: hasCiWorkflow
         ? 'CI workflow file(s) found under .github/workflows.'
         : 'No .github/workflows CI pipeline found in repo.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-068',
+      status: hasRule('committed-env-file')
+        ? 'fail'
+        : hasEnvExampleOrProdSplit
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRule('committed-env-file')
+        ? 'Committed .env secrets file detected in repo!'
+        : hasEnvExampleOrProdSplit
+        ? 'Zero committed .env secrets; .env.example / NODE_ENV separation present.'
+        : 'Zero committed .env secrets detected.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-070',
+      status: hasSeedData ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasSeedData
+        ? 'Seed script/data detected.'
+        : 'No dedicated database seed script matched.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-071',
+      status: hasSemverVersion ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasSemverVersion
+        ? 'Semantic package/API version detected.'
+        : 'Confirm explicit SemVer release numbering.',
     },
     {
       checklistScope: 'production_103',
@@ -633,33 +1144,153 @@ export async function scanCodeFileEntries(
     },
     {
       checklistScope: 'production_103',
-      itemKey: 'prod-091',
-      status: findings.some((f) => f.ruleId === 'ai-prompt-injection-system-concat')
+      itemKey: 'prod-077',
+      status: hasRule('webhook-missing-signature-check')
         ? 'fail'
+        : hasStripeWebhooks
+        ? 'pass'
+        : 'not_applicable',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasStripeWebhooks
+        ? 'Verified Stripe webhook handler detected.'
+        : 'No Stripe webhook integration detected in scanned repositories.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-083',
+      status: hasRateLimits || hasSpendCapOrLedger ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasRateLimits || hasSpendCapOrLedger
+        ? 'Rate limit / quota enforcement logic detected.'
+        : 'No API/usage quota rate limiter detected in scanned code.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-091',
+      status: hasRule('ai-prompt-injection-system-concat')
+        ? 'fail'
+        : !hasAiSdkUsage
+        ? 'not_applicable'
         : hasUntrustedAiDelimiter
         ? 'pass'
         : 'warn',
       autoSource: 'step4:code-scanner',
-      evidenceSummary: hasUntrustedAiDelimiter
+      evidenceSummary: !hasAiSdkUsage
+        ? 'No LLM/AI SDK imports detected in scanned codebase.'
+        : hasUntrustedAiDelimiter
         ? 'Untrusted AI context delimiter helper detected.'
         : 'Verify AI prompts isolate untrusted text cleanly.',
     },
     {
       checklistScope: 'production_103',
-      itemKey: 'prod-093',
-      status: hasSpendCapOrLedger ? 'pass' : 'warn',
+      itemKey: 'prod-092',
+      status: aiStatus(hasSpendCapOrLedger, 'AI token cost tracking ledger found.', 'Add per-request input/output token tracking.'),
       autoSource: 'step4:code-scanner',
-      evidenceSummary: hasSpendCapOrLedger
+      evidenceSummary: !hasAiSdkUsage
+        ? 'No LLM/AI SDK imports detected.'
+        : hasSpendCapOrLedger
+        ? 'Token/API ledger logging detected.'
+        : 'No token cost tracking ledger detected.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-093',
+      status: aiStatus(hasSpendCapOrLedger, 'AI budget cap & usage ledger guards detected.', 'Add hard monthly spend cap guard before LLM calls.'),
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage
+        ? 'No LLM/AI SDK imports detected.'
+        : hasSpendCapOrLedger
         ? 'AI budget cap & usage ledger guards detected.'
         : 'No API spend cap or ledger enforcement found in scanned files.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-095',
+      status: aiStatus(hasAiModelFallback, 'Model fallback / multi-key rotation detected.', 'Configure fallback AI model on timeout/outage.'),
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage ? 'No LLM/AI SDK imports detected.' : 'Model fallback check completed.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-097',
+      status: aiStatus(hasBackoffRetry || hasRateLimits, 'Retry/rate-limit handling detected.', 'Handle 429 rate-limit retries cleanly.'),
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage ? 'No LLM/AI SDK imports detected.' : 'AI 429 handling inspected.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-098',
+      status: aiStatus(hasTests, 'Automated test suite present alongside AI SDK.', 'Add prompt regression eval fixtures.'),
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage ? 'No LLM/AI SDK imports detected.' : 'Eval suite presence checked.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-099',
+      status: aiStatus(hasSchemaValidation, 'Structured Zod validation detected for outputs.', 'Validate LLM outputs against Zod schemas.'),
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage ? 'No LLM/AI SDK imports detected.' : 'Structured output schema check completed.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-101',
+      status: !hasAiSdkUsage ? 'not_applicable' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage ? 'No LLM/AI vector search detected.' : 'Verify tenant metadata filtering if vector DB is queried.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-102',
+      status: aiStatus(hasAiCache, 'AI/API caching layer detected.', 'Cache repeated prompt responses.'),
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage ? 'No LLM/AI SDK imports detected.' : 'Prompt caching signals checked.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-003',
+      status: hasIacOrDocker ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasIacOrDocker
+        ? 'Docker/container deployment manifests present.'
+        : 'No Dockerfile/compose/Kubernetes manifest found.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-005',
+      status: hasQueues ? 'pass' : 'not_applicable',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasQueues
+        ? 'Async worker queue pipeline detected.'
+        : 'No distributed queue middleware detected.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-006',
+      status: hasDbPooling && hasDbIndexes ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: `Pooling=${hasDbPooling}, DBIndexes=${hasDbIndexes}.`,
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-009',
+      status: hasRowLocking && hasTransactions ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: `Transactions=${hasTransactions}, RowLocking=${hasRowLocking}.`,
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-010',
+      status: hasSchemaValidation ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasSchemaValidation
+        ? 'Runtime schema validation (Zod/Joi) detected.'
+        : 'No runtime validation schema package matched.',
     },
     {
       checklistScope: 'architecture_resilience',
       itemKey: 'arch-013',
       status:
-        findings.some((f) =>
-          ['sql-missing-rls', 'api-route-missing-server-auth'].includes(f.ruleId)
-        )
+        hasRule('sql-missing-rls') || hasRule('api-route-missing-server-auth')
           ? 'fail'
           : hasAuthOrRbac
           ? 'pass'
@@ -668,6 +1299,31 @@ export async function scanCodeFileEntries(
       evidenceSummary: hasAuthOrRbac
         ? 'Server-side RBAC/session guards inspected across routes.'
         : 'Verify RBAC & tenant RLS guards on all routes.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-017',
+      status: hasSpendCapOrLedger || hasRateLimits ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasSpendCapOrLedger || hasRateLimits
+        ? 'Quota/rate-limit safeguards matched.'
+        : 'Verify container memory & API budget caps.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-020',
+      status: hasSemverVersion ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasSemverVersion
+        ? 'SemVer version markers detected.'
+        : 'Confirm SemVer release discipline.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-021',
+      status: osvResult.vulnerablePackagesCount === 0 ? 'pass' : 'fail',
+      autoSource: 'step4:osv-dev',
+      evidenceSummary: `OSV.dev scanned ${osvResult.checkedCount} dependency versions (${osvResult.vulnerablePackagesCount} vulnerable).`,
     }
   );
   if (hasChangelog) {

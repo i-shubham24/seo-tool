@@ -160,6 +160,24 @@ describe('Step 4 — Codebase Static Scanner & OSV.dev CVE Audit', () => {
           path: 'apps/web/src/__tests__/sample.test.ts',
           content: 'it("works", () => {});',
         },
+        {
+          path: 'frontend/src/pages/admin/Categories.jsx',
+          content: `
+            export function Categories({ parent }) {
+              return <label>{\`Select parent category \${parent.name} or Update \${parent.id}\`}</label>;
+            }
+          `,
+        },
+        {
+          path: 'frontend/src/lib/api.js',
+          content: `
+            const base = import.meta.env.VITE_API_URL;
+            export async function getParts() {
+              const token = localStorage.getItem('token');
+              return fetch(\`\${base}/parts\`, { headers: { Authorization: \`Bearer \${token}\` } });
+            }
+          `,
+        },
       ],
       { skipOsv: true }
     );
@@ -167,5 +185,6 @@ describe('Step 4 — Codebase Static Scanner & OSV.dev CVE Audit', () => {
     expect(clean.findings).toHaveLength(0);
     expect(clean.overallScore).toBe(100);
     expect(clean.grade).toBe('A+');
+    expect(clean.checklistUpdates.some((u) => u.itemKey === 'prod-049' && u.status === 'pass')).toBe(true);
   });
 });

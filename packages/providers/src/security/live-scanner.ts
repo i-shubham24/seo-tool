@@ -240,11 +240,168 @@ export async function runLiveSecurityScan(
     )
   );
 
+  const liveAutoChecks: SecurityChecklistUpdate[] = [
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-016',
+      status:
+        headersMap['cache-control'] ||
+        headersMap['cf-cache-status'] ||
+        headersMap['etag']
+          ? 'pass'
+          : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: headersMap['cache-control']
+        ? `cache-control=${headersMap['cache-control'].slice(0, 60)}`
+        : 'No cache-control or ETag header observed on homepage.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-031',
+      status:
+        headersMap['cf-ray'] ||
+        headersMap['x-vercel-id'] ||
+        headersMap['x-amz-cf-id'] ||
+        /cloudflare|vercel|fastly|akamai/i.test(headersMap['server'] ?? '')
+          ? 'pass'
+          : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: headersMap['cf-ray']
+        ? 'Cloudflare edge CDN active (cf-ray present).'
+        : headersMap['server']
+        ? `Origin server=${headersMap['server']}`
+        : 'No CDN edge headers detected.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-032',
+      status:
+        /<picture|<source|loading=["']lazy["']|\.webp|srcset=/i.test(homepageHtml)
+          ? 'pass'
+          : /<img\b/i.test(homepageHtml)
+          ? 'warn'
+          : 'pass',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: /<picture|loading=["']lazy["']|\.webp|srcset=/i.test(homepageHtml)
+        ? 'Responsive/WebP/lazy-loaded image markup detected.'
+        : 'Images found without responsive srcset/lazy-loading attributes.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-033',
+      status: jsEval.jsBytesAnalyzed <= 800_000 ? 'pass' : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: `Inspected ${Math.round(jsEval.jsBytesAnalyzed / 1024)} KB of homepage script assets.`,
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-087',
+      status:
+        /cookie.?consent|cookie.?banner|onetrust|cookiebot|accept.?cookies/i.test(
+          homepageHtml
+        )
+          ? 'pass'
+          : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: /cookie.?consent|cookie.?banner|onetrust|cookiebot/i.test(
+        homepageHtml
+      )
+        ? 'Cookie consent signals detected in HTML.'
+        : 'No visible cookie consent banner text matched in SSR HTML (verify SPA hydration).',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-088',
+      status:
+        findings.some((f) => f.ruleId === 'missing-referrer-policy')
+          ? 'warn'
+          : 'pass',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: headersMap['referrer-policy']
+        ? `Referrer-Policy=${headersMap['referrer-policy']}`
+        : 'Referrer-Policy header absent on homepage response.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-089',
+      status:
+        /<html[^>]+lang=/i.test(homepageHtml) &&
+        (!/<img\b/i.test(homepageHtml) || /\balt=/i.test(homepageHtml))
+          ? 'pass'
+          : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: /<html[^>]+lang=/i.test(homepageHtml)
+        ? 'HTML lang attribute present.'
+        : 'Missing <html lang="..."> accessibility attribute in initial SSR document.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-090',
+      status:
+        /<title>[^<]{3,}<\/title>/i.test(homepageHtml) &&
+        /<meta[^>]+name=["']description["']/i.test(homepageHtml)
+          ? 'pass'
+          : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: /<title>[^<]{3,}<\/title>/i.test(homepageHtml)
+        ? 'Title and meta description signals checked in HTML.'
+        : 'Verify client-rendered meta description & <title> tags.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-002',
+      status:
+        headersMap['ratelimit-limit'] ||
+        headersMap['x-ratelimit-limit'] ||
+        headersMap['x-ratelimit-remaining']
+          ? 'pass'
+          : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary:
+        headersMap['ratelimit-limit'] || headersMap['x-ratelimit-limit']
+          ? 'Explicit RateLimit headers advertised.'
+          : 'No RateLimit-* response headers exposed on homepage.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-014',
+      status:
+        tls.authorized &&
+        (headersMap['strict-transport-security'] || headersMap['cf-ray'])
+          ? 'pass'
+          : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: `TLS=${tls.protocol ?? 'none'}, HSTS=${Boolean(headersMap['strict-transport-security'])}, Edge=${headersMap['cf-ray'] ? 'Cloudflare' : headersMap['server'] ?? 'origin'}.`,
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-015',
+      status: findings.some(
+        (f) => f.category === 'secrets' || f.category === 'js_leaks'
+      )
+        ? 'fail'
+        : 'pass',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary:
+        jsEval.sourceMapsExposed > 0
+          ? `${jsEval.sourceMapsExposed} exposed source map(s) / leak findings detected.`
+          : 'Zero client bundle secrets or exposed .env/.map paths on live scan.',
+    },
+    {
+      checklistScope: 'architecture_resilience',
+      itemKey: 'arch-019',
+      status: tls.alpnProtocol === 'h2' || tls.alpnProtocol === 'h3' ? 'pass' : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: `ALPN=${tls.alpnProtocol ?? 'http/1.1'}, TTFB=${latencyMs}ms.`,
+    },
+  ];
+
   const checklistUpdates = deduplicateChecklistUpdates([
     ...headersEval.checklistUpdates,
     ...tlsDnsEval.checklistUpdates,
     ...exposureEval.checklistUpdates,
     ...jsEval.checklistUpdates,
+    ...liveAutoChecks,
   ]);
 
   return {
@@ -281,7 +438,7 @@ export async function runLiveSecurityScan(
 export function deduplicateChecklistUpdates(
   updates: SecurityChecklistUpdate[]
 ): SecurityChecklistUpdate[] {
-  const rank = { fail: 3, warn: 2, pass: 1 } as const;
+  const rank = { fail: 4, warn: 3, pass: 2, not_applicable: 1 } as const;
   const map = new Map<string, SecurityChecklistUpdate>();
   for (const u of updates) {
     const k = `${u.checklistScope}:${u.itemKey}`;

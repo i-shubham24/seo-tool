@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   dismissTrackedTask,
+  finishTrackedTask,
   subscribeTrackedTasks,
   type TrackedTask,
 } from '@/lib/task-tracker';
@@ -42,10 +43,31 @@ export function OngoingTaskBadge({
   const [dismissedServerIds, setDismissedServerIds] = useState<Set<string>>(
     () => new Set()
   );
+  const prevServerTasksRef = useRef<
+    Map<string, { label: string; detail?: string; href?: string }>
+  >(new Map());
 
   useEffect(() => {
     return subscribeTrackedTasks(setClientTasks);
   }, []);
+
+  // When a server-reported queued/running background task finishes and disappears from props,
+  // convert it into a local Done acknowledgement card instead of silently vanishing.
+  useEffect(() => {
+    const currentMap = new Map(
+      serverActiveTasks.map((s) => [s.id, { label: s.label, detail: s.detail, href: s.href }])
+    );
+    for (const [prevId, prevMeta] of prevServerTasksRef.current.entries()) {
+      if (!currentMap.has(prevId) && !dismissedServerIds.has(prevId)) {
+        finishTrackedTask(prevId, 'completed', {
+          label: `${prevMeta.label.replace(/\s*\([^)]*\)$/, '')} Complete`,
+          detail: 'Click to inspect refreshed findings',
+          href: prevMeta.href,
+        });
+      }
+    }
+    prevServerTasksRef.current = currentMap;
+  }, [dismissedServerIds, serverActiveTasks]);
 
   // Merge local interactive tasks with server-reported running/queued jobs
   const mergedTasks: TrackedTask[] = [...clientTasks];

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -19,6 +19,7 @@ import {
 import {
   collectCodeFilesFromDirectory,
   deduplicateChecklistUpdates,
+  makeSecurityFinding,
   runLiveSecurityScan,
   scanCodeFileEntries,
   scoreToGrade,
@@ -50,6 +51,17 @@ function validateGitRepoCloneUrl(rawUrl: string): string {
   return parsed.toString();
 }
 
+async function runGitClone(args: string[]): Promise<void> {
+  await execFileAsync('git', args, {
+    timeout: 45_000,
+    maxBuffer: 1024 * 1024,
+    env: {
+      ...process.env,
+      GIT_TERMINAL_PROMPT: '0',
+    },
+  });
+}
+
 async function shallowCloneAndCollectFiles(input: {
   repoUrl: string;
   branch: string;
@@ -60,32 +72,44 @@ async function shallowCloneAndCollectFiles(input: {
   const tempDir = await mkdtemp(join(tmpdir(), 'ax-sec-clone-'));
 
   try {
-    const args: string[] = [];
+    const authArgs: string[] = [];
     if (input.plainToken) {
       const basic = Buffer.from(`x-access-token:${input.plainToken}`, 'utf8').toString(
         'base64'
       );
-      args.push('-c', `http.extraHeader=Authorization: Basic ${basic}`);
+      authArgs.push('-c', `http.extraHeader=Authorization: Basic ${basic}`);
     }
-    args.push(
-      'clone',
-      '--depth=1',
-      '--single-branch',
-      '--branch',
-      safeBranch,
-      '--',
-      safeUrl,
-      tempDir
-    );
 
-    await execFileAsync('git', args, {
-      timeout: 45_000,
-      maxBuffer: 1024 * 1024,
-      env: {
-        ...process.env,
-        GIT_TERMINAL_PROMPT: '0',
-      },
-    });
+    try {
+      await runGitClone([
+        ...authArgs,
+        'clone',
+        '--depth=1',
+        '--single-branch',
+        '--branch',
+        safeBranch,
+        '--',
+        safeUrl,
+        tempDir,
+      ]);
+    } catch (branchErr) {
+      // Fallback to remote HEAD default branch when repo uses master / trunk instead of main
+      if (safeBranch === 'main' || safeBranch === 'master') {
+        await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+        await mkdir(tempDir, { recursive: true });
+        await runGitClone([
+          ...authArgs,
+          'clone',
+          '--depth=1',
+          '--single-branch',
+          '--',
+          safeUrl,
+          tempDir,
+        ]);
+      } else {
+        throw branchErr;
+      }
+    }
 
     return await collectCodeFilesFromDirectory(tempDir);
   } finally {
@@ -152,31 +176,61 @@ export async function processSecurityAuditJob(
       summary.live = live.summary;
     }
 
+    const repoErrors = new Map<string, string>();
+    const repoSucceededIds = new Set<string>();
+
     if (payload.scanType === 'repo' || payload.scanType === 'full') {
       let files: CodeFileEntry[] = payload.inlineFiles ?? [];
       if (files.length === 0 && projectInfo.repos.length > 0) {
         const clonedSets = await Promise.all(
           projectInfo.repos.map(async (repo) => {
-            let plainToken: string | null = null;
-            if (repo.encryptedToken && repo.encryptionIv && repo.encryptionAuthTag) {
-              plainToken = decryptSecret({
-                encryptedRefreshToken: repo.encryptedToken,
-                encryptionIv: repo.encryptionIv,
-                encryptionAuthTag: repo.encryptionAuthTag,
-              });
-            }
-            const repoFiles = await shallowCloneAndCollectFiles({
-              repoUrl: repo.repoUrl,
-              branch: repo.defaultBranch,
-              plainToken,
-            });
             const multi = projectInfo.repos.length > 1;
             const rawTag = repo.repoLabel?.trim() || repo.repoRole || 'repo';
             const tag = rawTag.replace(/[^a-zA-Z0-9_-]/g, '-');
-            return repoFiles.map((f) => ({
-              path: multi ? `${tag}/${f.path}` : f.path,
-              content: f.content,
-            }));
+            try {
+              let plainToken: string | null = null;
+              if (repo.encryptedToken && repo.encryptionIv && repo.encryptionAuthTag) {
+                plainToken = decryptSecret({
+                  encryptedRefreshToken: repo.encryptedToken,
+                  encryptionIv: repo.encryptionIv,
+                  encryptionAuthTag: repo.encryptionAuthTag,
+                });
+              }
+              const repoFiles = await shallowCloneAndCollectFiles({
+                repoUrl: repo.repoUrl,
+                branch: repo.defaultBranch,
+                plainToken,
+              });
+              repoSucceededIds.add(repo.id);
+              return repoFiles.map((f) => ({
+                path: multi ? `${tag}/${f.path}` : f.path,
+                content: f.content,
+              }));
+            } catch (repoErr) {
+              const rawErr = repoErr instanceof Error ? repoErr.message : String(repoErr);
+              const safeErr = rawErr
+                .replace(/x-access-token:[^\s@]+/gi, 'x-access-token:***')
+                .replace(/Basic\s+[A-Za-z0-9+/=]+/gi, 'Basic ***')
+                .slice(0, 300);
+              repoErrors.set(repo.id, safeErr);
+              allFindings.push(
+                makeSecurityFinding({
+                  category: 'architecture_ops',
+                  ruleId: 'repo-clone-failed',
+                  checklistItemKeys: ['prod-066'],
+                  severity: 'medium',
+                  urlOrFile: repo.repoUrl,
+                  disambiguator: repo.id,
+                  title: `Failed to clone connected repository (${tag})`,
+                  description:
+                    'Git shallow clone failed for this repository. If private, add a read-only GitHub PAT or check branch name.',
+                  evidenceMasked: safeErr,
+                  recommendation:
+                    'Verify repository visibility, default branch name, or attach a read-only Contents PAT in Code & Deps.',
+                })
+              );
+              return [] as CodeFileEntry[];
+            }
           })
         );
         files = clonedSets.flat();
@@ -192,7 +246,12 @@ export async function processSecurityAuditJob(
           filesScanned: codeRes.filesScanned,
           dependenciesChecked: codeRes.dependenciesChecked,
           vulnerableDependencies: codeRes.vulnerableDependencies,
+          reposConnected: projectInfo.repos.length,
+          reposCloned: repoSucceededIds.size,
+          reposFailed: repoErrors.size,
         };
+      } else if (projectInfo.repos.length > 0 && repoErrors.size > 0) {
+        codeScore = 50;
       }
     }
 
@@ -221,10 +280,20 @@ export async function processSecurityAuditJob(
       });
 
       if (payload.scanType !== 'live' && projectInfo.repos.length > 0) {
-        await tx
-          .update(securityRepoConnections)
-          .set({ lastScannedAt: new Date(), lastError: null, updatedAt: new Date() })
-          .where(eq(securityRepoConnections.projectId, targetProject.id));
+        for (const repo of projectInfo.repos) {
+          const cloneErr = repoErrors.get(repo.id);
+          if (cloneErr) {
+            await tx
+              .update(securityRepoConnections)
+              .set({ lastError: cloneErr, updatedAt: new Date() })
+              .where(eq(securityRepoConnections.id, repo.id));
+          } else if (repoSucceededIds.has(repo.id)) {
+            await tx
+              .update(securityRepoConnections)
+              .set({ lastScannedAt: new Date(), lastError: null, updatedAt: new Date() })
+              .where(eq(securityRepoConnections.id, repo.id));
+          }
+        }
       }
     });
 
