@@ -976,6 +976,30 @@ export function registerSeoTools(
     },
     (args) => executeGetBacklinkOpportunities(runner, ctx, args)
   );
+
+  server.registerTool(
+    "get_security_audit",
+    {
+      title: "Get Latest Security Audit Findings & Score (Super Admin Only)",
+      description:
+        "Read-only access to the latest completed security & code hardening scan, score, category breakdown, and open findings (masked evidence + Gemini remediation patches) for coding agents to fix.",
+      inputSchema: LimitedProjectInputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    (args) => executeGetSecurityAudit(runner, ctx, args)
+  );
+
+  server.registerTool(
+    "get_security_checklist",
+    {
+      title: "Get 103-Point Pre-Launch & Architecture Security Checklist (Super Admin Only)",
+      description:
+        "Read-only access to failing, warning, and pending 103-point pre-launch checklist and architecture/resilience items under RLS.",
+      inputSchema: LimitedProjectInputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    (args) => executeGetSecurityChecklist(runner, ctx, args)
+  );
 }
 
 export async function executeGetV2GrowthSnapshot(
@@ -1289,6 +1313,171 @@ export async function executeGetBacklinkOpportunities(
       domain: project.normalized_domain,
       cachedBacklinkIntel: cacheRes.rows,
       outreachProspects: prospectsRes.rows,
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Tool 11: get_security_audit (Super-Admin-Only Read-Only Access)
+// ---------------------------------------------------------------------------
+export async function executeGetSecurityAudit(
+  runner: TenantDbRunner,
+  ctx: TenantContext,
+  input: { project_id: string; limit?: number }
+): Promise<CallToolResult> {
+  if (ctx.role !== "agency_super_admin") {
+    return jsonError("Forbidden: Security audit MCP tools require agency_super_admin role.");
+  }
+  const limit = Math.max(1, Math.min(100, input.limit ?? 25));
+
+  return runner(ctx, async (client) => {
+    const project = await fetchAccessibleProject(client, input.project_id);
+    if (!project) {
+      return jsonError("Project not found or not accessible under current tenant scope.");
+    }
+
+    const runRes = await client.query<{
+      id: string;
+      scan_type: string;
+      overall_score: number | null;
+      grade: string | null;
+      critical_count: number;
+      high_count: number;
+      medium_count: number;
+      category_scores_json: Record<string, number>;
+      completed_at: string | null;
+    }>(
+      `SELECT id, scan_type, overall_score, grade, critical_count, high_count, medium_count,
+              category_scores_json, completed_at::TEXT
+       FROM security_audit_runs
+       WHERE project_id = $1 AND status = 'completed'
+       ORDER BY completed_at DESC NULLS LAST, created_at DESC
+       LIMIT 1`,
+      [project.id]
+    );
+
+    const latestRun = runRes.rows[0] ?? null;
+    if (!latestRun) {
+      return jsonOk({
+        projectId: project.id,
+        domain: project.normalized_domain,
+        latestRun: null,
+        openFindings: [],
+      });
+    }
+
+    const issuesRes = await client.query<{
+      id: string;
+      category: string;
+      rule_id: string;
+      cwe_id: string | null;
+      owasp_ref: string | null;
+      severity: string;
+      status: string;
+      url_or_file: string;
+      line_number: number | null;
+      title: string;
+      evidence_masked: string | null;
+      recommendation: string | null;
+      ai_fix_json: unknown;
+    }>(
+      `SELECT id, category, rule_id, cwe_id, owasp_ref, severity, status,
+              url_or_file, line_number, title, evidence_masked, recommendation, ai_fix_json
+       FROM security_audit_issues
+       WHERE run_id = $1 AND status = 'open'
+       ORDER BY
+         CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
+         rule_id ASC
+       LIMIT $2`,
+      [latestRun.id, limit]
+    );
+
+    return jsonOk({
+      projectId: project.id,
+      domain: project.normalized_domain,
+      latestRun: {
+        id: latestRun.id,
+        scanType: latestRun.scan_type,
+        overallScore: latestRun.overall_score,
+        grade: latestRun.grade,
+        criticalCount: latestRun.critical_count,
+        highCount: latestRun.high_count,
+        mediumCount: latestRun.medium_count,
+        categoryScores: latestRun.category_scores_json,
+        completedAt: latestRun.completed_at,
+      },
+      openFindings: issuesRes.rows.map((r) => ({
+        id: r.id,
+        category: r.category,
+        ruleId: r.rule_id,
+        cweId: r.cwe_id,
+        owaspRef: r.owasp_ref,
+        severity: r.severity,
+        urlOrFile: r.url_or_file,
+        lineNumber: r.line_number,
+        title: r.title,
+        evidenceMasked: r.evidence_masked,
+        recommendation: r.recommendation,
+        aiFix: r.ai_fix_json ?? null,
+      })),
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Tool 12: get_security_checklist (Super-Admin-Only Read-Only Access)
+// ---------------------------------------------------------------------------
+export async function executeGetSecurityChecklist(
+  runner: TenantDbRunner,
+  ctx: TenantContext,
+  input: { project_id: string; limit?: number }
+): Promise<CallToolResult> {
+  if (ctx.role !== "agency_super_admin") {
+    return jsonError("Forbidden: Security checklist MCP tools require agency_super_admin role.");
+  }
+  const limit = Math.max(1, Math.min(100, input.limit ?? 50));
+
+  return runner(ctx, async (client) => {
+    const project = await fetchAccessibleProject(client, input.project_id);
+    if (!project) {
+      return jsonError("Project not found or not accessible under current tenant scope.");
+    }
+
+    const itemsRes = await client.query<{
+      checklist_scope: string;
+      item_key: string;
+      item_number: number | null;
+      section: string;
+      title: string;
+      verification_mode: string;
+      status: string;
+      evidence_summary: string | null;
+    }>(
+      `SELECT checklist_scope, item_key, item_number, section, title,
+              verification_mode, status, evidence_summary
+       FROM security_checklist_items
+       WHERE project_id = $1 AND status IN ('fail', 'warn', 'pending')
+       ORDER BY
+         CASE status WHEN 'fail' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END,
+         item_number ASC NULLS LAST
+       LIMIT $2`,
+      [project.id, limit]
+    );
+
+    return jsonOk({
+      projectId: project.id,
+      domain: project.normalized_domain,
+      actionableChecklistCount: itemsRes.rows.length,
+      items: itemsRes.rows.map((r) => ({
+        scope: r.checklist_scope,
+        itemKey: r.item_key,
+        itemNumber: r.item_number,
+        section: r.section,
+        title: r.title,
+        verificationMode: r.verification_mode,
+        status: r.status,
+        evidenceSummary: r.evidence_summary,
+      })),
     });
   });
 }

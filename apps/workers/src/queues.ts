@@ -8,6 +8,7 @@ export const QUEUE_NAMES = {
   SERP: 'serp-queue',
   CONTENT: 'content-queue',
   REPORT: 'report-queue',
+  SECURITY: 'security-queue',
 } as const;
 
 export const SyncJobPayloadSchema = z.discriminatedUnion('type', [
@@ -106,6 +107,25 @@ export const ReportJobPayloadSchema = z.object({
 
 export type ReportJobPayload = z.infer<typeof ReportJobPayloadSchema>;
 
+export const SecurityJobPayloadSchema = z.object({
+  runId: z.string().uuid(),
+  projectId: z.string().uuid(),
+  organizationId: z.string().min(1),
+  userId: z.string().min(1),
+  scanType: z.enum(['live', 'repo', 'full']),
+  inlineFiles: z
+    .array(
+      z.object({
+        path: z.string().min(1).max(300),
+        content: z.string().max(512 * 1024),
+      })
+    )
+    .max(50)
+    .optional(),
+});
+
+export type SecurityJobPayload = z.infer<typeof SecurityJobPayloadSchema>;
+
 let sharedRedis: Redis | null = null;
 
 export function getRedisConnection(): Redis {
@@ -134,5 +154,6 @@ export function createQueues() {
     serpQueue: new Queue<SerpJobPayload>(QUEUE_NAMES.SERP, { connection }),
     contentQueue: new Queue<ContentJobPayload>(QUEUE_NAMES.CONTENT, { connection }),
     reportQueue: new Queue<ReportJobPayload>(QUEUE_NAMES.REPORT, { connection }),
+    securityQueue: new Queue<SecurityJobPayload>(QUEUE_NAMES.SECURITY, { connection }),
   };
 }

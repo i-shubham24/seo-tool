@@ -13,6 +13,7 @@ import {
   type ContentJobPayload,
   type CrawlJobPayload,
   type ReportJobPayload,
+  type SecurityJobPayload,
   type SerpJobPayload,
   type SyncJobPayload,
 } from './queues.js';
@@ -21,6 +22,7 @@ import { processCrawlJob } from './workers/crawl-worker.js';
 import { processSerpJob } from './workers/serp-worker.js';
 import { processContentJob } from './workers/content-worker.js';
 import { processReportJob } from './workers/report-worker.js';
+import { processSecurityAuditJob } from './workers/security-worker.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 config({ path: resolve(__dirname, '../../../.env') });
@@ -234,6 +236,31 @@ async function main() {
     });
   });
 
+  const securityWorker = new Worker<SecurityJobPayload>(
+    QUEUE_NAMES.SECURITY,
+    async (job) => {
+      log('info', 'Processing security audit job', {
+        jobId: job.id,
+        runId: job.data.runId,
+        scanType: job.data.scanType,
+      });
+      const result = await processSecurityAuditJob(job.data);
+      log('info', 'Completed security audit job', { jobId: job.id, result });
+      return result;
+    },
+    {
+      connection,
+      concurrency: 1,
+    }
+  );
+
+  securityWorker.on('failed', (job, err) => {
+    log('error', 'Security audit job failed', {
+      jobId: job?.id,
+      error: err.message,
+    });
+  });
+
   await registerCronSchedules();
   log('info', 'BullMQ workers started', {
     queues: [
@@ -242,6 +269,7 @@ async function main() {
       QUEUE_NAMES.SERP,
       QUEUE_NAMES.CONTENT,
       QUEUE_NAMES.REPORT,
+      QUEUE_NAMES.SECURITY,
     ],
   });
 
@@ -253,6 +281,7 @@ async function main() {
       serpWorker.close(),
       contentWorker.close(),
       reportWorker.close(),
+      securityWorker.close(),
       serpQueue.close(),
       digestReportQueue.close(),
     ]);

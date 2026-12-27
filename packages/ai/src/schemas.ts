@@ -15,6 +15,10 @@ export const SKILL_NAMES = [
   "competitor-battlecard",
   "ctr-title-meta-optimizer",
   "content-grader-eeat",
+  "security-remediation-coach",
+  "security-code-triage",
+  "security-business-logic-qa",
+  "security-executive-report",
 ] as const;
 
 export type SkillName = (typeof SKILL_NAMES)[number];
@@ -395,6 +399,61 @@ export type ContentGraderEeatOutput = z.infer<
 >;
 
 // ---------------------------------------------------------------------------
+// 15–18. Security Audit Suite (Gemini-Only Skills)
+// ---------------------------------------------------------------------------
+export const SecurityRemediationCoachOutputSchema = z.object({
+  rootCauseSummary: z.string().min(1),
+  patchLanguage: z.string().min(1),
+  patchSnippet: z.string().min(1),
+  verificationSteps: z.array(z.string().min(1)).min(1).max(6),
+  cweReference: z.string().min(1),
+});
+export type SecurityRemediationCoachOutput = z.infer<
+  typeof SecurityRemediationCoachOutputSchema
+>;
+
+export const SecurityCodeTriageOutputSchema = z.object({
+  triageSummary: z.string().min(1),
+  p0Immediate: z.array(z.string().min(1)).max(10),
+  p1Sprint: z.array(z.string().min(1)).max(10),
+  likelyFalsePositives: z
+    .array(
+      z.object({
+        ruleId: z.string().min(1),
+        reason: z.string().min(1),
+      })
+    )
+    .max(10),
+});
+export type SecurityCodeTriageOutput = z.infer<
+  typeof SecurityCodeTriageOutputSchema
+>;
+
+export const SecurityBusinessLogicQaOutputSchema = z.object({
+  scenarioTitle: z.string().min(1),
+  expectedServerBehavior: z.string().min(1),
+  playwrightTestCode: z.string().min(1),
+  serverGuardChecklist: z.array(z.string().min(1)).min(1).max(6),
+});
+export type SecurityBusinessLogicQaOutput = z.infer<
+  typeof SecurityBusinessLogicQaOutputSchema
+>;
+
+export const SecurityExecutiveReportOutputSchema = z.object({
+  headline: z.string().min(1),
+  executiveSummaryMarkdown: z.string().min(1),
+  topRemediationPriorities: z.array(z.string().min(1)).min(1).max(8),
+  launchReadinessVerdict: z.enum([
+    "ready",
+    "conditional_fix_p1",
+    "blocked_fix_p0",
+  ]),
+});
+export type SecurityExecutiveReportOutput = z.infer<
+  typeof SecurityExecutiveReportOutputSchema
+>;
+
+// ---------------------------------------------------------------------------
 // Canonical Skill Registry (Maps SkillName -> Schema)
 // ---------------------------------------------------------------------------
 export const SKILL_OUTPUT_SCHEMAS = {
@@ -412,6 +471,10 @@ export const SKILL_OUTPUT_SCHEMAS = {
   "competitor-battlecard": CompetitorBattlecardOutputSchema,
   "ctr-title-meta-optimizer": CtrTitleMetaOutputSchema,
   "content-grader-eeat": ContentGraderEeatOutputSchema,
+  "security-remediation-coach": SecurityRemediationCoachOutputSchema,
+  "security-code-triage": SecurityCodeTriageOutputSchema,
+  "security-business-logic-qa": SecurityBusinessLogicQaOutputSchema,
+  "security-executive-report": SecurityExecutiveReportOutputSchema,
 } as const satisfies Record<SkillName, z.ZodTypeAny>;
 
 export type SkillOutputMap = {
@@ -429,4 +492,8 @@ export type SkillOutputMap = {
   "competitor-battlecard": CompetitorBattlecardOutput;
   "ctr-title-meta-optimizer": CtrTitleMetaOutput;
   "content-grader-eeat": ContentGraderEeatOutput;
+  "security-remediation-coach": SecurityRemediationCoachOutput;
+  "security-code-triage": SecurityCodeTriageOutput;
+  "security-business-logic-qa": SecurityBusinessLogicQaOutput;
+  "security-executive-report": SecurityExecutiveReportOutput;
 };

@@ -14,12 +14,13 @@ export function makeDocxCell(
   text: string,
   bold = false,
   shaded = false,
-  altRow = false
+  altRow = false,
+  accentHex = '4361EE'
 ): TableCell {
   return new TableCell({
     margins: { top: 90, bottom: 90, left: 130, right: 130 },
     shading: shaded
-      ? { type: ShadingType.CLEAR, fill: '4361EE', color: 'auto' }
+      ? { type: ShadingType.CLEAR, fill: accentHex, color: 'auto' }
       : altRow
         ? { type: ShadingType.CLEAR, fill: 'F8FAFC', color: 'auto' }
         : undefined,
@@ -46,19 +47,23 @@ export function makeDocxCell(
   });
 }
 
-export function makeDocxTable(headers: string[], rows: string[][]): Table {
+export function makeDocxTable(
+  headers: string[],
+  rows: string[][],
+  accentHex = '4361EE'
+): Table {
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
         tableHeader: true,
-        children: headers.map((h) => makeDocxCell(h, true, true, false)),
+        children: headers.map((h) => makeDocxCell(h, true, true, false, accentHex)),
       }),
       ...rows.map(
         (row, idx) =>
           new TableRow({
             children: row.map((cell) =>
-              makeDocxCell(cell, false, false, idx % 2 === 1)
+              makeDocxCell(cell, false, false, idx % 2 === 1, accentHex)
             ),
           })
       ),
@@ -68,20 +73,21 @@ export function makeDocxTable(headers: string[], rows: string[][]): Table {
 
 export function docxHeading(
   text: string,
-  level: (typeof HeadingLevel)[keyof typeof HeadingLevel]
+  level: (typeof HeadingLevel)[keyof typeof HeadingLevel],
+  accentHex = '4361EE'
 ): Paragraph {
   const isTitle = level === HeadingLevel.TITLE;
   return new Paragraph({
     heading: level,
     spacing: { before: isTitle ? 80 : 280, after: isTitle ? 140 : 110 },
     border: isTitle
-      ? { bottom: { style: BorderStyle.SINGLE, size: 12, color: '4361EE' } }
+      ? { bottom: { style: BorderStyle.SINGLE, size: 12, color: accentHex } }
       : undefined,
     children: [
       new TextRun({
         text,
         bold: true,
-        color: isTitle ? '4361EE' : '111C44',
+        color: isTitle ? accentHex : '111C44',
         size: isTitle ? 36 : level === HeadingLevel.HEADING_1 ? 26 : 22,
         font: 'Calibri',
       }),

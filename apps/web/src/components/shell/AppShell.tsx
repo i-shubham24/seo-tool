@@ -25,6 +25,7 @@ import {
   PenLine,
   Search,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -32,6 +33,13 @@ import {
   Swords,
 } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
+import {
+  canAccessSecuritySuite,
+  getSuiteSwitchTarget,
+  type PlatformSuite,
+} from '@/lib/suite-switcher';
+import { SuiteShortcutListener } from '@/components/shell/SuiteShortcutListener';
+import { OngoingTaskBadge } from '@/components/shell/OngoingTaskBadge';
 import type { AppRole } from '@seo/db/schema';
 
 export interface NavItem {
@@ -49,7 +57,9 @@ export interface NavItem {
     | 'links'
     | 'competitors'
     | 'ai'
-    | 'content';
+    | 'content'
+    | 'code'
+    | 'checklist';
   /** Section heading this item sits under in the sidebar. */
   group?: string;
   /** Requires a project to be selected; disabled hint shown otherwise. */
@@ -58,6 +68,9 @@ export interface NavItem {
 
 interface AppShellProps {
   mode: 'agency' | 'portal';
+  suite?: PlatformSuite;
+  activeSecurityView?: 'overview' | 'findings' | 'code' | 'checklist' | 'reports';
+  securityProjectId?: string | null;
   brandName: string;
   logoUrl?: string | null;
   primaryColor?: string;
@@ -71,6 +84,7 @@ interface AppShellProps {
   defaultProjectId?: string;
   searchQuery?: string;
   onSearchChange?: (val: string) => void;
+  activeBackgroundTasks?: Array<{ id: string; label: string; detail?: string; href?: string }>;
   children: React.ReactNode;
 }
 
@@ -87,10 +101,15 @@ const iconMap = {
   competitors: Swords,
   ai: Sparkles,
   content: PenLine,
+  code: Database,
+  checklist: ListChecks,
 };
 
 export function AppShell({
   mode,
+  suite = 'seo',
+  activeSecurityView = 'overview',
+  securityProjectId,
   brandName,
   logoUrl,
   primaryColor = '#4361EE',
@@ -100,6 +119,7 @@ export function AppShell({
   defaultProjectId,
   searchQuery = '',
   onSearchChange,
+  activeBackgroundTasks = [],
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -125,15 +145,42 @@ export function AppShell({
     }
   }
 
-  const projectIdMatch = pathname.match(/\/(?:agency|portal)\/projects\/([^/]+)/);
-  const currentProjectId = projectIdMatch?.[1] ?? null;
+  const isSecuritySuite = suite === 'security' && mode === 'agency';
+  const effectiveAccent = isSecuritySuite ? '#D97757' : primaryColor;
+  const canSwitchSuite = canAccessSecuritySuite(user.role);
+
+  const projectIdMatch = pathname.match(/\/(?:agency|portal|security)\/projects\/([^/]+)/);
+  const currentProjectId = projectIdMatch?.[1] ?? securityProjectId ?? null;
   const effectiveProjectId = currentProjectId ?? defaultProjectId ?? null;
 
   const projectHref = (slug: string) =>
     effectiveProjectId ? `/agency/projects/${effectiveProjectId}${slug}` : '/agency';
 
+  const securityHref = (view?: 'overview' | 'findings' | 'code' | 'checklist' | 'reports') => {
+    const params = new URLSearchParams();
+    if (effectiveProjectId) params.set('project', effectiveProjectId);
+    if (view && view !== 'overview') params.set('view', view);
+    const qs = params.toString();
+    return qs ? `/security?${qs}` : '/security';
+  };
+
+  const suiteSwitchDestination = getSuiteSwitchTarget(
+    pathname,
+    isSecuritySuite ? 'security' : 'seo',
+    effectiveProjectId
+  );
+
   const navItems: NavItem[] =
-    mode === 'agency'
+    isSecuritySuite
+      ? [
+          { label: 'Security Overview', href: securityHref('overview'), icon: 'health', group: 'Security Suite' },
+          { label: 'Findings & Leaks', href: securityHref('findings'), icon: 'seo', group: 'Audit' },
+          { label: 'Code & Deps', href: securityHref('code'), icon: 'code', group: 'Audit' },
+          { label: '103 Checklist', href: securityHref('checklist'), icon: 'checklist', group: 'Audit' },
+          { label: 'Security Reports', href: securityHref('reports'), icon: 'reports', group: 'Audit' },
+          { label: 'Back to SEO Suite', href: suiteSwitchDestination, icon: 'overview', group: 'Workspace' },
+        ]
+      : mode === 'agency'
       ? [
           { label: 'Projects', href: '/agency', icon: 'overview', group: 'Workspace' },
           { label: 'Executive Rollup', href: '/agency/executive', icon: 'rankings', group: 'Workspace' },
@@ -175,6 +222,14 @@ export function AppShell({
         ];
 
   function isActive(item: NavItem): boolean {
+    if (isSecuritySuite) {
+      if (item.label === 'Security Overview') return activeSecurityView === 'overview';
+      if (item.label === 'Findings & Leaks') return activeSecurityView === 'findings';
+      if (item.label === 'Code & Deps') return activeSecurityView === 'code';
+      if (item.label === '103 Checklist') return activeSecurityView === 'checklist';
+      if (item.label === 'Security Reports') return activeSecurityView === 'reports';
+      return false;
+    }
     if (item.needsProject && !effectiveProjectId) return false;
     if (item.href === '/agency' || item.href === '/portal') return pathname === item.href;
     const projectBase = `/${mode}/projects/${effectiveProjectId}`;
@@ -215,9 +270,17 @@ export function AppShell({
 
   return (
     <div
+      data-suite={isSecuritySuite ? 'security' : 'seo'}
       className="min-h-screen flex bg-[#F6F7F9] text-[#111827]"
-      style={{ '--accent-primary': primaryColor } as React.CSSProperties}
+      style={{ '--accent-primary': effectiveAccent } as React.CSSProperties}
     >
+      {canSwitchSuite && (
+        <SuiteShortcutListener
+          role={user.role}
+          suite={isSecuritySuite ? 'security' : 'seo'}
+          projectId={effectiveProjectId}
+        />
+      )}
       {/* Mobile Slide-Over Backdrop */}
       {mobileNavOpen && (
         <div
@@ -247,9 +310,13 @@ export function AppShell({
               ) : (
                 <div
                   className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-semibold shrink-0"
-                  style={{ backgroundColor: primaryColor }}
+                  style={{ backgroundColor: effectiveAccent }}
                 >
-                  <Compass className="w-4 h-4" />
+                  {isSecuritySuite ? (
+                    <ShieldAlert className="w-4 h-4" />
+                  ) : (
+                    <Compass className="w-4 h-4" />
+                  )}
                 </div>
               )}
               <div className="min-w-0">
@@ -257,7 +324,11 @@ export function AppShell({
                   {brandName}
                 </div>
                 <div className="text-[11px] text-[#6B7280] uppercase tracking-wider">
-                  {mode === 'agency' ? 'AssignXperts Hub' : 'Client Portal'}
+                  {isSecuritySuite
+                    ? 'Security Suite'
+                    : mode === 'agency'
+                    ? 'AssignXperts Hub'
+                    : 'Client Portal'}
                 </div>
               </div>
             </div>
@@ -314,8 +385,8 @@ export function AppShell({
             )}
           </nav>
 
-          {/* Collapsible Data Sources Tree (Agency Workspace only) */}
-          {mode === 'agency' && (
+          {/* Collapsible Data Sources Tree (SEO Agency Workspace only) */}
+          {mode === 'agency' && !isSecuritySuite && (
             <div className="mt-5">
               <button
                 type="button"
@@ -440,7 +511,38 @@ export function AppShell({
                 />
               )}
 
+            {canSwitchSuite && (
+              <button
+                type="button"
+                onClick={() => router.push(suiteSwitchDestination)}
+                title="Switch between SEO Suite and Security Audit Suite (Ctrl+Shift+S)"
+                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#E6E8EC] text-xs font-medium text-[#374151] hover:bg-[#F9FAFB] cursor-pointer whitespace-nowrap"
+              >
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{
+                    backgroundColor: isSecuritySuite ? '#4361EE' : '#D97757',
+                  }}
+                />
+                <span>{isSecuritySuite ? 'SEO Suite' : 'Security'}</span>
+                <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-[#F3F4F6] text-[#6B7280]">
+                  Ctrl+Shift+S
+                </kbd>
+              </button>
+            )}
+
+            {mode === 'agency' && isSecuritySuite && (
+              <span
+                title="Security AI features strictly use Google Gemini keys — Anthropic Claude is hard-blocked."
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#FDF2EE] text-[#C26040] border border-[#F3D5CA] whitespace-nowrap"
+              >
+                <Sparkles className="w-3 h-3" />
+                Gemini Only · $0 Claude
+              </span>
+            )}
+
             {mode === 'agency' &&
+              !isSecuritySuite &&
               (process.env.NEXT_PUBLIC_DATA_MODE === 'live' ? (
                 <span
                   title="Paid SEO data (DataForSEO) is live and counts against the monthly budget cap."
@@ -518,6 +620,11 @@ export function AppShell({
 
         <main className="stagger flex-1 min-w-0 p-4 lg:p-6 overflow-x-hidden">{children}</main>
       </div>
+      <OngoingTaskBadge
+        suite={isSecuritySuite ? 'security' : 'seo'}
+        brandName={brandName}
+        serverActiveTasks={activeBackgroundTasks}
+      />
     </div>
   );
 }

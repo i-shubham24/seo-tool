@@ -6,6 +6,7 @@ export * from './cache-keys.js';
 export * from './waterfall.js';
 export * from './free/index.js';
 export * from './audit/index.js';
+export * from './security/index.js';
 export * from './sidecars/openserp.js';
 export * from './sidecars/crawl4ai.js';
 export * from './sidecars/languagetool.js';

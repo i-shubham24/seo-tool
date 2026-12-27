@@ -27,6 +27,10 @@ import {
   type KeywordClusterArchitectOutput,
   type ProgrammaticSeoBlueprintOutput,
   type SchemaJsonLdArchitectOutput,
+  type SecurityBusinessLogicQaOutput,
+  type SecurityCodeTriageOutput,
+  type SecurityExecutiveReportOutput,
+  type SecurityRemediationCoachOutput,
   type SkillFrontmatter,
   type SkillName,
   type SkillOutputMap,
@@ -197,6 +201,7 @@ export async function runSkill<K extends SkillName>(
 
   const schema = SKILL_OUTPUT_SCHEMAS[params.skillName];
   const tier = params.tierOverride ?? skill.frontmatter.tier;
+  const isSecuritySkill = params.skillName.startsWith("security-");
 
   const result = await generateStructuredWithLedger({
     organizationId: params.organizationId,
@@ -204,6 +209,7 @@ export async function runSkill<K extends SkillName>(
     userId: params.userId ?? null,
     endpoint: `skill:${params.skillName}`,
     tier,
+    ...(isSecuritySkill ? { forceVendor: "google" as const, suite: "security" as const } : {}),
     system: skill.systemPromptMarkdown,
     prompt: wrapUntrustedContext(params.contextData),
     outputSchema: schema,
@@ -338,3 +344,35 @@ export const runContentGraderEeat = (
     output: ContentGraderEeatOutput;
   }
 > => runSkill({ ...params, skillName: "content-grader-eeat" });
+
+export const runSecurityRemediationCoach = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"security-remediation-coach"> & {
+    output: SecurityRemediationCoachOutput;
+  }
+> => runSkill({ ...params, skillName: "security-remediation-coach" });
+
+export const runSecurityCodeTriage = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"security-code-triage"> & {
+    output: SecurityCodeTriageOutput;
+  }
+> => runSkill({ ...params, skillName: "security-code-triage" });
+
+export const runSecurityBusinessLogicQa = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"security-business-logic-qa"> & {
+    output: SecurityBusinessLogicQaOutput;
+  }
+> => runSkill({ ...params, skillName: "security-business-logic-qa" });
+
+export const runSecurityExecutiveReport = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"security-executive-report"> & {
+    output: SecurityExecutiveReportOutput;
+  }
+> => runSkill({ ...params, skillName: "security-executive-report" });

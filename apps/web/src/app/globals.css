@@ -363,7 +363,7 @@ select {
   cursor: pointer;
 }
 select:focus-visible {
-  outline: 2px solid rgba(67, 97, 238, 0.35);
+  outline: 2px solid rgba(var(--accent-rgb), 0.35);
   outline-offset: 1px;
 }
 html.dark select option {
@@ -400,17 +400,238 @@ html.dark span.bg-\[\#111827\] {
  * ========================================================================== */
 :root {
   --accent: #4361ee;
+  --accent-fill: #4361ee;
   --accent-hover: #3651d4;
   --accent-soft: #eef1fe;
   --accent-line: #dce3fd;
+  --accent-rgb: 67, 97, 238;
   --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 28px -16px rgba(16, 24, 40, 0.12);
 }
 html.dark {
   --accent: #7b91f7;
+  --accent-fill: #7b91f7;
   --accent-hover: #8195f7;
   --accent-soft: rgba(111, 134, 245, 0.16);
   --accent-line: rgba(111, 134, 245, 0.32);
+  --accent-rgb: 123, 145, 247;
   --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 32px -20px rgba(0, 0, 0, 0.7);
+}
+
+/* ============================================================================
+ * Security Audit Suite: Claude terracotta-orange accent overrides (#D97757)
+ * Same navy-slate theme, layout, typography & motion — orange replaces blue.
+ * ========================================================================== */
+[data-suite="security"] {
+  --accent-primary: #d97757;
+  --accent: #c96442;
+  --accent-fill: #d97757;
+  --accent-hover: #c26040;
+  --accent-soft: #fdf2ee;
+  --accent-line: #f3d5ca;
+  --accent-rgb: 217, 119, 87;
+}
+html.dark [data-suite="security"],
+html.dark[data-suite="security"] {
+  --accent-primary: #d97757;
+  --accent: #e89275;
+  --accent-fill: #c96442;
+  --accent-hover: #b55636;
+  --accent-soft: rgba(217, 119, 87, 0.18);
+  --accent-line: rgba(232, 146, 117, 0.36);
+  --accent-rgb: 217, 119, 87;
+  --bg-canvas: #16100d;
+  --bg-surface: #201713;
+  --border-hairline: #3d2c24;
+  --text-primary: #f7efe9;
+  --text-secondary: #c9b5a8;
+  --chart-grid: #33241d;
+  --map-stroke: #16100d;
+  --ring-track: #3d2c24;
+}
+
+/* Warm orange-charcoal dark-mode surfaces replacing cool navy-blue inside Security Suite */
+html.dark[data-suite="security"] body,
+html.dark [data-suite="security"].bg-\[\#F6F7F9\],
+html.dark [data-suite="security"] .bg-\[\#F6F7F9\] {
+  background-color: #16100d !important;
+  color: #f7efe9;
+}
+html.dark [data-suite="security"] .bg-white,
+html.dark [data-suite="security"] .bg-white\/95,
+html.dark [data-suite="security"] .bg-white\/90 {
+  background-color: #201713 !important;
+}
+html.dark [data-suite="security"] .bg-white\/70,
+html.dark [data-suite="security"] .bg-white\/60 {
+  background-color: rgba(32, 23, 19, 0.8) !important;
+}
+html.dark [data-suite="security"] .bg-\[\#FFFDFC\] {
+  background-color: #291d18 !important;
+}
+html.dark [data-suite="security"] .bg-\[\#FAFAFB\],
+html.dark [data-suite="security"] .bg-\[\#F9FAFB\],
+html.dark [data-suite="security"] .hover\:bg-\[\#F9FAFB\]:hover {
+  background-color: #140e0c !important;
+}
+html.dark [data-suite="security"] .bg-\[\#F3F4F6\],
+html.dark [data-suite="security"] .hover\:bg-\[\#F3F4F6\]:hover,
+html.dark [data-suite="security"] .hover\:bg-\[\#E5E7EB\]:hover,
+html.dark [data-suite="security"] .hover\:bg-white:hover,
+html.dark [data-suite="security"] .hover\:bg-white\/70:hover,
+html.dark [data-suite="security"] .hover\:bg-\[\#FAFAFB\]:hover {
+  background-color: #33241d !important;
+}
+html.dark [data-suite="security"] .border-\[\#E6E8EC\],
+html.dark [data-suite="security"] .border-\[\#E6E8EC\]\/80,
+html.dark [data-suite="security"] .border-\[\#F3F4F6\],
+html.dark [data-suite="security"] .border-\[\#D1D5DB\],
+html.dark [data-suite="security"] .border-\[\#E9ECF5\],
+html.dark [data-suite="security"] .divide-\[\#F3F4F6\] > *,
+html.dark [data-suite="security"] .divide-\[\#E6E8EC\] > * {
+  border-color: #3d2c24 !important;
+}
+html.dark [data-suite="security"] .text-\[\#111827\],
+html.dark [data-suite="security"] .text-\[\#1F2937\],
+html.dark [data-suite="security"] .text-\[\#111C44\],
+html.dark [data-suite="security"] main h2.text-sm.font-semibold,
+html.dark [data-suite="security"] main h2.text-base.font-semibold,
+html.dark [data-suite="security"] main h3.text-sm.font-semibold,
+html.dark [data-suite="security"] .hover\:text-\[\#111827\]:hover {
+  color: #f7efe9 !important;
+}
+html.dark [data-suite="security"] .text-\[\#374151\],
+html.dark [data-suite="security"] .text-\[\#4B5563\] {
+  color: #e2d3ca !important;
+}
+html.dark [data-suite="security"] .text-\[\#6B7280\] {
+  color: #b8a396 !important;
+}
+html.dark [data-suite="security"] .text-\[\#9CA3AF\] {
+  color: #937d70 !important;
+}
+html.dark [data-suite="security"] input,
+html.dark [data-suite="security"] select,
+html.dark [data-suite="security"] textarea,
+html.dark [data-suite="security"] option {
+  background-color: #140e0c !important;
+  border-color: #4a352b !important;
+  color: #f7efe9 !important;
+}
+html.dark [data-suite="security"] .stat-strip > *,
+html.dark [data-suite="security"] .mini-tile {
+  background: #201713 !important;
+  border-color: #3d2c24 !important;
+}
+html.dark [data-suite="security"] .stat-strip > * > div:first-child,
+html.dark [data-suite="security"] .mini-tile > div:first-child {
+  color: #e2d3ca !important;
+}
+html.dark [data-suite="security"] .stat-strip .text-xl,
+html.dark [data-suite="security"] .mini-tile .text-base {
+  color: #f7efe9 !important;
+}
+html.dark .bg-\[\#FDF2EE\],
+html.dark .bg-\[\#FDF2EE\]\/50,
+html.dark .hover\:bg-\[\#FBEAE3\]:hover,
+html.dark [data-suite="security"] .bg-\[\#FDF2EE\],
+html.dark [data-suite="security"] .bg-\[\#FDF2EE\]\/50,
+html.dark [data-suite="security"] .hover\:bg-\[\#FBEAE3\]:hover {
+  background-color: rgba(217, 119, 87, 0.16) !important;
+}
+html.dark .text-\[\#C26040\],
+html.dark [data-suite="security"] .text-\[\#C26040\] {
+  color: #f0a187 !important;
+}
+html.dark .border-\[\#F3D5CA\],
+html.dark [data-suite="security"] .border-\[\#F3D5CA\] {
+  border-color: rgba(232, 146, 117, 0.35) !important;
+}
+html.dark .bg-\[\#E6E8EC\] {
+  background-color: #22314d !important;
+}
+html.dark [data-suite="security"] .bg-\[\#E6E8EC\] {
+  background-color: #3d2c24 !important;
+}
+html.dark [data-suite="security"] pre.bg-\[\#111827\] {
+  background-color: #140e0c !important;
+  border: 1px solid #3d2c24;
+  color: #f7efe9 !important;
+}
+
+/* Override hardcoded blue accent utility classes when inside Security Suite. */
+[data-suite="security"] .text-\[\#4361EE\] {
+  color: var(--accent) !important;
+}
+[data-suite="security"] .hover\:text-\[\#4361EE\]:hover {
+  color: var(--accent) !important;
+}
+[data-suite="security"] .bg-\[\#4361EE\] {
+  background-color: var(--accent-fill) !important;
+  color: #ffffff !important;
+}
+[data-suite="security"] .bg-\[\#EEF1FE\],
+[data-suite="security"] .hover\:bg-\[\#EEF1FE\]:hover {
+  background-color: var(--accent-soft) !important;
+}
+[data-suite="security"] .border-\[\#4361EE\],
+[data-suite="security"] .focus\:border-\[\#4361EE\]:focus {
+  border-color: var(--accent) !important;
+}
+[data-suite="security"] .nav-pill {
+  background-color: #fdf6f3;
+  border-color: #f4ddd3;
+}
+[data-suite="security"] .nav-pill svg {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  [data-suite="security"] .nav-pill:hover {
+    background-color: #fbeae3;
+    border-color: var(--accent-line);
+    color: var(--accent);
+  }
+}
+html.dark [data-suite="security"] .nav-pill {
+  color: #e2d3ca;
+  background-color: #291d18;
+  border-color: #3d2c24;
+}
+html.dark [data-suite="security"] .nav-pill:hover {
+  background-color: var(--accent-soft);
+}
+[data-suite="security"] .seg-tabs,
+[data-suite="security"] .seg-wrap {
+  background: #fdf6f3;
+  border-color: #f4ddd3;
+}
+html.dark [data-suite="security"] .seg-tabs,
+html.dark [data-suite="security"] .seg-wrap {
+  background: #291d18 !important;
+  border-color: #3d2c24 !important;
+}
+html.dark [data-suite="security"] .seg-tab {
+  color: #c9b5a8;
+}
+[data-suite="security"] main table thead tr {
+  background: #fcf6f3;
+}
+[data-suite="security"] main table tbody tr:hover {
+  background: #fdf8f6;
+}
+html.dark [data-suite="security"] main table thead tr {
+  background: #291d18;
+}
+html.dark [data-suite="security"] main table thead th {
+  color: #c9b5a8;
+}
+html.dark [data-suite="security"] main table tbody tr:hover {
+  background: rgba(217, 119, 87, 0.1);
+}
+html.dark [data-suite="security"] main button.bg-white.border:not([role='combobox']):not([aria-haspopup]):not([aria-pressed]):not(.w-full),
+html.dark [data-suite="security"] main a.bg-white.border.rounded-lg,
+html.dark [data-suite="security"] main a.bg-white.border.rounded-xl {
+  color: #f0a187 !important;
+  border-color: #4a352b !important;
 }
 
 /* Every white card gets a soft, modern depth instead of a flat outline. */
@@ -457,10 +678,10 @@ html.dark .text-\[\#4361EE\] {
   transition-duration: 110ms;
 }
 .nav-pill[aria-current='page'] {
-  background-color: var(--accent);
-  border-color: var(--accent);
+  background-color: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: #ffffff;
-  box-shadow: 0 8px 18px -8px rgba(67, 97, 238, 0.6);
+  box-shadow: 0 8px 18px -8px rgba(var(--accent-rgb), 0.6);
 }
 .nav-pill[aria-current='page'] svg {
   color: #ffffff;
@@ -480,10 +701,10 @@ html.dark .nav-pill:hover {
   background-color: var(--accent-soft);
 }
 html.dark .nav-pill[aria-current='page'] {
-  background-color: var(--accent);
-  border-color: var(--accent);
+  background-color: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: #ffffff;
-  box-shadow: 0 8px 20px -10px rgba(123, 145, 247, 0.7);
+  box-shadow: 0 8px 20px -10px rgba(var(--accent-rgb), 0.7);
 }
 html.dark .nav-pill[aria-current='page'] svg {
   color: #ffffff;
@@ -491,9 +712,9 @@ html.dark .nav-pill[aria-current='page'] svg {
 
 /* Primary accent button. */
 .btn-accent {
-  background-color: var(--accent);
+  background-color: var(--accent-fill);
   color: #ffffff;
-  box-shadow: 0 6px 16px -8px rgba(67, 97, 238, 0.7);
+  box-shadow: 0 6px 16px -8px rgba(var(--accent-rgb), 0.7);
 }
 .btn-accent:hover {
   background-color: var(--accent-hover);
@@ -612,9 +833,9 @@ button.bg-\[\#111827\],
 a.bg-\[\#111827\],
 html.dark button.bg-\[\#111827\],
 html.dark a.bg-\[\#111827\] {
-  background-color: var(--accent) !important;
+  background-color: var(--accent-fill) !important;
   color: #ffffff !important;
-  box-shadow: 0 6px 16px -8px rgba(67, 97, 238, 0.65);
+  box-shadow: 0 6px 16px -8px rgba(var(--accent-rgb), 0.65);
 }
 button.bg-\[\#111827\]:hover:not(:disabled),
 a.bg-\[\#111827\]:hover,
@@ -728,9 +949,9 @@ html.dark .stat-strip .text-xl {
 }
 .seg-tab[aria-selected='true'],
 .seg-wrap > button[aria-selected='true'] {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #ffffff;
-  box-shadow: 0 6px 14px -8px rgba(67, 97, 238, 0.7);
+  box-shadow: 0 6px 14px -8px rgba(var(--accent-rgb), 0.7);
 }
 .seg-count {
   margin-left: 0.3rem;
@@ -748,7 +969,7 @@ html.dark .seg-wrap > button {
 }
 html.dark .seg-tab[aria-selected='true'],
 html.dark .seg-wrap > button[aria-selected='true'] {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #ffffff;
 }
 
@@ -815,7 +1036,7 @@ main select:focus,
 main textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(67, 97, 238, 0.12);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.12);
 }
 
 /* Small stat boxes inside cards: white tiles with the green underline. */
@@ -851,9 +1072,9 @@ html.dark .mini-tile > div:first-child {
 
 /* Older in-card tab buttons (grey active pill) get the blue active pill too. */
 main button.rounded-lg.bg-\[\#F3F4F6\].text-\[\#111827\] {
-  background-color: var(--accent) !important;
+  background-color: var(--accent-fill) !important;
   color: #ffffff !important;
-  box-shadow: 0 6px 14px -8px rgba(67, 97, 238, 0.7);
+  box-shadow: 0 6px 14px -8px rgba(var(--accent-rgb), 0.7);
 }
 
 

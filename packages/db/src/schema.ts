@@ -1679,3 +1679,239 @@ export const savedInsights = pgTable(
     index('idx_saved_insights_project_feature').on(table.projectId, table.feature, table.createdAt),
   ]
 );
+
+// ---------------------------------------------------------------------------
+// Security Audit Suite (0027_security_suite.sql) — Super-Admin-Only RLS
+// ---------------------------------------------------------------------------
+
+export type SecurityScanType = 'live' | 'repo' | 'full';
+export type SecurityGrade = 'A+' | 'A' | 'B' | 'C' | 'D' | 'F';
+export type SecuritySeverity = 'critical' | 'high' | 'medium' | 'low' | 'info';
+export type SecurityIssueStatus = 'open' | 'accepted_risk' | 'false_positive' | 'fixed';
+export type SecurityChecklistStatus = 'pass' | 'fail' | 'warn' | 'pending' | 'not_applicable';
+
+export const securityAuditRuns = pgTable(
+  'security_audit_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    scanType: text('scan_type').notNull().$type<SecurityScanType>(),
+    triggerSource: text('trigger_source')
+      .notNull()
+      .default('manual')
+      .$type<'manual' | 'scheduled' | 'ci_webhook'>(),
+    status: text('status')
+      .notNull()
+      .default('queued')
+      .$type<'queued' | 'running' | 'completed' | 'failed'>(),
+    overallScore: smallint('overall_score'),
+    grade: text('grade').$type<SecurityGrade | null>(),
+    criticalCount: integer('critical_count').notNull().default(0),
+    highCount: integer('high_count').notNull().default(0),
+    mediumCount: integer('medium_count').notNull().default(0),
+    lowCount: integer('low_count').notNull().default(0),
+    infoCount: integer('info_count').notNull().default(0),
+    categoryScoresJson: jsonb('category_scores_json').notNull().default({}),
+    summaryJson: jsonb('summary_json').notNull().default({}),
+    toolVersionsJson: jsonb('tool_versions_json').notNull().default({}),
+    errorMessage: text('error_message'),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_security_audit_runs_project').on(table.projectId, table.createdAt),
+    index('idx_security_audit_runs_org_status').on(table.organizationId, table.status),
+  ]
+);
+
+export const securityAuditIssues = pgTable(
+  'security_audit_issues',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => securityAuditRuns.id, { onDelete: 'cascade' }),
+    category: text('category').notNull(),
+    ruleId: text('rule_id').notNull(),
+    cweId: text('cwe_id'),
+    owaspRef: text('owasp_ref'),
+    checklistItemKeys: text('checklist_item_keys').array().notNull().default([]),
+    severity: text('severity').notNull().$type<SecuritySeverity>(),
+    status: text('status').notNull().default('open').$type<SecurityIssueStatus>(),
+    diffStatus: text('diff_status')
+      .notNull()
+      .default('new')
+      .$type<'new' | 'persisting' | 'fixed'>(),
+    urlOrFile: text('url_or_file').notNull(),
+    lineNumber: integer('line_number'),
+    title: text('title').notNull(),
+    description: text('description'),
+    evidenceMasked: text('evidence_masked'),
+    recommendation: text('recommendation'),
+    aiFixJson: jsonb('ai_fix_json'),
+    fingerprintHash: char('fingerprint_hash', { length: 64 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_security_issues_run_sev').on(table.runId, table.severity),
+    index('idx_security_issues_project_fp').on(table.projectId, table.fingerprintHash),
+    index('idx_security_issues_project_status').on(table.projectId, table.status),
+  ]
+);
+
+export const securityChecklistItems = pgTable(
+  'security_checklist_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    checklistScope: text('checklist_scope')
+      .notNull()
+      .default('production_103')
+      .$type<'production_103' | 'architecture_resilience'>(),
+    itemKey: text('item_key').notNull(),
+    itemNumber: integer('item_number'),
+    section: text('section').notNull(),
+    title: text('title').notNull(),
+    verificationMode: text('verification_mode')
+      .notNull()
+      .$type<'auto_live' | 'auto_repo' | 'manual_qa'>(),
+    status: text('status')
+      .notNull()
+      .default('pending')
+      .$type<SecurityChecklistStatus>(),
+    autoSource: text('auto_source'),
+    evidenceSummary: text('evidence_summary'),
+    notes: text('notes'),
+    updatedByUserId: text('updated_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_security_checklist_project_item').on(
+      table.projectId,
+      table.checklistScope,
+      table.itemKey
+    ),
+    index('idx_security_checklist_project_scope').on(
+      table.projectId,
+      table.checklistScope,
+      table.status
+    ),
+  ]
+);
+
+export const securityRepoConnections = pgTable(
+  'security_repo_connections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    provider: text('provider')
+      .notNull()
+      .default('github')
+      .$type<'github' | 'gitlab' | 'upload'>(),
+    repoRole: text('repo_role')
+      .notNull()
+      .default('fullstack')
+      .$type<'fullstack' | 'frontend' | 'backend' | 'infra'>(),
+    repoLabel: text('repo_label'),
+    repoUrl: text('repo_url').notNull(),
+    defaultBranch: text('default_branch').notNull().default('main'),
+    isPrivate: boolean('is_private').notNull().default(false),
+    encryptedToken: text('encrypted_token'),
+    encryptionIv: text('encryption_iv'),
+    encryptionAuthTag: text('encryption_auth_tag'),
+    lastScannedCommit: text('last_scanned_commit'),
+    lastScannedAt: timestamp('last_scanned_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('uq_security_repo_project_url').on(table.projectId, table.repoUrl),
+    index('idx_security_repo_project').on(table.projectId, table.repoRole),
+  ]
+);
+
+export const securityPublications = pgTable(
+  'security_publications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id').references(() => securityAuditRuns.id, {
+      onDelete: 'set null',
+    }),
+    overallScore: smallint('overall_score').notNull(),
+    grade: text('grade').notNull().$type<SecurityGrade>(),
+    categoryScoresJson: jsonb('category_scores_json').notNull().default({}),
+    checklistPassedCount: integer('checklist_passed_count').notNull().default(0),
+    checklistTotalCount: integer('checklist_total_count').notNull().default(103),
+    executiveSummary: text('executive_summary'),
+    publishedToClient: boolean('published_to_client').notNull().default(false),
+    publishedByUserId: text('published_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_security_publications_project').on(table.projectId, table.publishedAt),
+  ]
+);
+
+export const globalSecurityIntelCache = pgTable(
+  'global_security_intel_cache',
+  {
+    cacheHash: char('cache_hash', { length: 64 }).primaryKey(),
+    source: text('source')
+      .notNull()
+      .$type<
+        | 'mdn_observatory'
+        | 'crtsh'
+        | 'osv_batch'
+        | 'safe_browsing'
+        | 'urlhaus'
+        | 'abuseipdb'
+        | 'ssllabs'
+      >(),
+    subjectKey: text('subject_key').notNull(),
+    payloadJson: jsonb('payload_json').notNull().default({}),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('idx_global_security_cache_expires').on(table.expiresAt)]
+);

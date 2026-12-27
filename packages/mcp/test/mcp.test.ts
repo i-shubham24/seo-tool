@@ -13,6 +13,8 @@ import {
   executeGetGscCannibalization,
   executeGetGscStrikingDistance,
   executeGetProjectOverview,
+  executeGetSecurityAudit,
+  executeGetSecurityChecklist,
   executeGetSeoTasks,
   executeListProjects,
 } from "../src/tools.js";
@@ -397,5 +399,102 @@ describe("@seo/mcp read-only tools & tenant isolation", () => {
 
     const blRes = await executeGetBacklinkOpportunities(runner, ORG_A_ANALYST, { project_id: PROJECT_A1 });
     expect(blRes.isError).toBeUndefined();
+  });
+
+  it("restricts get_security_audit and get_security_checklist strictly to agency_super_admin", async () => {
+    const ORG_A_SUPER: TenantContext = {
+      orgId: "org_a",
+      userId: "user-super",
+      role: "agency_super_admin",
+    };
+
+    const { runner } = createMockRunner((sql) => {
+      if (sql.includes("WHERE id = $1")) {
+        return [
+          {
+            id: PROJECT_A1,
+            organization_id: "org_a",
+            name: "Aurex",
+            domain: "https://aurextruckparts.com.au",
+            normalized_domain: "aurextruckparts.com.au",
+            gsc_property_uri: null,
+            ga4_property_id: null,
+            bing_site_url: null,
+            target_country: "AU",
+            target_language: "en",
+            is_active: true,
+          },
+        ];
+      }
+      if (sql.includes("FROM security_audit_runs")) {
+        return [
+          {
+            id: "sec-run-1",
+            scan_type: "live",
+            overall_score: 88,
+            grade: "A",
+            critical_count: 0,
+            high_count: 1,
+            medium_count: 0,
+            category_scores_json: { tlsDns: 100 },
+            completed_at: "2026-12-27T00:00:00Z",
+          },
+        ];
+      }
+      if (sql.includes("FROM security_audit_issues")) {
+        return [
+          {
+            id: "iss-1",
+            category: "headers_cookies",
+            rule_id: "missing-csp",
+            cwe_id: "CWE-693",
+            owasp_ref: "A05:2021",
+            severity: "high",
+            status: "open",
+            url_or_file: "https://aurextruckparts.com.au/",
+            line_number: null,
+            title: "Missing CSP header",
+            evidence_masked: "content-security-policy: <absent>",
+            recommendation: "Add CSP",
+            ai_fix_json: null,
+          },
+        ];
+      }
+      if (sql.includes("FROM security_checklist_items")) {
+        return [
+          {
+            checklist_scope: "production_103",
+            item_key: "prod-050",
+            item_number: 50,
+            section: "Security",
+            title: "XSS",
+            verification_mode: "auto_live",
+            status: "warn",
+            evidence_summary: "Missing CSP",
+          },
+        ];
+      }
+      return [];
+    });
+
+    // Analyst & Client must be rejected
+    for (const forbiddenCtx of [ORG_A_ANALYST, ORG_A_CLIENT]) {
+      const a = await executeGetSecurityAudit(runner, forbiddenCtx, { project_id: PROJECT_A1 });
+      const c = await executeGetSecurityChecklist(runner, forbiddenCtx, { project_id: PROJECT_A1 });
+      expect(a.isError).toBe(true);
+      expect(c.isError).toBe(true);
+    }
+
+    // Super admin reads findings & checklist cleanly
+    const secAudit = await executeGetSecurityAudit(runner, ORG_A_SUPER, { project_id: PROJECT_A1 });
+    expect(secAudit.isError).toBeUndefined();
+    const auditBody = JSON.parse((secAudit.content[0] as { text: string }).text);
+    expect(auditBody.latestRun.grade).toBe("A");
+    expect(auditBody.openFindings[0].ruleId).toBe("missing-csp");
+
+    const secCheck = await executeGetSecurityChecklist(runner, ORG_A_SUPER, { project_id: PROJECT_A1 });
+    expect(secCheck.isError).toBeUndefined();
+    const checkBody = JSON.parse((secCheck.content[0] as { text: string }).text);
+    expect(checkBody.items[0].itemKey).toBe("prod-050");
   });
 });

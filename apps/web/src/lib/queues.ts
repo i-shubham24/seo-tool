@@ -7,6 +7,7 @@ let crawlQueueInstance: Queue | null = null;
 let serpQueueInstance: Queue | null = null;
 let contentQueueInstance: Queue | null = null;
 let reportQueueInstance: Queue | null = null;
+let securityQueueInstance: Queue | null = null;
 
 function getRedis(): Redis {
   if (!redisClient) {
@@ -175,6 +176,31 @@ export async function enqueueMonthlyReport(payload: {
     ...payload,
     reportType: payload.reportType ?? 'monthly',
     regenerateNarrative: payload.regenerateNarrative ?? true,
+  });
+  return job.id ?? 'queued';
+}
+
+export function getSecurityQueue(): Queue {
+  if (!securityQueueInstance) {
+    securityQueueInstance = new Queue('security-queue', {
+      connection: getRedis(),
+    });
+  }
+  return securityQueueInstance;
+}
+
+export async function enqueueSecurityAudit(payload: {
+  runId: string;
+  projectId: string;
+  organizationId: string;
+  userId: string;
+  scanType: 'live' | 'repo' | 'full';
+  inlineFiles?: Array<{ path: string; content: string }>;
+}): Promise<string> {
+  const queue = getSecurityQueue();
+  const job = await queue.add('run-security-audit', payload, {
+    removeOnComplete: 50,
+    removeOnFail: 50,
   });
   return job.id ?? 'queued';
 }

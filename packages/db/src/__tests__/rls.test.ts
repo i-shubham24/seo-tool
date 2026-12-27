@@ -20,6 +20,11 @@ import {
   projectCmsConnections,
   projectIntegrations,
   projects,
+  securityAuditIssues,
+  securityAuditRuns,
+  securityChecklistItems,
+  securityPublications,
+  securityRepoConnections,
   trackedKeywords,
   vGscDecliningPages,
   vGscKeywordCannibalization,
@@ -740,6 +745,102 @@ describe('PostgreSQL 16 Row-Level Security (seo_app_user)', () => {
       await withTenantContext(
         { orgId: ORG_A, userId: 'user-super-admin', role: 'agency_super_admin' },
         async (tx) => tx.delete(projectCmsConnections).where(eq(projectCmsConnections.id, row.id))
+      );
+    }
+  });
+
+  it('13. security_* tables enforce super-admin-only RLS (blocking analysts and clients)', async () => {
+    const [run] = await withTenantContext(
+      { orgId: ORG_A, userId: 'user-super-admin', role: 'agency_super_admin' },
+      async (tx) =>
+        tx
+          .insert(securityAuditRuns)
+          .values({
+            organizationId: ORG_A,
+            projectId: PROJECT_A1,
+            scanType: 'live',
+            status: 'completed',
+            overallScore: 84,
+            grade: 'B',
+          })
+          .returning({ id: securityAuditRuns.id })
+    );
+    expect(run?.id).toBeTruthy();
+    if (!run?.id) return;
+
+    try {
+      await withTenantContext(
+        { orgId: ORG_A, userId: 'user-super-admin', role: 'agency_super_admin' },
+        async (tx) => {
+          await tx.insert(securityAuditIssues).values({
+            organizationId: ORG_A,
+            projectId: PROJECT_A1,
+            runId: run.id,
+            category: 'headers_cookies',
+            ruleId: 'missing-csp',
+            severity: 'high',
+            urlOrFile: 'https://acmedental.example.com/',
+            title: 'Missing Content-Security-Policy header',
+            evidenceMasked: 'content-security-policy: <absent>',
+            fingerprintHash: 'a'.repeat(64),
+          });
+          await tx.insert(securityRepoConnections).values({
+            organizationId: ORG_A,
+            projectId: PROJECT_A1,
+            provider: 'github',
+            repoUrl: 'https://github.com/org-a/site',
+            isPrivate: true,
+            encryptedToken: 'enc',
+            encryptionIv: 'iv',
+            encryptionAuthTag: 'tag',
+          });
+          await tx.insert(securityChecklistItems).values({
+            organizationId: ORG_A,
+            projectId: PROJECT_A1,
+            checklistScope: 'production_103',
+            itemKey: 'prod-001',
+            itemNumber: 1,
+            section: 'Database & Data Management',
+            title: 'Indexes',
+            verificationMode: 'auto_repo',
+            status: 'pass',
+          });
+        }
+      );
+
+      for (const nonSuperRole of ['agency_analyst', 'client_admin', 'client_viewer'] as const) {
+        const uid = nonSuperRole === 'agency_analyst' ? USER_ANALYST : USER_VIEWER;
+        const read = await withTenantContext({ orgId: ORG_A, userId: uid, role: nonSuperRole }, async (tx) => ({
+          runs: await tx.select().from(securityAuditRuns),
+          issues: await tx.select().from(securityAuditIssues),
+          repos: await tx.select().from(securityRepoConnections),
+          checklist: await tx.select().from(securityChecklistItems),
+          pubs: await tx.select().from(securityPublications),
+        }));
+        expect(read.runs).toHaveLength(0);
+        expect(read.issues).toHaveLength(0);
+        expect(read.repos).toHaveLength(0);
+        expect(read.checklist).toHaveLength(0);
+        expect(read.pubs).toHaveLength(0);
+
+        await expect(
+          withTenantContext({ orgId: ORG_A, userId: uid, role: nonSuperRole }, async (tx) => {
+            await tx.insert(securityAuditRuns).values({
+              organizationId: ORG_A,
+              projectId: PROJECT_A1,
+              scanType: 'live',
+            });
+          })
+        ).rejects.toThrow(/row-level security/i);
+      }
+    } finally {
+      await withTenantContext(
+        { orgId: ORG_A, userId: 'user-super-admin', role: 'agency_super_admin' },
+        async (tx) => {
+          await tx.delete(securityChecklistItems).where(eq(securityChecklistItems.projectId, PROJECT_A1));
+          await tx.delete(securityRepoConnections).where(eq(securityRepoConnections.projectId, PROJECT_A1));
+          await tx.delete(securityAuditRuns).where(eq(securityAuditRuns.id, run.id));
+        }
       );
     }
   });
