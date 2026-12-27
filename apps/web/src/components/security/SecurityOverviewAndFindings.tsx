@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { stableDateTime } from '@/lib/stable-format';
 import { finishTrackedTask, startTrackedTask } from '@/lib/task-tracker';
 import { Select } from '@/components/ui/Select';
 import {
@@ -232,7 +233,7 @@ export function SecurityOverviewTab({
                       {r.scanType} scan · {r.status}
                     </div>
                     <div className="text-[#6B7280]">
-                      {new Date(r.createdAt).toLocaleString()}
+                      {stableDateTime(r.createdAt)}
                     </div>
                   </div>
                   <div className="font-bold tabular-nums text-[#D97757]">
