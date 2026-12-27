@@ -86,6 +86,10 @@ export async function PUT(
     const { id } = await context.params;
     const project = await assertSuperAdminProject(ctx, id);
     const body = UpsertRepoSchema.parse(await req.json());
+    const normalizedRepoUrl = body.repoUrl
+      .trim()
+      .replace(/\/+$/, '')
+      .replace(/\.git$/i, '');
 
     const encrypted = body.accessToken ? encryptSecret(body.accessToken) : null;
 
@@ -100,7 +104,7 @@ export async function PUT(
             provider: body.provider,
             repoRole: body.repoRole,
             repoLabel: body.repoLabel?.trim() || null,
-            repoUrl: body.repoUrl,
+            repoUrl: normalizedRepoUrl,
             defaultBranch: body.defaultBranch,
             isPrivate: body.isPrivate,
             encryptedToken: encrypted?.encryptedRefreshToken ?? null,

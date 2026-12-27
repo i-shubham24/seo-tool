@@ -132,6 +132,23 @@ export async function scanCodeFileEntries(
   let hasAiSdkUsage = false;
   let hasAiModelFallback = false;
   let hasAiCache = false;
+  let hasPaymentIntegration = false;
+  let hasRefundHandling = false;
+  let hasFailedPaymentHandling = false;
+  let hasTaxCalculation = false;
+  let hasInvoiceGeneration = false;
+  let hasSubscriptionBilling = false;
+  let hasTokenRotation = false;
+  let hasTwoFactorAuth = false;
+  let hasAccountDeletion = false;
+  let hasDataExport = false;
+  let hasMigrationRollback = false;
+  let hasCacheInvalidation = false;
+  let hasIdempotency = false;
+  let hasFeatureFlags = false;
+  let hasCircuitBreaker = false;
+  let hasStreamingAi = false;
+  let hasEmbeddings = false;
 
   const lockfileEntries: CodeFileEntry[] = [];
 
@@ -273,6 +290,57 @@ export async function scanCodeFileEntries(
     }
     if (/cache|ttl|globalCache/i.test(content)) {
       hasAiCache = true;
+    }
+    if (
+      /stripe|razorpay|paypal|checkout|paymentIntent|createOrder|orders?\//i.test(
+        content + lower
+      )
+    ) {
+      hasPaymentIntegration = true;
+    }
+    if (/refund/i.test(content)) hasRefundHandling = true;
+    if (/payment.?fail|declined|invoice\.payment_failed/i.test(content)) {
+      hasFailedPaymentHandling = true;
+    }
+    if (/\btax\b|\bgst\b|\bvat\b|taxAmount/i.test(content)) {
+      hasTaxCalculation = true;
+    }
+    if (/invoice|receipt/i.test(content + lower)) hasInvoiceGeneration = true;
+    if (/subscription|prorate|recurring|planId/i.test(content)) {
+      hasSubscriptionBilling = true;
+    }
+    if (/refreshToken|rotateToken|tokenRotation/i.test(content)) {
+      hasTokenRotation = true;
+    }
+    if (/\btotp\b|twoFactor|two.?factor|speakeasy|otpCode|mfaEnabled/i.test(content)) {
+      hasTwoFactorAuth = true;
+    }
+    if (/deleteAccount|deleteUser|DELETE.*\/(?:account|user|profile)/i.test(content)) {
+      hasAccountDeletion = true;
+    }
+    if (/exportData|exportUser|csv|downloadReport/i.test(content + lower)) {
+      hasDataExport = true;
+    }
+    if (/down\.sql|rollback|reverse/i.test(lower + content)) {
+      hasMigrationRollback = true;
+    }
+    if (/revalidatePath|revalidateTag|invalidate|cache\.del/i.test(content)) {
+      hasCacheInvalidation = true;
+    }
+    if (/idempoten|onConflictDoUpdate|onConflictDoNothing/i.test(content)) {
+      hasIdempotency = true;
+    }
+    if (/featureFlag|isFeatureEnabled|LaunchDarkly|unleash/i.test(content)) {
+      hasFeatureFlags = true;
+    }
+    if (/circuitBreaker|opossum|halfOpen/i.test(content)) {
+      hasCircuitBreaker = true;
+    }
+    if (/streamText|EventSource|text\/event-stream/i.test(content)) {
+      hasStreamingAi = true;
+    }
+    if (/embeddings|pgvector|pinecone|qdrant|vector/i.test(content)) {
+      hasEmbeddings = true;
     }
 
     if (
@@ -1308,6 +1376,218 @@ export async function scanCodeFileEntries(
       evidenceSummary: hasSpendCapOrLedger || hasRateLimits
         ? 'Quota/rate-limit safeguards matched.'
         : 'Verify container memory & API budget caps.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-005',
+      status: hasMigrationRollback ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasMigrationRollback
+        ? 'Rollback / down-migration references found.'
+        : 'Add explicit rollback steps or snapshot restore playbook before destructive migrations.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-009',
+      status: hasTransactions || hasRowLocking ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary:
+        hasTransactions || hasRowLocking
+          ? 'Transactional / atomic update safeguards matched in DB layer.'
+          : 'Confirm atomic updates or locks on concurrent writes.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-017',
+      status: hasCacheInvalidation ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasCacheInvalidation
+        ? 'Explicit cache invalidation / revalidation calls detected.'
+        : 'Verify cache eviction/revalidation after writes.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-022',
+      status: hasIdempotency ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasIdempotency
+        ? 'Idempotency key / upsert conflict handling matched.'
+        : 'Add Idempotency-Key / unique request guards on order & payment endpoints.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-028',
+      status: !hasWebhooks
+        ? 'not_applicable'
+        : hasIdempotency
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasWebhooks
+        ? 'No incoming webhooks detected in repository.'
+        : hasIdempotency
+        ? 'Idempotent webhook event handling matched.'
+        : 'Deduplicate repeated incoming webhook deliveries by event ID.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-043',
+      status: hasFeatureFlags ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasFeatureFlags
+        ? 'Feature flag checks matched in code.'
+        : 'Consider env/feature toggles for gradual risky rollouts.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-045',
+      status: hasCircuitBreaker ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasCircuitBreaker
+        ? 'Circuit breaker pattern matched.'
+        : 'Add circuit breaking / cooldown around unstable upstream APIs.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-056',
+      status: hasTokenRotation ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasTokenRotation
+        ? 'Refresh token rotation / revocation logic matched.'
+        : 'Verify token rotation & immediate session revocation.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-058',
+      status: hasTwoFactorAuth ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasTwoFactorAuth
+        ? '2FA / OTP verification support matched.'
+        : 'Add 2FA / TOTP MFA for privileged admin accounts.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-078',
+      status: !hasPaymentIntegration
+        ? 'not_applicable'
+        : hasFailedPaymentHandling
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasPaymentIntegration
+        ? 'No payment/checkout integration detected.'
+        : hasFailedPaymentHandling
+        ? 'Declined/failed payment error handling matched.'
+        : 'Verify declined card & payment failure user feedback paths.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-079',
+      status: !hasPaymentIntegration
+        ? 'not_applicable'
+        : hasRefundHandling
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasPaymentIntegration
+        ? 'No payment integration detected.'
+        : hasRefundHandling
+        ? 'Refund workflow references matched in code.'
+        : 'Verify refund & order cancellation state transitions.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-080',
+      status: !hasSubscriptionBilling ? 'not_applicable' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasSubscriptionBilling
+        ? 'No recurring subscription billing detected (one-time/non-subscription site).'
+        : 'Subscription billing found; confirm mid-cycle proration rules.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-081',
+      status: !hasPaymentIntegration
+        ? 'not_applicable'
+        : hasTaxCalculation
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasPaymentIntegration
+        ? 'No checkout integration detected.'
+        : hasTaxCalculation
+        ? 'Regional GST / VAT / sales tax calculation matched.'
+        : 'Verify GST/VAT/tax calculation on checkout totals.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-082',
+      status: !hasPaymentIntegration
+        ? 'not_applicable'
+        : hasInvoiceGeneration
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasPaymentIntegration
+        ? 'No payment integration detected.'
+        : hasInvoiceGeneration
+        ? 'Order receipt / invoice generation logic matched.'
+        : 'Verify downloadable tax invoices/receipts after order completion.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-084',
+      status: hasAccountDeletion ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasAccountDeletion
+        ? 'User account deletion endpoint/flow matched.'
+        : 'Provide self-service account deletion or clear privacy erasure process.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-085',
+      status: hasDataExport ? 'pass' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasDataExport
+        ? 'Data export capability matched in code.'
+        : 'Verify user/admin data export support if regulated data is stored.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-094',
+      status: !hasAiSdkUsage ? 'not_applicable' : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage
+        ? 'No LLM/AI SDK imports detected.'
+        : 'Confirm prompt history truncation within model context limits.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-096',
+      status: !hasAiSdkUsage
+        ? 'not_applicable'
+        : hasStreamingAi
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: !hasAiSdkUsage
+        ? 'No LLM/AI SDK imports detected.'
+        : hasStreamingAi
+        ? 'Streaming LLM/SSE response detected.'
+        : 'Consider streaming long AI outputs to avoid UI spinners.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-100',
+      status: !hasAiSdkUsage
+        ? 'not_applicable'
+        : hasEmbeddings
+        ? 'pass'
+        : 'not_applicable',
+      autoSource: 'step4:code-scanner',
+      evidenceSummary: hasEmbeddings
+        ? 'Embedding / vector pipeline matched.'
+        : 'No vector embeddings used in scanned repositories.',
     },
     {
       checklistScope: 'architecture_resilience',

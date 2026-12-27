@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { finishTrackedTask, startTrackedTask } from '@/lib/task-tracker';
 import {
   ArrowLeftRight,
   FileDown,
+  Loader2,
   Play,
   ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { Select } from '@/components/ui/Select';
@@ -116,38 +118,107 @@ export function SecurityLandingClient({
   workspace,
 }: SecurityLandingClientProps) {
   const router = useRouter();
+  const [liveWorkspace, setLiveWorkspace] =
+    useState<SecurityWorkspaceSnapshot | null>(workspace);
   const [searchQuery, setSearchQuery] = useState('');
   const [scanningLive, setScanningLive] = useState(false);
+  const [scanningFull, setScanningFull] = useState(false);
+  const [inlinePct, setInlinePct] = useState(0);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [forcePollUntil, setForcePollUntil] = useState(0);
+  const prevRunningCountRef = useRef(0);
+
+  useEffect(() => {
+    setLiveWorkspace(workspace);
+  }, [workspace]);
 
   const selectedProject = useMemo(
     () => projects.find((p) => p.id === selectedProjectId) ?? projects[0] ?? null,
     [projects, selectedProjectId]
   );
 
+  const activeRuns = useMemo(
+    () =>
+      (liveWorkspace?.runs ?? []).filter(
+        (r) => r.status === 'queued' || r.status === 'running'
+      ),
+    [liveWorkspace?.runs]
+  );
+
   const serverRunningRuns = useMemo(
     () =>
-      (workspace?.runs ?? [])
-        .filter((r) => r.status === 'queued' || r.status === 'running')
-        .map((r) => ({
+      activeRuns.map((r) => {
+        const s = (r.summaryJson ?? {}) as {
+          progressPct?: number;
+          progressStage?: string;
+        };
+        return {
           id: `sec-run-${r.id}`,
-          label: `Security ${r.scanType.toUpperCase()} scan (${r.status})`,
-          detail: selectedProject?.normalizedDomain,
+          label: `Security ${r.scanType.toUpperCase()} scan (${
+            typeof s.progressPct === 'number' ? `${s.progressPct}%` : r.status
+          })`,
+          detail: s.progressStage ?? selectedProject?.normalizedDomain,
           href: selectedProject
             ? `/security?project=${selectedProject.id}&view=findings`
             : undefined,
-        })),
-    [selectedProject, workspace?.runs]
+        };
+      }),
+    [activeRuns, selectedProject]
   );
 
-  // Refresh gently while any server worker run is queued/running
+  const refreshWorkspace = useCallback(async () => {
+    if (!selectedProject) return;
+    try {
+      const res = await fetch(
+        `/api/security/projects/${selectedProject.id}/audits`,
+        { cache: 'no-store' }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as SecurityWorkspaceSnapshot;
+        setLiveWorkspace(data);
+      }
+    } catch {
+      // fall through cleanly
+    }
+    router.refresh();
+  }, [router, selectedProject]);
+
+  // Fast 1.5s background polling while any run is queued/running — updates scores,
+  // pending counts, findings, and checklist live without reloading the browser tab.
   useEffect(() => {
-    if (serverRunningRuns.length === 0) return;
+    if (!selectedProject) return;
+    const shouldPoll =
+      activeRuns.length > 0 || Date.now() < forcePollUntil;
+    if (!shouldPoll) {
+      if (prevRunningCountRef.current > 0) {
+        prevRunningCountRef.current = 0;
+        void refreshWorkspace();
+      }
+      return;
+    }
+    prevRunningCountRef.current = activeRuns.length;
     const timer = setInterval(() => {
-      router.refresh();
-    }, 5000);
+      void refreshWorkspace();
+    }, 1500);
     return () => clearInterval(timer);
-  }, [router, serverRunningRuns.length]);
+  }, [activeRuns.length, forcePollUntil, refreshWorkspace, selectedProject]);
+
+  // Smooth stage indicator when an inline live scan is executing synchronously
+  useEffect(() => {
+    if (!scanningLive) {
+      setInlinePct(0);
+      return;
+    }
+    setInlinePct(18);
+    const t1 = setTimeout(() => setInlinePct(48), 900);
+    const t2 = setTimeout(() => setInlinePct(76), 2400);
+    const t3 = setTimeout(() => setInlinePct(90), 4500);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+  }, [scanningLive]);
 
   function navigateView(
     view: 'overview' | 'findings' | 'code' | 'checklist' | 'reports',
@@ -159,10 +230,6 @@ export function SecurityLandingClient({
     if (view !== 'overview') params.set('view', view);
     const qs = params.toString();
     router.push(qs ? `/security?${qs}` : '/security');
-  }
-
-  async function refreshWorkspace() {
-    router.refresh();
   }
 
   async function runLiveScan() {
@@ -187,12 +254,13 @@ export function SecurityLandingClient({
       );
       const data = (await res.json()) as { error?: string; overallScore?: number };
       if (!res.ok) throw new Error(data.error ?? 'Security live scan failed');
+      setInlinePct(100);
       finishTrackedTask(taskId, 'completed', {
         label: `Live Scan Complete (${data.overallScore ?? '—'}/100)`,
-        detail: `${selectedProject.normalizedDomain} — click to inspect findings`,
+        detail: `${selectedProject.normalizedDomain} — updated live`,
         href: `/security?project=${selectedProject.id}&view=findings`,
       });
-      router.refresh();
+      await refreshWorkspace();
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Scan failed';
       setScanError(msg);
@@ -205,15 +273,85 @@ export function SecurityLandingClient({
     }
   }
 
-  const prodStats = workspace?.checklistStats.production103;
-  const archStats = workspace?.checklistStats.architectureResilience;
-  const latestRun = workspace?.latestRun ?? null;
-  const openCount = (workspace?.latestIssues ?? []).filter(
+  async function runFullCombinedAudit() {
+    if (!selectedProject) return;
+    setScanningFull(true);
+    setScanError(null);
+    try {
+      const res = await fetch(
+        `/api/security/projects/${selectedProject.id}/audits`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scanType: 'full', mode: 'queued' }),
+        }
+      );
+      const data = (await res.json()) as { error?: string; runId?: string };
+      if (!res.ok) throw new Error(data.error ?? 'Failed to start full audit');
+      if (data.runId) {
+        startTrackedTask({
+          id: `sec-run-${data.runId}`,
+          suite: 'security',
+          label: `Full Security Audit (${selectedProject.normalizedDomain})`,
+          detail: 'Running Live checks + cloning connected repos...',
+          href: `/security?project=${selectedProject.id}&view=findings`,
+        });
+      }
+      setForcePollUntil(Date.now() + 30_000);
+      await refreshWorkspace();
+    } catch (e) {
+      setScanError(e instanceof Error ? e.message : 'Full audit failed');
+    } finally {
+      setScanningFull(false);
+    }
+  }
+
+  const prodStats = liveWorkspace?.checklistStats.production103;
+  const archStats = liveWorkspace?.checklistStats.architectureResilience;
+  const latestRun = liveWorkspace?.latestRun ?? null;
+  const checklistItems = liveWorkspace?.checklistItems ?? [];
+  const autoPendingProd = checklistItems.filter(
+    (i) =>
+      i.checklistScope === 'production_103' &&
+      i.verificationMode !== 'manual_qa' &&
+      i.status === 'pending'
+  ).length;
+  const manualPendingProd = checklistItems.filter(
+    (i) =>
+      i.checklistScope === 'production_103' &&
+      i.verificationMode === 'manual_qa' &&
+      i.status === 'pending'
+  ).length;
+  const openCount = (liveWorkspace?.latestIssues ?? []).filter(
     (i) => i.status === 'open'
   ).length;
-  const critHighCount = (workspace?.latestIssues ?? []).filter(
+  const critHighCount = (liveWorkspace?.latestIssues ?? []).filter(
     (i) => i.status === 'open' && (i.severity === 'critical' || i.severity === 'high')
   ).length;
+
+  const activeWorkerRun = activeRuns[0] ?? null;
+  const workerSummary = (activeWorkerRun?.summaryJson ?? {}) as {
+    progressPct?: number;
+    progressStage?: string;
+  };
+  const showProgressBar = scanningLive || scanningFull || activeWorkerRun !== null;
+  const activePct = scanningLive
+    ? inlinePct
+    : typeof workerSummary.progressPct === 'number'
+    ? workerSummary.progressPct
+    : activeWorkerRun?.status === 'running'
+    ? 30
+    : 10;
+  const activeStage = scanningLive
+    ? inlinePct >= 75
+      ? 'Analyzing JS bundles, source maps & external intel...'
+      : inlinePct >= 45
+      ? 'Inspecting TLS certificate, DNS SPF/DMARC & CORS...'
+      : `Scanning live HTTP headers & exposures on ${selectedProject?.normalizedDomain ?? 'target'}...`
+    : workerSummary.progressStage ??
+      (activeWorkerRun
+        ? `Executing ${activeWorkerRun.scanType.toUpperCase()} security audit in background worker...`
+        : 'Queuing full security audit...');
 
   return (
     <AppShell
@@ -268,13 +406,27 @@ export function SecurityLandingClient({
               <>
                 <button
                   type="button"
-                  disabled={scanningLive}
+                  disabled={scanningLive || scanningFull}
                   onClick={runLiveScan}
                   className="btn-accent pressable inline-flex items-center gap-2 h-10 px-4 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
                 >
                   <Play className="w-3.5 h-3.5" />
                   {scanningLive ? 'Scanning Live URL...' : 'Run Live Scan ($0)'}
                 </button>
+
+                {(liveWorkspace?.repoConnections?.length ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    disabled={scanningFull || scanningLive || activeWorkerRun !== null}
+                    onClick={runFullCombinedAudit}
+                    className="pressable inline-flex items-center gap-2 h-10 px-3.5 rounded-xl bg-white border border-[#F3D5CA] text-xs font-semibold text-[#C26040] hover:bg-[#FDF2EE] cursor-pointer disabled:opacity-60"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {scanningFull || activeWorkerRun
+                      ? 'Audit Running...'
+                      : `Run Full Audit (Live + ${liveWorkspace?.repoConnections.length ?? 0} Repos)`}
+                  </button>
+                )}
 
                 <a
                   href={`/api/security/projects/${selectedProject.id}/export-docx`}
@@ -309,6 +461,29 @@ export function SecurityLandingClient({
           </div>
         )}
 
+        {showProgressBar && (
+          <div className="bg-white border border-[#F3D5CA] rounded-2xl p-4 space-y-2.5 shadow-sm">
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-[#111827] min-w-0">
+                <Loader2 className="w-4 h-4 text-[#D97757] animate-spin shrink-0" />
+                <span className="truncate">{activeStage}</span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-[#FDF2EE] text-[#C26040] border border-[#F3D5CA] shrink-0">
+                {activePct}%
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-[#E6E8EC] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#D97757] transition-all duration-500 ease-out"
+                style={{ width: `${Math.max(8, Math.min(100, activePct))}%` }}
+              />
+            </div>
+            <div className="text-[11px] text-[#6B7280]">
+              Dashboard scores, 103 checklist counts, and findings update automatically as each stage finishes — no page refresh needed.
+            </div>
+          </div>
+        )}
+
         {/* 4 Summary KPI Tiles */}
         <div className="stat-strip grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
           <div className="tile">
@@ -330,7 +505,7 @@ export function SecurityLandingClient({
             </div>
             <div className="text-xs text-[#6B7280] mt-0.5">
               {prodStats
-                ? `${prodStats.fail} fail · ${prodStats.warn} warn · ${prodStats.pending} pending`
+                ? `${prodStats.fail} fail · ${prodStats.warn} warn · ${autoPendingProd} auto pending · ${manualPendingProd} manual ops`
                 : 'Auto-populated on scan'}
             </div>
           </div>
@@ -386,33 +561,33 @@ export function SecurityLandingClient({
         ) : activeView === 'overview' ? (
           <SecurityOverviewTab
             latestRun={latestRun}
-            runs={workspace?.runs ?? []}
+            runs={liveWorkspace?.runs ?? []}
             geminiStatus={geminiStatus}
           />
         ) : activeView === 'findings' ? (
           <SecurityFindingsTab
             projectId={selectedProject.id}
             runId={latestRun?.id ?? null}
-            issues={workspace?.latestIssues ?? []}
+            issues={liveWorkspace?.latestIssues ?? []}
             onUpdated={refreshWorkspace}
           />
         ) : activeView === 'code' ? (
           <SecurityCodeAndReposTab
             projectId={selectedProject.id}
-            repoConnections={workspace?.repoConnections ?? []}
+            repoConnections={liveWorkspace?.repoConnections ?? []}
             onUpdated={refreshWorkspace}
           />
         ) : activeView === 'checklist' ? (
           <SecurityChecklistTab
             projectId={selectedProject.id}
-            items={workspace?.checklistItems ?? []}
+            items={liveWorkspace?.checklistItems ?? []}
             onUpdated={refreshWorkspace}
           />
         ) : (
           <SecurityReportsTab
             projectId={selectedProject.id}
             latestRunId={latestRun?.id ?? null}
-            latestPublication={workspace?.latestPublication ?? null}
+            latestPublication={liveWorkspace?.latestPublication ?? null}
             onUpdated={refreshWorkspace}
           />
         )}
