@@ -14,6 +14,7 @@ import {
 import { AiBudgetExceededError } from '@seo/ai';
 import { auth } from './auth';
 import { isAgencyRole } from './auth-permissions';
+import { captureServerIncidentSafe } from './evolve-server';
 
 export class AuthError extends Error {
   constructor(
@@ -172,7 +173,14 @@ export async function getTenantDb(req?: Request): Promise<{
   };
 }
 
-export function handleApiError(err: unknown): NextResponse {
+export function handleApiError(
+  err: unknown,
+  context?: {
+    route?: string;
+    organizationId?: string | null;
+    suite?: 'seo' | 'security' | 'platform';
+  }
+): NextResponse {
   if (err instanceof AuthError) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
@@ -180,7 +188,7 @@ export function handleApiError(err: unknown): NextResponse {
     return NextResponse.json({ error: err.message }, { status: 400 });
   }
   if (err instanceof ForbiddenRoleError) {
-    return NextResponse.json({ error: err.message }, { status: 403 });
+    return NextResponse.json({ error: err.message }, { status: err.status ?? 403 });
   }
   if (err instanceof BudgetExceededError) {
     return NextResponse.json(
@@ -210,6 +218,13 @@ export function handleApiError(err: unknown): NextResponse {
     );
   }
   console.error('[API Error]', err);
+  void captureServerIncidentSafe({
+    organizationId: context?.organizationId,
+    suite: context?.suite ?? 'platform',
+    source: 'api_5xx',
+    routeOrWorker: context?.route ?? 'unknown-api-route',
+    err,
+  });
   return NextResponse.json(
     { error: 'Internal server error' },
     { status: 500 }

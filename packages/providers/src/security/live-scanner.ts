@@ -1,5 +1,6 @@
 import { validateAuditTargetDomain, validateHttpTargetUrl } from '../audit/validate-target.js';
 import { detectTechFromResponse } from '../free/tech-detect.js';
+import { applyLearnedSuppressions, type SecurityRuleSuppression } from './calibration.js';
 import { checkExposuresAndCors } from './exposure-cors.js';
 import {
   gatherExternalSecurityIntel,
@@ -23,6 +24,7 @@ export interface RunLiveSecurityScanOptions {
   cache?: SecurityIntelCacheStore;
   fetchFn?: typeof fetch;
   skipExternalIntel?: boolean;
+  suppressions?: SecurityRuleSuppression[];
 }
 
 export async function runLiveSecurityScan(
@@ -210,13 +212,14 @@ export async function runLiveSecurityScan(
         fetchFn: fetchImpl,
       });
 
-  const findings = [
+  const rawFindings = [
     ...headersEval.findings,
     ...tlsDnsEval.findings,
     ...exposureEval.findings,
     ...jsEval.findings,
     ...intelEval.findings,
   ];
+  const { findings } = applyLearnedSuppressions(rawFindings, options.suppressions);
 
   const operationalReadiness = Math.round(
     ((exposureEval.healthEndpointOk ? 100 : 60) +
@@ -292,6 +295,27 @@ export async function runLiveSecurityScan(
       status: jsEval.jsBytesAnalyzed <= 800_000 ? 'pass' : 'warn',
       autoSource: 'step3:live-scanner',
       evidenceSummary: `Inspected ${Math.round(jsEval.jsBytesAnalyzed / 1024)} KB of homepage script assets.`,
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-041',
+      status: /href=["'][^"']*status[^"']*["']/i.test(homepageHtml)
+        ? 'pass'
+        : 'warn',
+      autoSource: 'step3:live-scanner',
+      evidenceSummary: /href=["'][^"']*status[^"']*["']/i.test(homepageHtml)
+        ? 'Status page link detected in homepage markup.'
+        : 'No public /status page link detected on homepage.',
+    },
+    {
+      checklistScope: 'production_103',
+      itemKey: 'prod-074',
+      status: dns.ipv4Addresses.length > 0 ? 'pass' : 'warn',
+      autoSource: 'step3:tls-dns',
+      evidenceSummary:
+        dns.ipv4Addresses.length > 0
+          ? `DNS resolved cleanly (${dns.ipv4Addresses.length} A record(s), CAA=${dns.caaPresent}, MX=${dns.mxRecords.length}).`
+          : 'No IPv4 DNS records returned during inspection.',
     },
     {
       checklistScope: 'production_103',

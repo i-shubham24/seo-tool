@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { applyLearnedSuppressions, type SecurityRuleSuppression } from './calibration.js';
 import type { SecurityIntelCacheStore } from './external-intel.js';
 import { scanCodeTextForLeaks } from './js-bundle-leaks.js';
 import {
@@ -87,6 +88,7 @@ export async function scanCodeFileEntries(
     cache?: SecurityIntelCacheStore;
     fetchFn?: typeof fetch;
     skipOsv?: boolean;
+    suppressions?: SecurityRuleSuppression[];
   } = {}
 ): Promise<CodeSecurityScanResult> {
   const findings: SecurityFinding[] = [];
@@ -773,6 +775,113 @@ export async function scanCodeFileEntries(
       );
     }
 
+    // 17. Express / Fastify Backend Security Rules (Auth, Price Tamper #4, Qty -1 #5, Multer Upload #12)
+    const isExpressRouteFile =
+      !frontendUi &&
+      /(?:^|\/)(?:routes?|controllers?|api)\/[^/]+\.[jt]s$/i.test(lower) &&
+      /\b(?:router|app)\.(?:get|post|put|patch|delete)\s*\(/i.test(content);
+
+    if (isExpressRouteFile) {
+      const mutatingParamRoute =
+        /\b(?:router|app)\.(?:put|patch|delete|get)\s*\(\s*['"][^'"]*:[a-zA-Z0-9_]+[^'"]*['"]\s*,([\s\S]{0,120})/i.exec(
+          content
+        );
+      const isPublicReadRoute =
+        mutatingParamRoute && /\b\.get\s*\(/i.test(mutatingParamRoute[0]) && /(?:product|categor|catalog|brand|part|health)/i.test(lower);
+      if (
+        mutatingParamRoute &&
+        !isPublicReadRoute &&
+        !/(?:auth|protect|verify|session|jwt|admin|require|guard|middleware)/i.test(
+          mutatingParamRoute[1] + content.slice(0, 600)
+        )
+      ) {
+        findings.push(
+          makeSecurityFinding({
+            category: 'auth_rbac',
+            ruleId: 'express-route-missing-auth',
+            cweId: 'CWE-639',
+            owaspRef: 'A01:2021-Broken Access Control',
+            checklistItemKeys: ['arch-013', 'prod-062'],
+            severity: 'high',
+            urlOrFile: path,
+            lineNumber: lineAt(content, mutatingParamRoute.index),
+            title: 'Parameterized Express route may lack auth/ownership middleware',
+            description: 'Route accepts resource :id parameter without visible authentication or ownership middleware guard.',
+            evidenceMasked: mutatingParamRoute[0].slice(0, 120),
+            recommendation: 'Attach JWT/session auth middleware and verify req.user owns the requested record (or holds admin role).',
+          })
+        );
+      }
+
+      const priceTrustMatch =
+        /(?:order|checkout|cart|payment)[\s\S]{0,200}\b(?:req\.body\.(?:price|total|amount|unitPrice|discount))\b/i.exec(
+          content
+        );
+      if (priceTrustMatch && !/product\.price|findById|findOne|pricing/i.test(content)) {
+        findings.push(
+          makeSecurityFinding({
+            category: 'injection_ssrf',
+            ruleId: 'client-supplied-price-trust',
+            cweId: 'CWE-472',
+            owaspRef: 'A04:2021-Insecure Design',
+            checklistItemKeys: ['arch-023'],
+            severity: 'critical',
+            urlOrFile: path,
+            lineNumber: lineAt(content, priceTrustMatch.index),
+            title: 'Order/checkout route trusts client-supplied price or total directly',
+            description: 'Reading monetary prices from req.body lets attackers modify prices or totals in transit (Attack #4).',
+            evidenceMasked: priceTrustMatch[0].slice(0, 120),
+            recommendation: 'Recompute line-item prices, discounts, and order totals strictly from authoritative DB records on the server.',
+          })
+        );
+      }
+
+      const qtyMatch =
+        /\b(?:req\.body\.(?:quantity|qty))\b/i.exec(content);
+      if (
+        qtyMatch &&
+        !/(?:<=?\s*0|>\s*0|>=?\s*1|Math\.max\s*\(\s*1|positive\s*\(|min\s*\(\s*1)/i.test(
+          content
+        )
+      ) {
+        findings.push(
+          makeSecurityFinding({
+            category: 'injection_ssrf',
+            ruleId: 'missing-positive-qty-validation',
+            cweId: 'CWE-20',
+            owaspRef: 'A04:2021-Insecure Design',
+            checklistItemKeys: ['arch-023', 'prod-048'],
+            severity: 'high',
+            urlOrFile: path,
+            lineNumber: lineAt(content, qtyMatch.index),
+            title: 'Order/cart quantity lacks strict positive integer check (>= 1)',
+            description: 'Unvalidated quantities let attackers submit -1 or fractional quantities to invert totals (Attack #5).',
+            evidenceMasked: qtyMatch[0],
+            recommendation: 'Enforce Number.isInteger(qty) && qty >= 1 on every cart and order endpoint.',
+          })
+        );
+      }
+    }
+
+    if (!frontendUi && /\bmulter\s*\(/.test(content) && !/(?:limits\s*:|fileSize|fileFilter)/i.test(content)) {
+      findings.push(
+        makeSecurityFinding({
+          category: 'injection_ssrf',
+          ruleId: 'upload-missing-size-mime-check',
+          cweId: 'CWE-434',
+          owaspRef: 'A04:2021-Insecure Design',
+          checklistItemKeys: ['prod-060', 'arch-024'],
+          severity: 'high',
+          urlOrFile: path,
+          lineNumber: lineAt(content, content.indexOf('multer')),
+          title: 'Multer file upload configured without fileSize limits or fileFilter MIME check',
+          description: 'Unrestricted Multer uploads allow oversized DoS payloads or dangerous HTML/SVG/executable uploads (Attack #12).',
+          evidenceMasked: `multer() in ${path} missing limits/fileFilter`,
+          recommendation: 'Configure limits: { fileSize } and a strict fileFilter MIME allowlist.',
+        })
+      );
+    }
+
     // 16. AI Prompt Injection Check (#91, Attack #10)
     const promptInjMatch =
       /generateText\s*\(\s*\{[\s\S]{0,180}system\s*:\s*`[^`]*\$\{[^}]*(?:req|user|input|query|body|html|scraped)/i.exec(
@@ -806,6 +915,12 @@ export async function scanCodeFileEntries(
         fetchFn: options.fetchFn,
       });
   findings.push(...osvResult.findings);
+
+  const calibratedFindings = [
+    ...applyLearnedSuppressions(findings, options.suppressions).findings,
+  ];
+  findings.length = 0;
+  findings.push(...calibratedFindings);
 
   const hasRule = (ruleId: string) => findings.some((f) => f.ruleId === ruleId);
   const aiStatus = (ready: boolean, labelReady: string, labelMissing: string): 'pass' | 'warn' | 'not_applicable' =>
@@ -1606,15 +1721,15 @@ export async function scanCodeFileEntries(
       evidenceSummary: `OSV.dev scanned ${osvResult.checkedCount} dependency versions (${osvResult.vulnerablePackagesCount} vulnerable).`,
     }
   );
-  if (hasChangelog) {
-    checklistUpdates.push({
-      checklistScope: 'production_103',
-      itemKey: 'prod-072',
-      status: 'pass',
-      autoSource: 'step4:code-scanner',
-      evidenceSummary: 'CHANGELOG.md detected in repository root.',
-    });
-  }
+  checklistUpdates.push({
+    checklistScope: 'production_103',
+    itemKey: 'prod-072',
+    status: hasChangelog ? 'pass' : 'warn',
+    autoSource: 'step4:code-scanner',
+    evidenceSummary: hasChangelog
+      ? 'CHANGELOG.md detected in repository root.'
+      : 'No CHANGELOG.md release notes file detected in repository root.',
+  });
 
   // Category scores
   const penaltyFor = (cats: SecurityFinding['category'][]) => {

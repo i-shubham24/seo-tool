@@ -69,7 +69,7 @@ export interface NavItem {
 interface AppShellProps {
   mode: 'agency' | 'portal';
   suite?: PlatformSuite;
-  activeSecurityView?: 'overview' | 'findings' | 'code' | 'checklist' | 'reports';
+  activeSecurityView?: 'overview' | 'findings' | 'code' | 'checklist' | 'reports' | 'evolve';
   securityProjectId?: string | null;
   brandName: string;
   logoUrl?: string | null;
@@ -156,7 +156,7 @@ export function AppShell({
   const projectHref = (slug: string) =>
     effectiveProjectId ? `/agency/projects/${effectiveProjectId}${slug}` : '/agency';
 
-  const securityHref = (view?: 'overview' | 'findings' | 'code' | 'checklist' | 'reports') => {
+  const securityHref = (view?: 'overview' | 'findings' | 'code' | 'checklist' | 'reports' | 'evolve') => {
     const params = new URLSearchParams();
     if (effectiveProjectId) params.set('project', effectiveProjectId);
     if (view && view !== 'overview') params.set('view', view);
@@ -178,6 +178,7 @@ export function AppShell({
           { label: 'Code & Deps', href: securityHref('code'), icon: 'code', group: 'Audit' },
           { label: '103 Checklist', href: securityHref('checklist'), icon: 'checklist', group: 'Audit' },
           { label: 'Security Reports', href: securityHref('reports'), icon: 'reports', group: 'Audit' },
+          { label: 'Self-Improve Evolve', href: securityHref('evolve'), icon: 'ai', group: 'Automation' },
           { label: 'Back to SEO Suite', href: suiteSwitchDestination, icon: 'overview', group: 'Workspace' },
         ]
       : mode === 'agency'

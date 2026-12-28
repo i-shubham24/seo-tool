@@ -19,6 +19,8 @@ export const SKILL_NAMES = [
   "security-code-triage",
   "security-business-logic-qa",
   "security-executive-report",
+  "security-fp-critic",
+  "evolve-patch-synthesizer",
 ] as const;
 
 export type SkillName = (typeof SKILL_NAMES)[number];
@@ -454,6 +456,32 @@ export type SecurityExecutiveReportOutput = z.infer<
 >;
 
 // ---------------------------------------------------------------------------
+// 19–20. Self-Improving Evolve Engine Skills
+// ---------------------------------------------------------------------------
+export const SecurityFpCriticOutputSchema = z.object({
+  isLikelyFalsePositive: z.boolean(),
+  criticConfidence: z.number().int().min(0).max(100),
+  rationale: z.string().min(1),
+  recommendedFilePattern: z.string().nullable(),
+  recommendedExclusionRegex: z.string().nullable(),
+});
+export type SecurityFpCriticOutput = z.infer<
+  typeof SecurityFpCriticOutputSchema
+>;
+
+export const EvolvePatchSynthesizerOutputSchema = z.object({
+  proposalTitle: z.string().min(1),
+  rootCauseAnalysis: z.string().min(1),
+  targetFiles: z.array(z.string().min(1)).min(1).max(8),
+  patchSummary: z.string().min(1),
+  regressionTestCode: z.string().min(1),
+  riskLevel: z.enum(["low", "medium", "high"]),
+});
+export type EvolvePatchSynthesizerOutput = z.infer<
+  typeof EvolvePatchSynthesizerOutputSchema
+>;
+
+// ---------------------------------------------------------------------------
 // Canonical Skill Registry (Maps SkillName -> Schema)
 // ---------------------------------------------------------------------------
 export const SKILL_OUTPUT_SCHEMAS = {
@@ -475,6 +503,8 @@ export const SKILL_OUTPUT_SCHEMAS = {
   "security-code-triage": SecurityCodeTriageOutputSchema,
   "security-business-logic-qa": SecurityBusinessLogicQaOutputSchema,
   "security-executive-report": SecurityExecutiveReportOutputSchema,
+  "security-fp-critic": SecurityFpCriticOutputSchema,
+  "evolve-patch-synthesizer": EvolvePatchSynthesizerOutputSchema,
 } as const satisfies Record<SkillName, z.ZodTypeAny>;
 
 export type SkillOutputMap = {
@@ -496,4 +526,6 @@ export type SkillOutputMap = {
   "security-code-triage": SecurityCodeTriageOutput;
   "security-business-logic-qa": SecurityBusinessLogicQaOutput;
   "security-executive-report": SecurityExecutiveReportOutput;
+  "security-fp-critic": SecurityFpCriticOutput;
+  "evolve-patch-synthesizer": EvolvePatchSynthesizerOutput;
 };

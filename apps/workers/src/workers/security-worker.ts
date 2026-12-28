@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { eq } from 'drizzle-orm';
+import { resolveGeminiApiKeys, runSecurityCodeTriage } from '@seo/ai';
 import {
   createPostgresSecurityIntelCache,
   decryptSecret,
   getAppDb,
+  listActiveRuleSuppressions,
   persistCompletedSecurityRun,
   withTenantContext,
 } from '@seo/db';
@@ -17,6 +19,7 @@ import {
   securityAuditRuns,
   securityRepoConnections,
 } from '@seo/db/schema';
+import { createDbBudgetChecker, createDbLedgerWriter } from '../ai-ledger.js';
 import {
   collectCodeFilesFromDirectory,
   deduplicateChecklistUpdates,
@@ -227,7 +230,9 @@ export async function processSecurityAuditJob(
       .from(securityRepoConnections)
       .where(eq(securityRepoConnections.projectId, payload.projectId));
 
-    return { proj, repos };
+    const suppressions = await listActiveRuleSuppressions(tx, payload.organizationId);
+
+    return { proj, repos, suppressions };
   });
 
   if (!projectInfo.proj) {
@@ -262,6 +267,7 @@ export async function processSecurityAuditJob(
 
     let liveScore: number | null = null;
     let codeScore: number | null = null;
+    let scannedFilesForDeepAi: CodeFileEntry[] = [];
 
     await reportProgress(12, 'Initializing security scanners...');
 
@@ -269,6 +275,7 @@ export async function processSecurityAuditJob(
       await reportProgress(25, `Scanning live target (${targetProject.normalizedDomain})...`);
       const live = await runLiveSecurityScan(targetProject.normalizedDomain, {
         cache,
+        suppressions: projectInfo.suppressions,
       });
       liveScore = live.overallScore;
       allFindings.push(...live.findings);
@@ -350,8 +357,12 @@ export async function processSecurityAuditJob(
       }
 
       if (files.length > 0) {
+        scannedFilesForDeepAi = files;
         await reportProgress(78, `Analyzing ${files.length} files & OSV.dev CVEs...`);
-        const codeRes = await scanCodeFileEntries(files, { cache });
+        const codeRes = await scanCodeFileEntries(files, {
+          cache,
+          suppressions: projectInfo.suppressions,
+        });
         codeScore = codeRes.overallScore;
         allFindings.push(...codeRes.findings);
         allUpdates.push(...codeRes.checklistUpdates);
@@ -366,6 +377,46 @@ export async function processSecurityAuditJob(
         };
       } else if (projectInfo.repos.length > 0 && repoErrors.size > 0) {
         codeScore = 50;
+      }
+    }
+
+    // Deep Accuracy Pass: run Gemini-only semantic triage on full audits when findings or risky routes exist
+    if (
+      payload.scanType === 'full' &&
+      resolveGeminiApiKeys(process.env).length > 0 &&
+      (allFindings.length > 0 || scannedFilesForDeepAi.length > 0)
+    ) {
+      await reportProgress(86, 'Running Gemini deep semantic & business-logic review...');
+      try {
+        const sensitiveRouteSamples = scannedFilesForDeepAi
+          .filter((f) =>
+            /(?:route|auth|order|payment|checkout|admin|upload|webhook|server|index)\.[jt]sx?$/i.test(
+              f.path
+            )
+          )
+          .slice(0, 8)
+          .map((f) => ({ path: f.path, excerpt: f.content.slice(0, 600) }));
+
+        const triage = await runSecurityCodeTriage({
+          organizationId: payload.organizationId,
+          projectId: payload.projectId,
+          userId: payload.userId,
+          contextData: {
+            domain: targetProject.normalizedDomain,
+            topFindings: allFindings.slice(0, 20).map((f) => ({
+              ruleId: f.ruleId,
+              severity: f.severity,
+              urlOrFile: f.urlOrFile,
+              title: f.title,
+            })),
+            highRiskFileExcerpts: sensitiveRouteSamples,
+          },
+          ledgerWriter: createDbLedgerWriter(getAppDb()),
+          budgetChecker: createDbBudgetChecker(getAppDb()),
+        });
+        summary.deepAiTriage = triage.output;
+      } catch {
+        // non-blocking deep triage
       }
     }
 

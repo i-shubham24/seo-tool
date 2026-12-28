@@ -8,6 +8,7 @@ let serpQueueInstance: Queue | null = null;
 let contentQueueInstance: Queue | null = null;
 let reportQueueInstance: Queue | null = null;
 let securityQueueInstance: Queue | null = null;
+let evolveQueueInstance: Queue | null = null;
 
 function getRedis(): Redis {
   if (!redisClient) {
@@ -199,6 +200,39 @@ export async function enqueueSecurityAudit(payload: {
 }): Promise<string> {
   const queue = getSecurityQueue();
   const job = await queue.add('run-security-audit', payload, {
+    removeOnComplete: 50,
+    removeOnFail: 50,
+  });
+  return job.id ?? 'queued';
+}
+
+export function getEvolveQueue(): Queue {
+  if (!evolveQueueInstance) {
+    evolveQueueInstance = new Queue('evolve-queue', {
+      connection: getRedis(),
+    });
+  }
+  return evolveQueueInstance;
+}
+
+export async function enqueueEvolveJob(
+  payload:
+    | { type: 'nightly-self-audit' }
+    | { type: 'evaluate-seo-outcomes'; organizationId: string; projectId?: string }
+    | { type: 'run-skill-evals'; organizationId: string }
+    | {
+        type: 'synthesize-proposal';
+        organizationId: string;
+        userId?: string;
+        suite: 'seo' | 'security' | 'platform';
+        proposalKind: 'bug_fix' | 'fp_calibration' | 'skill_tuning' | 'new_check' | 'feature_upgrade';
+        incidentId?: string;
+        goal: string;
+        targetRepoUrl?: string;
+      }
+): Promise<string> {
+  const queue = getEvolveQueue();
+  const job = await queue.add(payload.type, payload, {
     removeOnComplete: 50,
     removeOnFail: 50,
   });

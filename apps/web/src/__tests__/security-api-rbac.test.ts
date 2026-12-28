@@ -53,6 +53,7 @@ const checklistRoute = await import('@/app/api/security/projects/[id]/checklist/
 const remediateRoute = await import('@/app/api/security/projects/[id]/ai-remediate/route');
 const publishRoute = await import('@/app/api/security/projects/[id]/publish/route');
 const docxRoute = await import('@/app/api/security/projects/[id]/export-docx/route');
+const evolveRoute = await import('@/app/api/security/evolve/route');
 
 const PID = '11111111-1111-4111-8111-111111111111';
 const RID = '22222222-2222-4222-8222-222222222222';
@@ -124,6 +125,14 @@ describe('Step 5 — Security APIs Super-Admin RBAC & Orange Playbook .docx', ()
           pCtx
         ),
       () => docxRoute.GET(new Request('http://localhost/docx'), pCtx),
+      () => evolveRoute.GET(new Request('http://localhost/evolve')),
+      () =>
+        evolveRoute.POST(
+          new Request('http://localhost/evolve', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'run_skill_evals' }),
+          })
+        ),
     ];
 
     sessionState.authenticated = false;

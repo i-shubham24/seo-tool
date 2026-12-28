@@ -13,7 +13,7 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-type SecurityView = 'overview' | 'findings' | 'code' | 'checklist' | 'reports';
+type SecurityView = 'overview' | 'findings' | 'code' | 'checklist' | 'reports' | 'evolve';
 
 const VALID_VIEWS = new Set<SecurityView>([
   'overview',
@@ -21,6 +21,7 @@ const VALID_VIEWS = new Set<SecurityView>([
   'code',
   'checklist',
   'reports',
+  'evolve',
 ]);
 
 export default async function SecurityPage({

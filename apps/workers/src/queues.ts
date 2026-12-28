@@ -9,6 +9,7 @@ export const QUEUE_NAMES = {
   CONTENT: 'content-queue',
   REPORT: 'report-queue',
   SECURITY: 'security-queue',
+  EVOLVE: 'evolve-queue',
 } as const;
 
 export const SyncJobPayloadSchema = z.discriminatedUnion('type', [
@@ -126,6 +127,39 @@ export const SecurityJobPayloadSchema = z.object({
 
 export type SecurityJobPayload = z.infer<typeof SecurityJobPayloadSchema>;
 
+export const EvolveJobPayloadSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('nightly-self-audit'),
+  }),
+  z.object({
+    type: z.literal('evaluate-seo-outcomes'),
+    organizationId: z.string().min(1),
+    projectId: z.string().uuid().optional(),
+  }),
+  z.object({
+    type: z.literal('synthesize-proposal'),
+    organizationId: z.string().min(1),
+    userId: z.string().optional(),
+    suite: z.enum(['seo', 'security', 'platform']),
+    proposalKind: z.enum([
+      'bug_fix',
+      'fp_calibration',
+      'skill_tuning',
+      'new_check',
+      'feature_upgrade',
+    ]),
+    incidentId: z.string().uuid().optional(),
+    goal: z.string().min(5).max(1200),
+    targetRepoUrl: z.string().url().optional(),
+  }),
+  z.object({
+    type: z.literal('run-skill-evals'),
+    organizationId: z.string().min(1),
+  }),
+]);
+
+export type EvolveJobPayload = z.infer<typeof EvolveJobPayloadSchema>;
+
 let sharedRedis: Redis | null = null;
 
 export function getRedisConnection(): Redis {
@@ -155,5 +189,6 @@ export function createQueues() {
     contentQueue: new Queue<ContentJobPayload>(QUEUE_NAMES.CONTENT, { connection }),
     reportQueue: new Queue<ReportJobPayload>(QUEUE_NAMES.REPORT, { connection }),
     securityQueue: new Queue<SecurityJobPayload>(QUEUE_NAMES.SECURITY, { connection }),
+    evolveQueue: new Queue<EvolveJobPayload>(QUEUE_NAMES.EVOLVE, { connection }),
   };
 }

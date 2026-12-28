@@ -35,6 +35,8 @@ import {
   type SkillName,
   type SkillOutputMap,
   type TechnicalFixOutput,
+  type SecurityFpCriticOutput,
+  type EvolvePatchSynthesizerOutput,
 } from "./schemas.js";
 import type { LanguageModel } from "ai";
 
@@ -183,6 +185,7 @@ export interface RunSkillParams<K extends SkillName> {
   modelOverride?: LanguageModel;
   skillsDir?: string;
   env?: NodeJS.ProcessEnv;
+  forceGoogle?: boolean;
 }
 
 export interface RunSkillResult<K extends SkillName>
@@ -209,7 +212,9 @@ export async function runSkill<K extends SkillName>(
     userId: params.userId ?? null,
     endpoint: `skill:${params.skillName}`,
     tier,
-    ...(isSecuritySkill ? { forceVendor: "google" as const, suite: "security" as const } : {}),
+    ...(isSecuritySkill || params.forceGoogle
+      ? { forceVendor: "google" as const, suite: "security" as const }
+      : {}),
     system: skill.systemPromptMarkdown,
     prompt: wrapUntrustedContext(params.contextData),
     outputSchema: schema,
@@ -376,3 +381,19 @@ export const runSecurityExecutiveReport = (
     output: SecurityExecutiveReportOutput;
   }
 > => runSkill({ ...params, skillName: "security-executive-report" });
+
+export const runSecurityFpCritic = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"security-fp-critic"> & {
+    output: SecurityFpCriticOutput;
+  }
+> => runSkill({ ...params, skillName: "security-fp-critic" });
+
+export const runEvolvePatchSynthesizer = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"evolve-patch-synthesizer"> & {
+    output: EvolvePatchSynthesizerOutput;
+  }
+> => runSkill({ ...params, skillName: "evolve-patch-synthesizer" });

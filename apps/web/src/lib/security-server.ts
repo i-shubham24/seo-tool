@@ -3,6 +3,7 @@ import {
   createPostgresSecurityIntelCache,
   ensureProjectSecurityChecklistSeeded,
   getAppDb,
+  listActiveRuleSuppressions,
   persistCompletedSecurityRun,
   withTenantContext,
 } from '@seo/db';
@@ -243,11 +244,12 @@ export async function executeInlineSecurityScan(input: {
   const { ctx, project, scanType, inlineFiles } = input;
   const cache = createPostgresSecurityIntelCache(getAppDb());
 
-  const [createdRun] = await withTenantContext(
+  const [createdRun, suppressions] = await withTenantContext(
     { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
     async (tx) => {
       await ensureProjectSecurityChecklistSeeded(tx, ctx.orgId, project.id);
-      return tx
+      const sups = await listActiveRuleSuppressions(tx, ctx.orgId);
+      const [inserted] = await tx
         .insert(securityAuditRuns)
         .values({
           organizationId: ctx.orgId,
@@ -259,6 +261,7 @@ export async function executeInlineSecurityScan(input: {
           startedAt: new Date(),
         })
         .returning({ id: securityAuditRuns.id });
+      return [inserted, sups] as const;
     }
   );
 
@@ -274,7 +277,10 @@ export async function executeInlineSecurityScan(input: {
     let codeScore: number | null = null;
 
     if (scanType === 'live' || scanType === 'full') {
-      const live = await runLiveSecurityScan(project.normalizedDomain, { cache });
+      const live = await runLiveSecurityScan(project.normalizedDomain, {
+        cache,
+        suppressions,
+      });
       liveScore = live.overallScore;
       allFindings.push(...live.findings);
       allUpdates.push(...live.checklistUpdates);
@@ -283,7 +289,10 @@ export async function executeInlineSecurityScan(input: {
     }
 
     if ((scanType === 'repo' || scanType === 'full') && inlineFiles?.length) {
-      const code = await scanCodeFileEntries(inlineFiles, { cache });
+      const code = await scanCodeFileEntries(inlineFiles, {
+        cache,
+        suppressions,
+      });
       codeScore = code.overallScore;
       allFindings.push(...code.findings);
       allUpdates.push(...code.checklistUpdates);

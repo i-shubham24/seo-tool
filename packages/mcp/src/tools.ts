@@ -1000,6 +1000,32 @@ export function registerSeoTools(
     },
     (args) => executeGetSecurityChecklist(runner, ctx, args)
   );
+
+  server.registerTool(
+    "get_platform_incidents",
+    {
+      title: "Get Platform Runtime Incidents & Evolve Proposals (Super Admin Only)",
+      description:
+        "Read-only access to deduplicated runtime HTTP 500/worker errors, learned security false-positive feedback, and autonomous patch proposals.",
+      inputSchema: {
+        limit: z.number().int().min(1).max(50).default(20),
+      },
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    (args) => executeGetPlatformIncidents(runner, ctx, args)
+  );
+
+  server.registerTool(
+    "get_seo_outcomes",
+    {
+      title: "Get SEO Action Plan Outcome Calibration Telemetry",
+      description:
+        "Read-only access to measured 14-day pre/post Search Console click, CTR, and ranking position deltas per completed SEO task.",
+      inputSchema: LimitedProjectInputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    (args) => executeGetSeoOutcomes(runner, ctx, args)
+  );
 }
 
 export async function executeGetV2GrowthSnapshot(
@@ -1478,6 +1504,108 @@ export async function executeGetSecurityChecklist(
         status: r.status,
         evidenceSummary: r.evidence_summary,
       })),
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Tool 13: get_platform_incidents (Super-Admin-Only Self-Improving Telemetry)
+// ---------------------------------------------------------------------------
+export async function executeGetPlatformIncidents(
+  runner: TenantDbRunner,
+  ctx: TenantContext,
+  input: { limit?: number }
+): Promise<CallToolResult> {
+  if (ctx.role !== "agency_super_admin") {
+    return jsonError("Forbidden: Evolve runtime incident tools require agency_super_admin role.");
+  }
+  const limit = Math.max(1, Math.min(50, input.limit ?? 20));
+
+  return runner(ctx, async (client) => {
+    const [incidentsRes, proposalsRes] = await Promise.all([
+      client.query<{
+        id: string;
+        suite: string;
+        source: string;
+        severity: string;
+        route_or_worker: string;
+        masked_message: string;
+        occurrence_count: number;
+        status: string;
+        last_seen_at: string;
+      }>(
+        `SELECT id, suite, source, severity, route_or_worker, masked_message,
+                occurrence_count, status, last_seen_at::TEXT
+         FROM platform_incidents
+         ORDER BY last_seen_at DESC
+         LIMIT $1`,
+        [limit]
+      ),
+      client.query<{
+        id: string;
+        suite: string;
+        proposal_kind: string;
+        title: string;
+        verification_status: string;
+        created_at: string;
+      }>(
+        `SELECT id, suite, proposal_kind, title, verification_status, created_at::TEXT
+         FROM evolve_proposals
+         ORDER BY created_at DESC
+         LIMIT $1`,
+        [limit]
+      ),
+    ]);
+
+    return jsonOk({
+      incidents: incidentsRes.rows,
+      proposals: proposalsRes.rows,
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Tool 14: get_seo_outcomes (Closed-Loop SEO Effectiveness Telemetry)
+// ---------------------------------------------------------------------------
+export async function executeGetSeoOutcomes(
+  runner: TenantDbRunner,
+  ctx: TenantContext,
+  input: { project_id: string; limit?: number }
+): Promise<CallToolResult> {
+  const limit = Math.max(1, Math.min(100, input.limit ?? 25));
+
+  return runner(ctx, async (client) => {
+    const project = await fetchAccessibleProject(client, input.project_id);
+    if (!project) {
+      return jsonError("Project not found or not accessible under current tenant scope.");
+    }
+
+    const res = await client.query<{
+      change_category: string;
+      target_url: string | null;
+      baseline_clicks: number;
+      post_clicks: number;
+      baseline_position: string;
+      post_position: string;
+      effectiveness_score: number;
+      verdict: string;
+      measured_at: string;
+    }>(
+      `SELECT change_category, target_url, baseline_clicks, post_clicks,
+              baseline_position::TEXT, post_position::TEXT,
+              effectiveness_score, verdict, measured_at::TEXT
+       FROM seo_outcome_ledger
+       WHERE project_id = $1
+       ORDER BY measured_at DESC
+       LIMIT $2`,
+      [project.id, limit]
+    );
+
+    return jsonOk({
+      projectId: project.id,
+      domain: project.normalized_domain,
+      outcomesCount: res.rows.length,
+      outcomes: res.rows,
     });
   });
 }

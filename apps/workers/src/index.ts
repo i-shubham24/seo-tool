@@ -4,7 +4,8 @@ import { config } from 'dotenv';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Queue, Worker } from 'bullmq';
-import { closeDbPools } from '@seo/db';
+import { closeDbPools, getAppDb, recordPlatformIncident, withTenantContext } from '@seo/db';
+import { organization } from '@seo/db/schema';
 import {
   QUEUE_NAMES,
   closeRedisConnection,
@@ -12,6 +13,7 @@ import {
   getRedisConnection,
   type ContentJobPayload,
   type CrawlJobPayload,
+  type EvolveJobPayload,
   type ReportJobPayload,
   type SecurityJobPayload,
   type SerpJobPayload,
@@ -23,6 +25,7 @@ import { processSerpJob } from './workers/serp-worker.js';
 import { processContentJob } from './workers/content-worker.js';
 import { processReportJob } from './workers/report-worker.js';
 import { processSecurityAuditJob } from './workers/security-worker.js';
+import { processEvolveJob } from './workers/evolve-worker.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 config({ path: resolve(__dirname, '../../../.env') });
@@ -39,8 +42,40 @@ function log(level: 'info' | 'error', msg: string, meta?: Record<string, unknown
   );
 }
 
+async function captureWorkerIncident(
+  workerName: string,
+  suite: 'seo' | 'security' | 'platform',
+  err: Error,
+  orgIdHint?: string
+) {
+  try {
+    const db = getAppDb();
+    let orgId = orgIdHint;
+    if (!orgId) {
+      const [first] = await db.select({ id: organization.id }).from(organization).limit(1);
+      orgId = first?.id;
+    }
+    if (!orgId) return;
+    await withTenantContext(
+      { orgId, userId: 'system-worker', role: 'agency_super_admin' },
+      async (tx) => {
+        await recordPlatformIncident(tx, {
+          organizationId: orgId!,
+          suite,
+          source: 'worker_exception',
+          severity: 'high',
+          routeOrWorker: workerName,
+          message: err.message,
+        });
+      }
+    );
+  } catch {
+    // non-fatal incident log guard
+  }
+}
+
 async function registerCronSchedules() {
-  const { syncQueue, serpQueue } = createQueues();
+  const { syncQueue, serpQueue, evolveQueue } = createQueues();
 
   // Nightly 02:00 UTC free GSC/GA4/Bing sync
   await syncQueue.upsertJobScheduler(
@@ -95,7 +130,17 @@ async function registerCronSchedules() {
     }
   );
 
-  await Promise.all([syncQueue.close(), serpQueue.close()]);
+  // Daily 03:30 UTC Self-Improving Evolve audit (SEO outcomes + skill health)
+  await evolveQueue.upsertJobScheduler(
+    'nightly-evolve-self-audit',
+    { pattern: '30 3 * * *', tz: 'UTC' },
+    {
+      name: 'nightly-self-audit',
+      data: { type: 'nightly-self-audit' },
+    }
+  );
+
+  await Promise.all([syncQueue.close(), serpQueue.close(), evolveQueue.close()]);
 }
 
 async function main() {
@@ -259,6 +304,37 @@ async function main() {
       jobId: job?.id,
       error: err.message,
     });
+    void captureWorkerIncident(
+      'security-worker',
+      'security',
+      err,
+      (job?.data as { organizationId?: string } | undefined)?.organizationId
+    );
+  });
+
+  const evolveWorker = new Worker<EvolveJobPayload>(
+    QUEUE_NAMES.EVOLVE,
+    async (job) => {
+      log('info', 'Processing evolve self-improvement job', {
+        jobId: job.id,
+        type: job.data.type,
+      });
+      const result = await processEvolveJob(job.data);
+      log('info', 'Completed evolve job', { jobId: job.id, result });
+      return result;
+    },
+    {
+      connection,
+      concurrency: 1,
+    }
+  );
+
+  evolveWorker.on('failed', (job, err) => {
+    log('error', 'Evolve job failed', {
+      jobId: job?.id,
+      error: err.message,
+    });
+    void captureWorkerIncident('evolve-worker', 'platform', err);
   });
 
   await registerCronSchedules();
@@ -270,6 +346,7 @@ async function main() {
       QUEUE_NAMES.CONTENT,
       QUEUE_NAMES.REPORT,
       QUEUE_NAMES.SECURITY,
+      QUEUE_NAMES.EVOLVE,
     ],
   });
 
@@ -282,6 +359,7 @@ async function main() {
       contentWorker.close(),
       reportWorker.close(),
       securityWorker.close(),
+      evolveWorker.close(),
       serpQueue.close(),
       digestReportQueue.close(),
     ]);

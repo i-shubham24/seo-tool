@@ -1915,3 +1915,193 @@ export const globalSecurityIntelCache = pgTable(
   },
   (table) => [index('idx_global_security_cache_expires').on(table.expiresAt)]
 );
+
+// ---------------------------------------------------------------------------
+// Self-Improving "Evolve Engine" (0029_self_improving_engine.sql)
+// ---------------------------------------------------------------------------
+
+export const securityRuleFeedback = pgTable(
+  'security_rule_feedback',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => projects.id, {
+      onDelete: 'cascade',
+    }),
+    issueId: uuid('issue_id').references(() => securityAuditIssues.id, {
+      onDelete: 'set null',
+    }),
+    ruleId: text('rule_id').notNull(),
+    filePattern: text('file_pattern'),
+    languageExt: text('language_ext'),
+    snippetFingerprint: text('snippet_fingerprint'),
+    feedbackType: text('feedback_type')
+      .notNull()
+      .default('false_positive')
+      .$type<'false_positive' | 'confirmed' | 'accepted_risk' | 'rule_gap'>(),
+    reason: text('reason'),
+    learnedSuppressionRegex: text('learned_suppression_regex'),
+    criticConfidence: integer('critic_confidence').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_sec_rule_feedback_active').on(
+      table.organizationId,
+      table.ruleId,
+      table.isActive,
+      table.createdAt
+    ),
+  ]
+);
+
+export const seoOutcomeLedger = pgTable(
+  'seo_outcome_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    taskId: uuid('task_id').references(() => seoTasks.id, {
+      onDelete: 'set null',
+    }),
+    targetUrl: text('target_url'),
+    changeCategory: text('change_category').notNull().default('on_page'),
+    skillName: text('skill_name'),
+    promptVersion: text('prompt_version'),
+    baselineClicks: integer('baseline_clicks').notNull().default(0),
+    baselineImpressions: integer('baseline_impressions').notNull().default(0),
+    baselineCtr: numeric('baseline_ctr', { precision: 6, scale: 4 }).notNull().default('0'),
+    baselinePosition: numeric('baseline_position', { precision: 6, scale: 2 })
+      .notNull()
+      .default('0'),
+    postClicks: integer('post_clicks').notNull().default(0),
+    postImpressions: integer('post_impressions').notNull().default(0),
+    postCtr: numeric('post_ctr', { precision: 6, scale: 4 }).notNull().default('0'),
+    postPosition: numeric('post_position', { precision: 6, scale: 2 })
+      .notNull()
+      .default('0'),
+    windowDays: integer('window_days').notNull().default(14),
+    effectivenessScore: integer('effectiveness_score').notNull().default(50),
+    verdict: text('verdict')
+      .notNull()
+      .default('neutral')
+      .$type<'win' | 'neutral' | 'regression'>(),
+    measuredAt: timestamp('measured_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_seo_outcome_project_score').on(
+      table.projectId,
+      table.verdict,
+      table.measuredAt
+    ),
+  ]
+);
+
+export const platformIncidents = pgTable(
+  'platform_incidents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    suite: text('suite')
+      .notNull()
+      .default('platform')
+      .$type<'seo' | 'security' | 'platform'>(),
+    source: text('source')
+      .notNull()
+      .$type<'api_5xx' | 'worker_exception' | 'client_error' | 'hydration_mismatch' | 'qa_regression'>(),
+    fingerprintHash: char('fingerprint_hash', { length: 64 }).notNull(),
+    severity: text('severity')
+      .notNull()
+      .default('medium')
+      .$type<'critical' | 'high' | 'medium' | 'low'>(),
+    routeOrWorker: text('route_or_worker').notNull(),
+    maskedMessage: text('masked_message').notNull(),
+    maskedContextJson: jsonb('masked_context_json').notNull().default({}),
+    occurrenceCount: integer('occurrence_count').notNull().default(1),
+    status: text('status')
+      .notNull()
+      .default('open')
+      .$type<'open' | 'reproduced' | 'pr_opened' | 'resolved' | 'ignored'>(),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_platform_incidents_status').on(table.status, table.lastSeenAt),
+  ]
+);
+
+export const evolveProposals = pgTable(
+  'evolve_proposals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => projects.id, {
+      onDelete: 'cascade',
+    }),
+    suite: text('suite').notNull().$type<'seo' | 'security' | 'platform'>(),
+    proposalKind: text('proposal_kind')
+      .notNull()
+      .$type<'bug_fix' | 'fp_calibration' | 'skill_tuning' | 'new_check' | 'feature_upgrade'>(),
+    title: text('title').notNull(),
+    rationale: text('rationale').notNull(),
+    incidentId: uuid('incident_id').references(() => platformIncidents.id, {
+      onDelete: 'set null',
+    }),
+    targetRepoUrl: text('target_repo_url'),
+    branchName: text('branch_name'),
+    prUrl: text('pr_url'),
+    prNumber: integer('pr_number'),
+    patchSummary: text('patch_summary'),
+    regressionTestCode: text('regression_test_code'),
+    verificationStatus: text('verification_status')
+      .notNull()
+      .default('pending')
+      .$type<'pending' | 'tests_passed' | 'tests_failed' | 'merged' | 'rejected'>(),
+    testsOutputMasked: text('tests_output_masked'),
+    aiVendor: text('ai_vendor').notNull().default('google'),
+    aiModel: text('ai_model'),
+    createdByUserId: text('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_evolve_proposals_org_created').on(
+      table.organizationId,
+      table.createdAt
+    ),
+  ]
+);
+
+export const skillEvalRuns = pgTable(
+  'skill_eval_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    skillName: text('skill_name').notNull(),
+    suite: text('suite').notNull().$type<'seo' | 'security'>(),
+    versionTag: text('version_tag').notNull(),
+    datasetCount: integer('dataset_count').notNull().default(0),
+    passedCount: integer('passed_count').notNull().default(0),
+    passRate: integer('pass_rate').notNull().default(0),
+    avgQualityScore: integer('avg_quality_score').notNull().default(0),
+    promoted: boolean('promoted').notNull().default(false),
+    notes: text('notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('idx_skill_eval_runs_skill').on(table.skillName, table.createdAt)]
+);

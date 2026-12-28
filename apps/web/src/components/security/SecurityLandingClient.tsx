@@ -27,6 +27,7 @@ import {
   type SecurityChecklistItemRow,
   type SecurityRepoSummary,
 } from '@/components/security/SecurityCodeAndChecklist';
+import { SecurityEvolveTab } from '@/components/security/SecurityEvolveTab';
 import type { AppRole } from '@seo/db/schema';
 
 export interface SecurityProjectOption {
@@ -91,13 +92,13 @@ interface SecurityLandingClientProps {
   organizations: Array<{ id: string; name: string; slug: string }>;
   projects: SecurityProjectOption[];
   selectedProjectId: string | null;
-  activeView: 'overview' | 'findings' | 'code' | 'checklist' | 'reports';
+  activeView: 'overview' | 'findings' | 'code' | 'checklist' | 'reports' | 'evolve';
   geminiStatus: SecurityGeminiConfigSummary;
   workspace: SecurityWorkspaceSnapshot | null;
 }
 
 const VIEW_TABS: Array<{
-  id: 'overview' | 'findings' | 'code' | 'checklist' | 'reports';
+  id: 'overview' | 'findings' | 'code' | 'checklist' | 'reports' | 'evolve';
   label: string;
 }> = [
   { id: 'overview', label: 'Overview' },
@@ -105,6 +106,7 @@ const VIEW_TABS: Array<{
   { id: 'code', label: 'Code & Deps' },
   { id: 'checklist', label: '103 Checklist & Architecture' },
   { id: 'reports', label: 'Reports' },
+  { id: 'evolve', label: 'Self-Improve Evolve' },
 ];
 
 export function SecurityLandingClient({
@@ -221,7 +223,7 @@ export function SecurityLandingClient({
   }, [scanningLive]);
 
   function navigateView(
-    view: 'overview' | 'findings' | 'code' | 'checklist' | 'reports',
+    view: 'overview' | 'findings' | 'code' | 'checklist' | 'reports' | 'evolve',
     projectId?: string | null
   ) {
     const params = new URLSearchParams();
@@ -583,6 +585,8 @@ export function SecurityLandingClient({
             items={liveWorkspace?.checklistItems ?? []}
             onUpdated={refreshWorkspace}
           />
+        ) : activeView === 'evolve' ? (
+          <SecurityEvolveTab projectId={selectedProject.id} />
         ) : (
           <SecurityReportsTab
             projectId={selectedProject.id}

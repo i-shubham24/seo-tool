@@ -12,9 +12,11 @@ import {
   executeGetDecliningPages,
   executeGetGscCannibalization,
   executeGetGscStrikingDistance,
+  executeGetPlatformIncidents,
   executeGetProjectOverview,
   executeGetSecurityAudit,
   executeGetSecurityChecklist,
+  executeGetSeoOutcomes,
   executeGetSeoTasks,
   executeListProjects,
 } from "../src/tools.js";
@@ -496,5 +498,77 @@ describe("@seo/mcp read-only tools & tenant isolation", () => {
     expect(secCheck.isError).toBeUndefined();
     const checkBody = JSON.parse((secCheck.content[0] as { text: string }).text);
     expect(checkBody.items[0].itemKey).toBe("prod-050");
+  });
+
+  it("blocks non-super-admins on get_platform_incidents while serving SEO outcomes cleanly", async () => {
+    const ORG_A_SUPER: TenantContext = {
+      orgId: "org_a",
+      userId: "user_super_a",
+      role: "agency_super_admin",
+    };
+    const { runner } = createMockRunner((sql) => {
+      if (sql.includes("FROM projects")) {
+        return [
+          {
+            id: PROJECT_A1,
+            organization_id: "org_a",
+            name: "Alpha",
+            domain: "alpha.example",
+            normalized_domain: "alpha.example",
+            gsc_property_uri: null,
+            ga4_property_id: null,
+            bing_site_url: null,
+            target_country: "US",
+            target_language: "en",
+            is_active: true,
+          },
+        ];
+      }
+      if (sql.includes("FROM platform_incidents")) {
+        return [
+          {
+            id: "inc-1",
+            suite: "security",
+            source: "worker_exception",
+            severity: "high",
+            route_or_worker: "security-worker",
+            masked_message: "Timeout on clone",
+            occurrence_count: 2,
+            status: "open",
+            last_seen_at: "2026-12-27T00:00:00Z",
+          },
+        ];
+      }
+      if (sql.includes("FROM evolve_proposals")) return [];
+      if (sql.includes("FROM seo_outcome_ledger")) {
+        return [
+          {
+            change_category: "title_meta",
+            target_url: "https://alpha.example/",
+            baseline_clicks: 100,
+            post_clicks: 155,
+            baseline_position: "12.00",
+            post_position: "7.50",
+            effectiveness_score: 79,
+            verdict: "win",
+            measured_at: "2026-12-27T00:00:00Z",
+          },
+        ];
+      }
+      return [];
+    });
+
+    const forbiddenIncidents = await executeGetPlatformIncidents(runner, ORG_A_CLIENT, {});
+    expect(forbiddenIncidents.isError).toBe(true);
+
+    const okIncidents = await executeGetPlatformIncidents(runner, ORG_A_SUPER, {});
+    expect(okIncidents.isError).toBeUndefined();
+    const incJson = JSON.parse((okIncidents.content[0] as { text: string }).text);
+    expect(incJson.incidents[0].route_or_worker).toBe("security-worker");
+
+    const okSeo = await executeGetSeoOutcomes(runner, ORG_A_CLIENT, { project_id: PROJECT_A1 });
+    expect(okSeo.isError).toBeUndefined();
+    const seoJson = JSON.parse((okSeo.content[0] as { text: string }).text);
+    expect(seoJson.outcomes[0].verdict).toBe("win");
   });
 });
