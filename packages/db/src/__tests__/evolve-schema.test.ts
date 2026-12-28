@@ -20,6 +20,7 @@ describe('0029 Self-Improving Evolve Engine Schema & Helpers', () => {
       expect(sql).toContain(`FORCE ROW LEVEL SECURITY`);
     }
     expect(sql).toContain('app_is_agency_super_admin()');
+    expect(sql).toContain('app_current_org_id()');
   });
 
   it('masks secrets cleanly and produces deterministic incident fingerprints', () => {

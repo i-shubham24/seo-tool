@@ -147,8 +147,14 @@ CREATE POLICY sec_rule_feedback_super_admin_only ON security_rule_feedback
 DROP POLICY IF EXISTS seo_outcome_ledger_tenant_read ON seo_outcome_ledger;
 CREATE POLICY seo_outcome_ledger_tenant_read ON seo_outcome_ledger
   FOR ALL
-  USING (organization_id = app_org_id())
-  WITH CHECK (organization_id = app_org_id());
+  USING (
+    organization_id = app_current_org_id()
+    AND app_can_read_project(organization_id, project_id)
+  )
+  WITH CHECK (
+    organization_id = app_current_org_id()
+    AND app_is_agency_staff()
+  );
 
 DROP POLICY IF EXISTS platform_incidents_super_admin_only ON platform_incidents;
 CREATE POLICY platform_incidents_super_admin_only ON platform_incidents
