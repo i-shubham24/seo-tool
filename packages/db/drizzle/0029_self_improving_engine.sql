@@ -50,9 +50,9 @@ CREATE TABLE IF NOT EXISTS seo_outcome_ledger (
   created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+DROP INDEX IF EXISTS uq_seo_outcome_task_window;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_seo_outcome_task_window
-  ON seo_outcome_ledger(task_id, window_days)
-  WHERE task_id IS NOT NULL;
+  ON seo_outcome_ledger(task_id, window_days);
 
 CREATE INDEX IF NOT EXISTS idx_seo_outcome_project_score
   ON seo_outcome_ledger(project_id, verdict, measured_at DESC);

@@ -73,8 +73,10 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  let orgIdForError: string | null = null;
   try {
     const ctx = await requireSuperAdmin(req);
+    orgIdForError = ctx.orgId;
     const body = EvolveActionSchema.parse(await req.json());
 
     if (body.action === 'evaluate_seo_outcomes') {
@@ -181,6 +183,10 @@ export async function POST(req: Request) {
     );
     return NextResponse.json({ ok: true });
   } catch (err) {
-    return handleApiError(err, { route: '/api/security/evolve', suite: 'platform' });
+    return handleApiError(err, {
+      route: '/api/security/evolve',
+      organizationId: orgIdForError,
+      suite: 'platform',
+    });
   }
 }

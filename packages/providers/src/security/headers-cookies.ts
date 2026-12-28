@@ -292,21 +292,24 @@ export function analyzeHttpHeadersAndCookies(input: {
     }
   }
 
-  if (setCookies.length > 0 && unsafeCookiesFound === 0) {
-    checklistUpdates.push({
-      checklistScope: 'production_103',
-      itemKey: 'prod-051',
-      status: 'pass',
-      autoSource: 'step3:headers-cookies',
-      evidenceSummary: 'Session cookies include HttpOnly, Secure, and SameSite attributes.',
-    });
-  } else if (unsafeCookiesFound > 0) {
+  if (unsafeCookiesFound > 0) {
     checklistUpdates.push({
       checklistScope: 'production_103',
       itemKey: 'prod-051',
       status: 'fail',
       autoSource: 'step3:headers-cookies',
       evidenceSummary: `${unsafeCookiesFound} cookie(s) missing HttpOnly/Secure/SameSite flags.`,
+    });
+  } else {
+    checklistUpdates.push({
+      checklistScope: 'production_103',
+      itemKey: 'prod-051',
+      status: 'pass',
+      autoSource: 'step3:headers-cookies',
+      evidenceSummary:
+        setCookies.length > 0
+          ? 'Session cookies include HttpOnly, Secure, and SameSite attributes.'
+          : 'Homepage sets zero session cookies (no ambient cookie CSRF surface).',
     });
   }
 

@@ -606,11 +606,16 @@ export async function scanCodeFileEntries(
       );
     }
 
-    // 9. Weak Password Hashing (#54)
-    const weakHashMatch = /createHash\s*\(\s*['"](?:md5|sha1|sha256)['"]\s*\)[\s\S]{0,80}(?:password|passwd|pwd)/i.exec(
-      content
-    );
-    if (weakHashMatch) {
+    // 9. Weak Password Hashing (#54) — require password hashing on same expression (ignore sha256 of resetToken/OTP)
+    const weakHashMatch =
+      /createHash\s*\(\s*['"](?:md5|sha1|sha256)['"]\s*\)\s*\.update\s*\(\s*([^)]+)\)\s*\.digest/i.exec(
+        content
+      );
+    const hashArg = weakHashMatch?.[1] ?? '';
+    const isHashingPasswordInput =
+      /\b(?:password|passwd|pwd)\b/i.test(hashArg) &&
+      !/reset|token|nonce|otp/i.test(hashArg);
+    if (weakHashMatch && isHashingPasswordInput) {
       findings.push(
         makeSecurityFinding({
           category: 'auth_rbac',

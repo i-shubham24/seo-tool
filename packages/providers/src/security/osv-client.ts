@@ -33,6 +33,21 @@ export function extractDependenciesFromLockfiles(
     }
   };
 
+  // Track directories that already have a real lockfile so package.json lower-bounds
+  // (e.g. ^8.3.0) do not produce duplicate advisories over pinned lockfile versions.
+  const dirsWithLockfile = new Set<string>();
+  for (const file of files) {
+    const lower = file.path.toLowerCase();
+    if (
+      lower.endsWith('package-lock.json') ||
+      lower.endsWith('pnpm-lock.yaml') ||
+      lower.endsWith('yarn.lock')
+    ) {
+      const slash = lower.lastIndexOf('/');
+      dirsWithLockfile.add(slash >= 0 ? lower.slice(0, slash) : '');
+    }
+  }
+
   for (const file of files) {
     const lower = file.path.toLowerCase();
     if (lower.endsWith('package-lock.json')) {
@@ -64,6 +79,9 @@ export function extractDependenciesFromLockfiles(
         add({ ecosystem: 'npm', name: m[1]!, version: m[2]!, sourceFile: file.path });
       }
     } else if (lower.endsWith('package.json')) {
+      const slash = lower.lastIndexOf('/');
+      const dirKey = slash >= 0 ? lower.slice(0, slash) : '';
+      if (dirsWithLockfile.has(dirKey)) continue;
       try {
         const parsed = JSON.parse(file.content) as {
           dependencies?: Record<string, string>;
