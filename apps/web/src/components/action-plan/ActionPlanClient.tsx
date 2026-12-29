@@ -149,6 +149,10 @@ interface Props {
   competitors: Array<{ id: string; normalizedDomain: string; competitorDomain: string }>;
   initialTasks: SeoTaskRow[];
   initialBattlecards: BattlecardRow[];
+  categoryWinRates?: Record<
+    string,
+    { total: number; wins: number; winRatePct: number; avgScore: number }
+  >;
 }
 
 const PRIORITY_BADGES: Record<string, string> = {
@@ -188,6 +192,7 @@ export function ActionPlanClient({
   competitors,
   initialTasks,
   initialBattlecards,
+  categoryWinRates = {},
 }: Props) {
   const [tab, setTab] = useState<'sprint' | 'battlecard' | 'radar' | 'watchlist' | 'publishing'>('sprint');
   const [tasks, setTasks] = useState<SeoTaskRow[]>(initialTasks);
@@ -467,6 +472,14 @@ export function ActionPlanClient({
                         <span className="px-2 py-0.5 rounded-full bg-white border border-[#E6E8EC] text-[#374151]">
                           {formatLabel(task.category)}
                         </span>
+                        {categoryWinRates[task.category] && categoryWinRates[task.category]!.total > 0 && (
+                          <span
+                            className="px-2 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] font-medium"
+                            title={`Measured across ${categoryWinRates[task.category]!.total} completed tasks (avg impact ${categoryWinRates[task.category]!.avgScore}/100)`}
+                          >
+                            {categoryWinRates[task.category]!.winRatePct}% GSC win rate
+                          </span>
+                        )}
                         {task.assigneeName && (
                           <span className="text-[#6B7280]">Owner: {task.assigneeName}</span>
                         )}

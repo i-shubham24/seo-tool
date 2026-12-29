@@ -7,3 +7,4 @@ export * from './report-copy.js';
 export * from './report-normalizer.js';
 export * from './report-docx.js';
 export * from './report-html.js';
+export * from './seo-guard.js';

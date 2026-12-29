@@ -1,6 +1,7 @@
 import { validateAuditTargetDomain, validateHttpTargetUrl } from '../audit/validate-target.js';
 import { detectTechFromResponse } from '../free/tech-detect.js';
 import { applyLearnedSuppressions, type SecurityRuleSuppression } from './calibration.js';
+import { buildRecommendedCspPolicy } from './csp-builder.js';
 import { checkExposuresAndCors } from './exposure-cors.js';
 import {
   gatherExternalSecurityIntel,
@@ -107,6 +108,7 @@ export async function runLiveSecurityScan(
         securityTxtFound: expRes.securityTxtFound,
         jsBytesAnalyzed: jsRes.jsBytesAnalyzed,
         sourceMapsExposed: jsRes.sourceMapsExposed,
+        recommendedCsp: buildRecommendedCspPolicy({ targetUrl, html }),
       },
     };
   }
@@ -455,6 +457,7 @@ export async function runLiveSecurityScan(
       securityTxtFound: exposureEval.securityTxtFound,
       jsBytesAnalyzed: jsEval.jsBytesAnalyzed,
       sourceMapsExposed: jsEval.sourceMapsExposed,
+      recommendedCsp: buildRecommendedCspPolicy({ targetUrl, html: homepageHtml }),
     },
   };
 }

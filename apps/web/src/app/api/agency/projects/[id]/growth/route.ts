@@ -5,7 +5,11 @@ import {
   runInternalLinkOptimizer,
   runProgrammaticSeoBlueprint,
   runSchemaJsonLdArchitect,
+  runSeoDecayRefresh,
+  runSeoLocalInternational,
+  runSeoStageStrategist,
 } from '@seo/ai';
+import { checkSeoSafetyGuards } from '@seo/providers';
 import { withTenantContext } from '@seo/db';
 import {
   growthPlaybookArtifacts,
@@ -21,7 +25,14 @@ import { AuthError, handleApiError, requireAgencyRole } from '@/lib/rbac';
 import { uuidParamSchema } from '@/lib/schemas';
 
 const growthPostSchema = z.object({
-  artifactType: z.enum(['schema_jsonld', 'internal_links', 'programmatic_seo']),
+  artifactType: z.enum([
+    'schema_jsonld',
+    'internal_links',
+    'programmatic_seo',
+    'decay_refresh',
+    'stage_strategist',
+    'local_international',
+  ]),
   targetTopic: z.string().trim().min(2).max(200),
 });
 
@@ -121,7 +132,20 @@ export async function POST(
         ? await runSchemaJsonLdArchitect(commonArgs)
         : body.artifactType === 'internal_links'
           ? await runInternalLinkOptimizer(commonArgs)
-          : await runProgrammaticSeoBlueprint(commonArgs);
+          : body.artifactType === 'programmatic_seo'
+            ? await runProgrammaticSeoBlueprint(commonArgs)
+            : body.artifactType === 'decay_refresh'
+              ? await runSeoDecayRefresh(commonArgs)
+              : body.artifactType === 'stage_strategist'
+                ? await runSeoStageStrategist(commonArgs)
+                : await runSeoLocalInternational(commonArgs);
+
+    const seoGuard = checkSeoSafetyGuards([
+      {
+        path: `${body.artifactType}.json`,
+        content: JSON.stringify(aiRes.output),
+      },
+    ]);
 
     const [saved] = await withTenantContext(
       { orgId: ctx.orgId, userId: ctx.user.id, role: ctx.role },
@@ -143,6 +167,7 @@ export async function POST(
     return NextResponse.json(
       {
         artifact: saved,
+        seoGuard,
         modelUsed: aiRes.modelId,
         estimatedCostMicroUsd: aiRes.estimatedCostMicroUsd,
       },

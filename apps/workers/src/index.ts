@@ -140,6 +140,16 @@ async function registerCronSchedules() {
     }
   );
 
+  // Daily 04:30 UTC Zero-Reclone Security Watchdog (TLS expiry + CVE + CSP drift telemetry)
+  await evolveQueue.upsertJobScheduler(
+    'nightly-security-watchdog',
+    { pattern: '30 4 * * *', tz: 'UTC' },
+    {
+      name: 'security-watchdog',
+      data: { type: 'security-watchdog' },
+    }
+  );
+
   await Promise.all([syncQueue.close(), serpQueue.close(), evolveQueue.close()]);
 }
 

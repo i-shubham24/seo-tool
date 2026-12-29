@@ -191,6 +191,52 @@ export async function evaluateSeoOutcomesForOrg(
   return { evaluatedCount, wins, regressions };
 }
 
+export interface CategoryWinRateStat {
+  total: number;
+  wins: number;
+  winRatePct: number;
+  avgScore: number;
+}
+
+/**
+ * Summarizes 14-day Search Console measured win rates by SEO task category
+ * so agency teams can prioritize high-impact work first.
+ */
+export async function loadSeoWinRatesByCategory(
+  tx: Database,
+  organizationId: string
+): Promise<Record<string, CategoryWinRateStat>> {
+  const rows = await tx
+    .select({
+      category: seoOutcomeLedger.changeCategory,
+      verdict: seoOutcomeLedger.verdict,
+      score: seoOutcomeLedger.effectivenessScore,
+    })
+    .from(seoOutcomeLedger)
+    .where(eq(seoOutcomeLedger.organizationId, organizationId));
+
+  const map: Record<string, { total: number; wins: number; scoreSum: number }> = {};
+  for (const r of rows) {
+    const key = r.category;
+    const entry = map[key] ?? { total: 0, wins: 0, scoreSum: 0 };
+    entry.total += 1;
+    if (r.verdict === 'win') entry.wins += 1;
+    entry.scoreSum += Number(r.score ?? 50);
+    map[key] = entry;
+  }
+
+  const result: Record<string, CategoryWinRateStat> = {};
+  for (const [k, v] of Object.entries(map)) {
+    result[k] = {
+      total: v.total,
+      wins: v.wins,
+      winRatePct: Math.round((v.wins / v.total) * 100),
+      avgScore: Math.round(v.scoreSum / v.total),
+    };
+  }
+  return result;
+}
+
 /**
  * Best-effort masked incident capture so unexpected 500 API exceptions get
  * deduplicated in `platform_incidents` for self-healing triage.

@@ -89,6 +89,7 @@ export async function scanCodeFileEntries(
     fetchFn?: typeof fetch;
     skipOsv?: boolean;
     suppressions?: SecurityRuleSuppression[];
+    gitHistoryLogs?: Array<{ repoTag: string; diffText: string }>;
   } = {}
 ): Promise<CodeSecurityScanResult> {
   const findings: SecurityFinding[] = [];
@@ -376,6 +377,96 @@ export async function scanCodeFileEntries(
           recommendation: 'Remove from Git tracking, add .env* to .gitignore, scrub history, and rotate exposed keys.',
         })
       );
+    }
+
+    // Rule 0b: Dockerfile & Compose IaC Security Rules (Trivy/IaC parity)
+    if (/(?:^|\/)dockerfile(?:\.[a-z0-9_-]+)?$/i.test(lower)) {
+      const latestMatch = /^FROM\s+([^\s:]+):latest\b/im.exec(content);
+      if (latestMatch) {
+        findings.push(
+          makeSecurityFinding({
+            category: 'architecture_ops',
+            ruleId: 'dockerfile-latest-base-image',
+            cweId: 'CWE-1104',
+            checklistItemKeys: ['prod-073', 'arch-003', 'arch-021'],
+            severity: 'low',
+            urlOrFile: path,
+            lineNumber: lineAt(content, latestMatch.index),
+            title: `Dockerfile uses mutable ":latest" base image (${latestMatch[1]})`,
+            description: 'Using :latest tags undermines reproducible builds and can unexpectedly pull breaking or vulnerable image layers.',
+            evidenceMasked: latestMatch[0],
+            recommendation: 'Pin an immutable version tag or SHA-256 digest (e.g. node:22.14-alpine).',
+          })
+        );
+      }
+
+      if (
+        /\b(?:CMD|ENTRYPOINT|RUN|COPY|EXPOSE)\b/i.test(content) &&
+        !/^\s*USER\s+(?!root\b)[a-z0-9_-]+/im.test(content)
+      ) {
+        findings.push(
+          makeSecurityFinding({
+            category: 'architecture_ops',
+            ruleId: 'dockerfile-running-as-root',
+            cweId: 'CWE-250',
+            owaspRef: 'A05:2021-Security Misconfiguration',
+            checklistItemKeys: ['prod-062', 'arch-003'],
+            severity: 'medium',
+            urlOrFile: path,
+            lineNumber: 1,
+            title: 'Dockerfile lacks non-root USER instruction',
+            description: 'Running application processes as container root increases blast radius if RCE or path traversal occurs.',
+            evidenceMasked: `${path} has no non-root USER directive`,
+            recommendation: 'Create a dedicated non-root user and switch via USER node (or USER appuser) before CMD.',
+          })
+        );
+      }
+
+      const envSecretMatch =
+        /^\s*(?:ENV|ARG)\s+[A-Z0-9_]*(?:SECRET|PASSWORD|PRIVATE_KEY|API_KEY|TOKEN)\s*=\s*["']?([^\s"'\n]{6,})/im.exec(
+          content
+        );
+      if (envSecretMatch && !/\$\{|\$/.test(envSecretMatch[1]!)) {
+        findings.push(
+          makeSecurityFinding({
+            category: 'secrets',
+            ruleId: 'dockerfile-secret-arg-env',
+            cweId: 'CWE-798',
+            checklistItemKeys: ['prod-068', 'arch-015'],
+            severity: 'critical',
+            urlOrFile: path,
+            lineNumber: lineAt(content, envSecretMatch.index),
+            title: 'Dockerfile bakes plaintext secret literal in ENV/ARG',
+            description: 'Secrets baked in Dockerfile ENV/ARG remain readable via docker history & image layers.',
+            evidenceMasked: `layer_var=${maskSecretValue(envSecretMatch[1]!)}`,
+            recommendation: 'Inject secrets strictly at runtime via environment files/secret mounts, never Dockerfile ENV/ARG.',
+          })
+        );
+      }
+    }
+
+    if (/docker-compose[^/]*\.ya?ml$/i.test(lower)) {
+      const dbPortMatch =
+        /^\s*-\s*["']?(?:0\.0\.0\.0:)?(5432|6379|27017|3306):(?:5432|6379|27017|3306)["']?/im.exec(
+          content
+        );
+      if (dbPortMatch) {
+        findings.push(
+          makeSecurityFinding({
+            category: 'exposure_cors',
+            ruleId: 'compose-exposed-db-port',
+            cweId: 'CWE-284',
+            checklistItemKeys: ['arch-014'],
+            severity: 'high',
+            urlOrFile: path,
+            lineNumber: lineAt(content, dbPortMatch.index),
+            title: `Docker Compose binds database/cache port (${dbPortMatch[1]}) publicly`,
+            description: 'Publishing internal Postgres/Redis/Mongo ports without 127.0.0.1 exposes services on public interfaces.',
+            evidenceMasked: dbPortMatch[0].trim(),
+            recommendation: 'Remove external ports: mapping on internal DBs or bind strictly to 127.0.0.1:PORT.',
+          })
+        );
+      }
     }
 
     // Skip further static rules on lockfiles / test fixtures / pure JSON
@@ -908,6 +999,13 @@ export async function scanCodeFileEntries(
           recommendation: 'Isolate untrusted inputs in user messages inside wrapUntrustedContext() delimiters.',
         })
       );
+    }
+  }
+
+  // Optional Deleted Git History Secrets Scan (Gitleaks-parity commit diff sweep)
+  if (options.gitHistoryLogs && options.gitHistoryLogs.length > 0) {
+    for (const hist of options.gitHistoryLogs) {
+      findings.push(...scanGitCommitHistoryText(hist.diffText, hist.repoTag));
     }
   }
 
@@ -1823,4 +1921,45 @@ export async function collectCodeFilesFromDirectory(
 
   await walk(rootDir);
   return entries;
+}
+
+/**
+ * Scans bounded `git log -p` commit diffs for secrets/keys that may have been
+ * committed earlier and later deleted from HEAD (preventing silent Git history exposure).
+ */
+export function scanGitCommitHistoryText(
+  diffText: string,
+  repoLabel = 'git-history'
+): SecurityFinding[] {
+  if (!diffText || diffText.trim().length === 0) return [];
+  const addedLines: string[] = [];
+  let currentCommit = 'commit';
+  for (const line of diffText.split(/\r?\n/)) {
+    if (line.startsWith('commit ')) {
+      currentCommit = line.slice(7, 15);
+      continue;
+    }
+    if (line.startsWith('+') && !line.startsWith('+++')) {
+      addedLines.push(line.slice(1));
+    }
+    if (addedLines.length >= 4000) break;
+  }
+
+  if (addedLines.length === 0) return [];
+  const scan = scanCodeTextForLeaks({
+    sourceUrl: `${repoLabel}@git-history(${currentCommit})`,
+    code: addedLines.join('\n'),
+    isFirstParty: false,
+  });
+
+  return scan.findings.map((f) => ({
+    ...f,
+    category: 'secrets',
+    ruleId: 'git-history-deleted-secret',
+    title: `Credential detected in Git commit history (${repoLabel})`,
+    description:
+      'Secret token or credential assignment appears in historical Git commits (even if removed from latest files).',
+    recommendation:
+      'Rotate the compromised credential immediately and rewrite Git history (git-filter-repo) if repository was shared.',
+  }));
 }

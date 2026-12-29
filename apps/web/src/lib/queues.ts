@@ -218,17 +218,20 @@ export function getEvolveQueue(): Queue {
 export async function enqueueEvolveJob(
   payload:
     | { type: 'nightly-self-audit' }
+    | { type: 'security-watchdog' }
     | { type: 'evaluate-seo-outcomes'; organizationId: string; projectId?: string }
     | { type: 'run-skill-evals'; organizationId: string }
     | {
         type: 'synthesize-proposal';
         organizationId: string;
         userId?: string;
+        projectId?: string;
         suite: 'seo' | 'security' | 'platform';
         proposalKind: 'bug_fix' | 'fp_calibration' | 'skill_tuning' | 'new_check' | 'feature_upgrade';
         incidentId?: string;
         goal: string;
         targetRepoUrl?: string;
+        createPr?: boolean;
       }
 ): Promise<string> {
   const queue = getEvolveQueue();

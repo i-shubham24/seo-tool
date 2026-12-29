@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { eq } from 'drizzle-orm';
-import { resolveGeminiApiKeys, runSecurityCodeTriage } from '@seo/ai';
+import {
+  resolveGeminiApiKeys,
+  runSecurityCodeTriage,
+  runSecurityFpCritic,
+} from '@seo/ai';
 import {
   createPostgresSecurityIntelCache,
   decryptSecret,
@@ -18,6 +22,7 @@ import {
   projects,
   securityAuditRuns,
   securityRepoConnections,
+  securityRuleFeedback,
 } from '@seo/db/schema';
 import { createDbBudgetChecker, createDbLedgerWriter } from '../ai-ledger.js';
 import {
@@ -115,7 +120,7 @@ async function syncAndCollectRepoFiles(input: {
   repoUrl: string;
   branch: string;
   plainToken?: string | null;
-}): Promise<CodeFileEntry[]> {
+}): Promise<{ files: CodeFileEntry[]; gitDiffText: string }> {
   const safeUrl = validateGitRepoCloneUrl(input.repoUrl);
   const safeBranch = input.branch.replace(/[^a-zA-Z0-9._/-]/g, '') || 'main';
   await mkdir(WORKSPACE_CACHE_ROOT, { recursive: true });
@@ -139,7 +144,7 @@ async function syncAndCollectRepoFiles(input: {
           '-C',
           repoDir,
           'fetch',
-          '--depth=1',
+          '--depth=25',
           'origin',
           safeBranch,
         ]);
@@ -149,7 +154,7 @@ async function syncAndCollectRepoFiles(input: {
           '-C',
           repoDir,
           'fetch',
-          '--depth=1',
+          '--depth=25',
           'origin',
           'HEAD',
         ]);
@@ -169,7 +174,7 @@ async function syncAndCollectRepoFiles(input: {
       await runGit([
         ...authArgs,
         'clone',
-        '--depth=1',
+        '--depth=25',
         '--single-branch',
         '--branch',
         safeBranch,
@@ -184,7 +189,7 @@ async function syncAndCollectRepoFiles(input: {
         await runGit([
           ...authArgs,
           'clone',
-          '--depth=1',
+          '--depth=25',
           '--single-branch',
           '--',
           safeUrl,
@@ -196,7 +201,14 @@ async function syncAndCollectRepoFiles(input: {
     }
   }
 
-  return collectCodeFilesFromDirectory(repoDir);
+  const files = await collectCodeFilesFromDirectory(repoDir);
+  const gitDiffRes = await execFileAsync(
+    'git',
+    ['-C', repoDir, 'log', '-n', '25', '-p', '--no-color', '--unified=1'],
+    { timeout: 15_000, maxBuffer: 2 * 1024 * 1024 }
+  ).catch(() => ({ stdout: '' }));
+
+  return { files, gitDiffText: gitDiffRes.stdout ?? '' };
 }
 
 export async function processSecurityAuditJob(
@@ -289,6 +301,7 @@ export async function processSecurityAuditJob(
 
     if (payload.scanType === 'repo' || payload.scanType === 'full') {
       let files: CodeFileEntry[] = payload.inlineFiles ?? [];
+      const gitHistoryLogs: Array<{ repoTag: string; diffText: string }> = [];
       if (files.length === 0 && projectInfo.repos.length > 0) {
         await cleanupRepoCopies(
           targetProject.id,
@@ -314,7 +327,7 @@ export async function processSecurityAuditJob(
                 encryptionAuthTag: repo.encryptionAuthTag,
               });
             }
-            const repoFiles = await syncAndCollectRepoFiles({
+            const synced = await syncAndCollectRepoFiles({
               projectId: targetProject.id,
               repoId: repo.id,
               repoUrl: repo.repoUrl,
@@ -323,11 +336,14 @@ export async function processSecurityAuditJob(
             });
             repoSucceededIds.add(repo.id);
             clonedSets.push(
-              repoFiles.map((f) => ({
+              synced.files.map((f) => ({
                 path: multi ? `${tag}/${f.path}` : f.path,
                 content: f.content,
               }))
             );
+            if (synced.gitDiffText.length > 0) {
+              gitHistoryLogs.push({ repoTag: tag, diffText: synced.gitDiffText });
+            }
           } catch (repoErr) {
             const rawErr = repoErr instanceof Error ? repoErr.message : String(repoErr);
             const safeErr = rawErr
@@ -358,10 +374,11 @@ export async function processSecurityAuditJob(
 
       if (files.length > 0) {
         scannedFilesForDeepAi = files;
-        await reportProgress(78, `Analyzing ${files.length} files & OSV.dev CVEs...`);
+        await reportProgress(78, `Analyzing ${files.length} files, git history & OSV.dev CVEs...`);
         const codeRes = await scanCodeFileEntries(files, {
           cache,
           suppressions: projectInfo.suppressions,
+          gitHistoryLogs,
         });
         codeScore = codeRes.overallScore;
         allFindings.push(...codeRes.findings);
@@ -374,9 +391,68 @@ export async function processSecurityAuditJob(
           reposConnected: projectInfo.repos.length,
           reposCloned: repoSucceededIds.size,
           reposFailed: repoErrors.size,
+          gitHistoryScannedRepos: gitHistoryLogs.length,
         };
       } else if (projectInfo.repos.length > 0 && repoErrors.size > 0) {
         codeScore = 50;
+      }
+    }
+
+    // Proactive Gemini Pre-Persist Critic: filter high-confidence (>=80) static false positives
+    // cleanly before saving findings and persist learned suppression rules to PostgreSQL.
+    if (resolveGeminiApiKeys(process.env).length > 0 && allFindings.length > 0) {
+      const borderline = allFindings
+        .filter(
+          (f) =>
+            (f.severity === 'medium' || f.severity === 'low') &&
+            f.ruleId !== 'vulnerable-dependency-cve' &&
+            f.ruleId !== 'committed-env-file' &&
+            f.ruleId !== 'git-history-deleted-secret'
+        )
+        .slice(0, 3);
+      let criticFilteredCount = 0;
+      for (const candidate of borderline) {
+        try {
+          const critic = await runSecurityFpCritic({
+            organizationId: payload.organizationId,
+            projectId: payload.projectId,
+            userId: payload.userId,
+            forceGoogle: true,
+            contextData: {
+              ruleId: candidate.ruleId,
+              filePath: candidate.urlOrFile,
+              title: candidate.title,
+              evidenceMasked: candidate.evidenceMasked,
+              rationaleRequest:
+                'Determine whether this static pattern match is a verifiable false positive.',
+            },
+            ledgerWriter: createDbLedgerWriter(getAppDb()),
+            budgetChecker: createDbBudgetChecker(getAppDb()),
+          });
+          if (critic.output.isLikelyFalsePositive && critic.output.criticConfidence >= 80) {
+            criticFilteredCount++;
+            const removeIdx = allFindings.indexOf(candidate);
+            if (removeIdx >= 0) allFindings.splice(removeIdx, 1);
+            await withTenantContext(tenantCtx, async (tx) => {
+              await tx.insert(securityRuleFeedback).values({
+                organizationId: payload.organizationId,
+                projectId: payload.projectId,
+                ruleId: candidate.ruleId,
+                filePattern: critic.output.recommendedFilePattern,
+                learnedSuppressionRegex: critic.output.recommendedExclusionRegex,
+                feedbackType: 'false_positive',
+                reason: critic.output.rationale,
+                criticConfidence: critic.output.criticConfidence,
+                isActive: true,
+              });
+            });
+          }
+        } catch {
+          // non-blocking critic pass
+        }
+      }
+      if (criticFilteredCount > 0) {
+        summary.criticFilteredCount = criticFilteredCount;
       }
     }
 

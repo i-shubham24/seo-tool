@@ -132,6 +132,9 @@ export const EvolveJobPayloadSchema = z.discriminatedUnion('type', [
     type: z.literal('nightly-self-audit'),
   }),
   z.object({
+    type: z.literal('security-watchdog'),
+  }),
+  z.object({
     type: z.literal('evaluate-seo-outcomes'),
     organizationId: z.string().min(1),
     projectId: z.string().uuid().optional(),
@@ -140,6 +143,7 @@ export const EvolveJobPayloadSchema = z.discriminatedUnion('type', [
     type: z.literal('synthesize-proposal'),
     organizationId: z.string().min(1),
     userId: z.string().optional(),
+    projectId: z.string().uuid().optional(),
     suite: z.enum(['seo', 'security', 'platform']),
     proposalKind: z.enum([
       'bug_fix',
@@ -151,6 +155,7 @@ export const EvolveJobPayloadSchema = z.discriminatedUnion('type', [
     incidentId: z.string().uuid().optional(),
     goal: z.string().min(5).max(1200),
     targetRepoUrl: z.string().url().optional(),
+    createPr: z.boolean().optional().default(false),
   }),
   z.object({
     type: z.literal('run-skill-evals'),

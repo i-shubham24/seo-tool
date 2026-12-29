@@ -5,7 +5,13 @@ import { Code2, Layers, Link2, Loader2, Wrench } from 'lucide-react';
 
 export interface GrowthArtifactItem {
   id: string;
-  artifactType: 'schema_jsonld' | 'internal_links' | 'programmatic_seo';
+  artifactType:
+    | 'schema_jsonld'
+    | 'internal_links'
+    | 'programmatic_seo'
+    | 'decay_refresh'
+    | 'stage_strategist'
+    | 'local_international';
   targetTopic: string;
   outputJson: Record<string, unknown>;
   modelUsed: string;
@@ -107,6 +113,39 @@ export function GrowthPlaybookPanel({
           >
             <Layers className="w-3.5 h-3.5" />
             <span>Programmatic SEO</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setArtifactType('decay_refresh')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg cursor-pointer ${
+              artifactType === 'decay_refresh'
+                ? 'bg-white text-[#111827] font-medium shadow-xs'
+                : 'text-[#6B7280]'
+            }`}
+          >
+            <span>Decay Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setArtifactType('stage_strategist')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg cursor-pointer ${
+              artifactType === 'stage_strategist'
+                ? 'bg-white text-[#111827] font-medium shadow-xs'
+                : 'text-[#6B7280]'
+            }`}
+          >
+            <span>90-Day Stage Plan</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setArtifactType('local_international')}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg cursor-pointer ${
+              artifactType === 'local_international'
+                ? 'bg-white text-[#111827] font-medium shadow-xs'
+                : 'text-[#6B7280]'
+            }`}
+          >
+            <span>Local & Hreflang</span>
           </button>
         </div>
 

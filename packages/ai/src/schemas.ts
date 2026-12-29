@@ -21,6 +21,9 @@ export const SKILL_NAMES = [
   "security-executive-report",
   "security-fp-critic",
   "evolve-patch-synthesizer",
+  "seo-decay-refresh",
+  "seo-stage-strategist",
+  "seo-local-international",
 ] as const;
 
 export type SkillName = (typeof SKILL_NAMES)[number];
@@ -482,6 +485,40 @@ export type EvolvePatchSynthesizerOutput = z.infer<
 >;
 
 // ---------------------------------------------------------------------------
+// 21–23. claude-seo & marketingskills Pack (Claude-routed quality skills)
+// ---------------------------------------------------------------------------
+export const SeoDecayRefreshOutputSchema = z.object({
+  pageUrl: z.string().min(1),
+  decayDiagnosis: z.enum(["ctr_decay", "position_decay", "intent_mismatch", "technical_block"]),
+  prioritySummary: z.string().min(1),
+  recommendedTitle: z.string().min(1),
+  recommendedMetaDescription: z.string().min(1),
+  h2SectionsToAdd: z.array(z.string().min(1)).min(1).max(8),
+  faqQuestions: z.array(z.string().min(1)).max(8),
+  internalLinkTargets: z.array(z.string().min(1)).max(8),
+});
+export type SeoDecayRefreshOutput = z.infer<typeof SeoDecayRefreshOutputSchema>;
+
+export const SeoStageStrategistOutputSchema = z.object({
+  detectedStage: z.enum(["week0_foundation", "month1_traction", "month3_compounding"]),
+  stageRationale: z.string().min(1),
+  top3ImmediateMoves: z.array(z.string().min(1)).min(1).max(5),
+  deferredUntilLater: z.array(z.string().min(1)).max(6),
+});
+export type SeoStageStrategistOutput = z.infer<typeof SeoStageStrategistOutputSchema>;
+
+export const SeoLocalInternationalOutputSchema = z.object({
+  localReadinessScore: z.number().int().min(0).max(100),
+  napConsistencyGaps: z.array(z.string().min(1)).max(8),
+  hreflangIssues: z.array(z.string().min(1)).max(8),
+  recommendedJsonLdTemplate: z.string().min(1),
+  actionItems: z.array(z.string().min(1)).min(1).max(10),
+});
+export type SeoLocalInternationalOutput = z.infer<
+  typeof SeoLocalInternationalOutputSchema
+>;
+
+// ---------------------------------------------------------------------------
 // Canonical Skill Registry (Maps SkillName -> Schema)
 // ---------------------------------------------------------------------------
 export const SKILL_OUTPUT_SCHEMAS = {
@@ -505,6 +542,9 @@ export const SKILL_OUTPUT_SCHEMAS = {
   "security-executive-report": SecurityExecutiveReportOutputSchema,
   "security-fp-critic": SecurityFpCriticOutputSchema,
   "evolve-patch-synthesizer": EvolvePatchSynthesizerOutputSchema,
+  "seo-decay-refresh": SeoDecayRefreshOutputSchema,
+  "seo-stage-strategist": SeoStageStrategistOutputSchema,
+  "seo-local-international": SeoLocalInternationalOutputSchema,
 } as const satisfies Record<SkillName, z.ZodTypeAny>;
 
 export type SkillOutputMap = {
@@ -528,4 +568,7 @@ export type SkillOutputMap = {
   "security-executive-report": SecurityExecutiveReportOutput;
   "security-fp-critic": SecurityFpCriticOutput;
   "evolve-patch-synthesizer": EvolvePatchSynthesizerOutput;
+  "seo-decay-refresh": SeoDecayRefreshOutput;
+  "seo-stage-strategist": SeoStageStrategistOutput;
+  "seo-local-international": SeoLocalInternationalOutput;
 };

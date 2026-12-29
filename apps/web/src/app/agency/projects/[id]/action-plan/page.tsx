@@ -8,6 +8,7 @@ import {
   seoTasks,
 } from '@seo/db/schema';
 import { AuthError, requireAgencyRole } from '@/lib/rbac';
+import { loadSeoWinRatesByCategory } from '@/lib/evolve-server';
 import { uuidParamSchema } from '@/lib/schemas';
 import {
   ActionPlanClient,
@@ -75,7 +76,9 @@ export default async function AgencyActionPlanPage({
           .orderBy(desc(competitorBattlecards.createdAt))
           .limit(10);
 
-        return { project, competitors, tasks, battlecards };
+        const categoryWinRates = await loadSeoWinRatesByCategory(tx, ctx.orgId);
+
+        return { project, competitors, tasks, battlecards, categoryWinRates };
       }
     );
   } catch (err) {
@@ -112,6 +115,7 @@ export default async function AgencyActionPlanPage({
       competitors={state.competitors}
       initialTasks={formattedTasks}
       initialBattlecards={formattedBattlecards}
+      categoryWinRates={state.categoryWinRates}
     />
   );
 }

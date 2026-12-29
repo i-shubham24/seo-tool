@@ -127,3 +127,106 @@ export async function runSkillEvalBenchmarks(input: {
     caseResults,
   };
 }
+
+export const DEFAULT_GOLDEN_FIXTURES: Partial<
+  Record<SkillName, SkillEvalFixture[]>
+> = {
+  "seo-decay-refresh": [
+    {
+      id: "decay-ecommerce-page",
+      contextData: {
+        url: "https://example.com/heavy-truck-brake-kits",
+        clicksPrev28d: 620,
+        clicksCurr28d: 310,
+        avgPositionCurr: 11.4,
+      },
+      expectKeysPresent: ["pageUrl", "decayDiagnosis", "h2SectionsToAdd"],
+    },
+  ],
+  "seo-stage-strategist": [
+    {
+      id: "stage-growth-site",
+      contextData: {
+        domain: "example.com",
+        referringDomains: 18,
+        indexedPages: 420,
+        monthlyClicks: 1900,
+      },
+      expectKeysPresent: ["detectedStage", "top3ImmediateMoves"],
+    },
+  ],
+  "seo-local-international": [
+    {
+      id: "au-regional-parts",
+      contextData: {
+        domain: "example.com.au",
+        primaryMarkets: ["AU", "NZ"],
+        suburbsTargeted: ["Campbellfield VIC", "Dandenong VIC"],
+      },
+      expectKeysPresent: [
+        "localReadinessScore",
+        "recommendedJsonLdTemplate",
+        "actionItems",
+      ],
+    },
+  ],
+  "security-fp-critic": [
+    {
+      id: "react-jsx-ui-label",
+      contextData: {
+        ruleId: "unbounded-sql-template",
+        filePath: "frontend/src/pages/Categories.jsx",
+        evidenceMasked: "<label>{`Update ${parent.id}`}</label>",
+      },
+      expectKeysPresent: ["isLikelyFalsePositive", "criticConfidence"],
+    },
+  ],
+  "executive-monthly-report": [
+    {
+      id: "client-report-clean-copy",
+      contextData: {
+        clientName: "Acme Parts",
+        month: "2026-12",
+        organicClicks: 4200,
+      },
+      expectKeysPresent: [
+        "headline",
+        "executiveSummaryMarkdown",
+        "keyWinsBullets",
+      ],
+      forbidSubstrings: ["anthropic", "openai", "dataforseo"],
+    },
+  ],
+};
+
+/**
+ * Runs benchmark evaluations across the core golden fixture dataset for
+ * the newly added SEO Growth/Locale/Decay skills and Security/Reporting skills.
+ */
+export async function runDefaultSkillEvaluations(input: {
+  organizationId: string;
+  ledgerWriter: UsageLedgerWriter;
+  budgetChecker?: BudgetChecker;
+  modelOverride?: LanguageModel;
+  skillsDir?: string;
+  env?: NodeJS.ProcessEnv;
+}): Promise<SkillEvalReport[]> {
+  const reports: SkillEvalReport[] = [];
+  for (const [skillName, fixtures] of Object.entries(
+    DEFAULT_GOLDEN_FIXTURES
+  ) as Array<[SkillName, SkillEvalFixture[]]>) {
+    if (!fixtures || fixtures.length === 0) continue;
+    const report = await runSkillEvalBenchmarks({
+      skillName,
+      organizationId: input.organizationId,
+      fixtures,
+      ledgerWriter: input.ledgerWriter,
+      budgetChecker: input.budgetChecker,
+      modelOverride: input.modelOverride,
+      skillsDir: input.skillsDir,
+      env: input.env,
+    });
+    reports.push(report);
+  }
+  return reports;
+}

@@ -90,6 +90,20 @@ export function SecurityOverviewTab({
           observatoryGrade?: string | null;
           crtshSubdomains?: string[];
         };
+        recommendedCsp?: {
+          policyHeader?: string;
+          nginxHeaderLine?: string;
+          expressHelmetSnippet?: string;
+          cloudflareWorkerSnippet?: string;
+          detectedExternalOrigins?: {
+            scripts?: string[];
+            styles?: string[];
+            images?: string[];
+            connect?: string[];
+            frames?: string[];
+          };
+          notes?: string[];
+        } | null;
         latencyMs?: number;
         healthEndpointOk?: boolean | null;
       }
@@ -203,6 +217,42 @@ export function SecurityOverviewTab({
             </p>
           )}
         </div>
+
+        {/* Auto-Generated Tailored CSP Policy & Snippets (Pack 2 Cyber Power-Up) */}
+        {liveSummary?.recommendedCsp?.policyHeader && (
+          <div className="bg-white border border-[#E6E8EC] rounded-2xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#D97757]" />
+                Tailored CSP Policy Builder
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FDF2EE] text-[#C26040] border border-[#F3D5CA]">
+                Copy-Ready Edge & Server Snippets
+              </span>
+            </div>
+            <p className="text-xs text-[#6B7280]">
+              Synthesized automatically from live scripts, fonts, images, and analytics tags detected on your origin.
+            </p>
+            <div className="space-y-2 text-xs">
+              <div className="font-semibold text-[#111827]">Recommended Header Value</div>
+              <pre className="p-3 rounded-xl bg-[#111827] text-[#F9FAFB] font-mono text-[11px] overflow-x-auto whitespace-pre-wrap">
+                {liveSummary.recommendedCsp.policyHeader}
+              </pre>
+            </div>
+            {liveSummary.recommendedCsp.nginxHeaderLine && (
+              <details className="text-xs">
+                <summary className="cursor-pointer font-semibold text-[#C26040]">
+                  View Nginx, Express Helmet & Cloudflare Worker Snippets
+                </summary>
+                <div className="mt-2 space-y-2">
+                  <pre className="p-2.5 rounded-lg bg-[#111827] text-[#F9FAFB] font-mono text-[11px] overflow-x-auto whitespace-pre-wrap">
+                    {`# Nginx\n${liveSummary.recommendedCsp.nginxHeaderLine}\n\n// Express / Helmet\n${liveSummary.recommendedCsp.expressHelmetSnippet ?? ''}\n\n// Cloudflare Edge / Transform Rule\n${liveSummary.recommendedCsp.cloudflareWorkerSnippet ?? ''}`}
+                  </pre>
+                </div>
+              </details>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Right Column: Recent Runs & Gemini Guardrail */}

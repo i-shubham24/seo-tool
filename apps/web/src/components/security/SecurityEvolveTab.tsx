@@ -57,6 +57,10 @@ interface EvolveOverviewData {
     rationale: string;
     patchSummary: string | null;
     regressionTestCode: string | null;
+    branchName?: string | null;
+    prUrl?: string | null;
+    prNumber?: number | null;
+    testsOutputMasked?: string | null;
     verificationStatus: string;
     aiVendor: string;
     aiModel: string | null;
@@ -83,6 +87,7 @@ export function SecurityEvolveTab({ projectId }: { projectId: string }) {
     'bug_fix' | 'fp_calibration' | 'skill_tuning' | 'new_check' | 'feature_upgrade'
   >('feature_upgrade');
   const [goalText, setGoalText] = useState('');
+  const [createPr, setCreatePr] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
@@ -165,9 +170,11 @@ export function SecurityEvolveTab({ projectId }: { projectId: string }) {
       'goal',
       {
         action: 'synthesize_proposal',
+        projectId,
         suite: goalSuite,
         proposalKind: goalKind,
         goal: goalText.trim(),
+        createPr,
       },
       `Synthesizing ${goalSuite.toUpperCase()} Evolution Proposal`
     );
@@ -255,6 +262,15 @@ export function SecurityEvolveTab({ projectId }: { projectId: string }) {
             className="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] text-xs"
             required
           />
+          <label className="flex items-center gap-2 text-xs text-[#4B5563] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={createPr}
+              onChange={(e) => setCreatePr(e.target.checked)}
+              className="rounded border-[#D1D5DB] accent-[#D97757]"
+            />
+            <span>Also push verified branch & open GitHub PR (uses project connected repo PAT)</span>
+          </label>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="submit"
@@ -356,6 +372,16 @@ export function SecurityEvolveTab({ projectId }: { projectId: string }) {
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#FDF2EE] text-[#C26040] border border-[#F3D5CA]">
                       {p.verificationStatus} · {p.aiVendor}
                     </span>
+                    {p.prUrl && (
+                      <a
+                        href={p.prUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] hover:underline"
+                      >
+                        PR #{p.prNumber ?? ''}
+                      </a>
+                    )}
                     <span className="text-[11px] text-[#6B7280]">
                       {stableDateTime(p.createdAt)}
                     </span>
@@ -376,6 +402,11 @@ export function SecurityEvolveTab({ projectId }: { projectId: string }) {
                       {p.regressionTestCode}
                     </pre>
                   </details>
+                )}
+                {p.testsOutputMasked && (
+                  <p className="text-[11px] text-[#6B7280] font-mono">
+                    Runner: {p.testsOutputMasked}
+                  </p>
                 )}
               </div>
             ))}

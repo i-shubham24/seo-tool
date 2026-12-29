@@ -1,3 +1,4 @@
+import type { RecommendedCspPolicy } from './csp-builder.js';
 import { sha256Hex } from '../normalize.js';
 
 export type SecuritySeverity = 'critical' | 'high' | 'medium' | 'low' | 'info';
@@ -99,6 +100,7 @@ export interface LiveSecurityScanResult {
     securityTxtFound: boolean;
     jsBytesAnalyzed: number;
     sourceMapsExposed: number;
+    recommendedCsp?: RecommendedCspPolicy;
   };
 }
 

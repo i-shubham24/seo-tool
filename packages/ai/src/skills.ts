@@ -37,6 +37,9 @@ import {
   type TechnicalFixOutput,
   type SecurityFpCriticOutput,
   type EvolvePatchSynthesizerOutput,
+  type SeoDecayRefreshOutput,
+  type SeoStageStrategistOutput,
+  type SeoLocalInternationalOutput,
 } from "./schemas.js";
 import type { LanguageModel } from "ai";
 
@@ -397,3 +400,27 @@ export const runEvolvePatchSynthesizer = (
     output: EvolvePatchSynthesizerOutput;
   }
 > => runSkill({ ...params, skillName: "evolve-patch-synthesizer" });
+
+export const runSeoDecayRefresh = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"seo-decay-refresh"> & {
+    output: SeoDecayRefreshOutput;
+  }
+> => runSkill({ ...params, skillName: "seo-decay-refresh" });
+
+export const runSeoStageStrategist = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"seo-stage-strategist"> & {
+    output: SeoStageStrategistOutput;
+  }
+> => runSkill({ ...params, skillName: "seo-stage-strategist" });
+
+export const runSeoLocalInternational = (
+  params: BaseSkillCall
+): Promise<
+  RunSkillResult<"seo-local-international"> & {
+    output: SeoLocalInternationalOutput;
+  }
+> => runSkill({ ...params, skillName: "seo-local-international" });

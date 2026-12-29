@@ -29,6 +29,7 @@ const EvolveActionSchema = z.discriminatedUnion('action', [
   }),
   z.object({
     action: z.literal('synthesize_proposal'),
+    projectId: z.string().uuid().optional(),
     suite: z.enum(['seo', 'security', 'platform']),
     proposalKind: z.enum([
       'bug_fix',
@@ -40,6 +41,7 @@ const EvolveActionSchema = z.discriminatedUnion('action', [
     incidentId: z.string().uuid().optional(),
     goal: z.string().min(5).max(1200),
     targetRepoUrl: z.string().url().optional(),
+    createPr: z.boolean().optional().default(false),
   }),
   z.object({
     action: z.literal('toggle_suppression'),
@@ -95,6 +97,9 @@ export async function POST(req: Request) {
         { name: 'evolve-patch-synthesizer' as const, suite: 'security' as const },
         { name: 'executive-monthly-report' as const, suite: 'seo' as const },
         { name: 'ctr-title-meta-optimizer' as const, suite: 'seo' as const },
+        { name: 'seo-decay-refresh' as const, suite: 'seo' as const },
+        { name: 'seo-stage-strategist' as const, suite: 'seo' as const },
+        { name: 'seo-local-international' as const, suite: 'seo' as const },
       ];
       let checked = 0;
       for (const s of targetSkills) {
@@ -119,11 +124,13 @@ export async function POST(req: Request) {
         type: 'synthesize-proposal',
         organizationId: ctx.orgId,
         userId: ctx.user.id,
+        projectId: body.projectId,
         suite: body.suite,
         proposalKind: body.proposalKind,
         incidentId: body.incidentId,
         goal: body.goal,
         targetRepoUrl: body.targetRepoUrl,
+        createPr: body.createPr,
       });
       return NextResponse.json({ ok: true, jobId, status: 'queued' }, { status: 202 });
     }
